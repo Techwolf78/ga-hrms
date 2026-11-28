@@ -270,12 +270,13 @@ export function DashboardPage({
   const latestPayroll = payroll.filter((p) => p.month === "2026-10");
   const totalDisbursed = latestPayroll.reduce((sum, p) => sum + p.netSalary, 0);
 
-  const last7Dates = Array.from(new Set(attendance.map((a) => a.date)))
+  const uniqueDates = Array.from(new Set(attendance.map((a) => a.date)))
     .filter((d) => d <= todayStr)
-    .sort()
-    .slice(-7);
+    .sort();
+  const [trendRange, setTrendRange] = React.useState<7 | 15 | 30>(7);
+  const lastNDates = uniqueDates.slice(-trendRange);
 
-  const last7DaysAttendance = (last7Dates.length > 0 ? last7Dates : [todayStr]).map((dateStr) => {
+  const last7DaysAttendance = (lastNDates.length > 0 ? lastNDates : [todayStr]).map((dateStr) => {
     const dayRecords = attendance.filter((a) => a.date === dateStr);
     const dayPresent = dayRecords.filter(
       (a) => a.status === "PRESENT" || a.status === "LATE" || a.status === "HALF_DAY"
@@ -696,18 +697,37 @@ export function DashboardPage({
                 <CardHeader className="border-b border-[#F0F2F5]">
                   <div>
                     <CardTitle className="text-[#111312]">
-                      7-Day Attendance Trend
+                      {trendRange}-Day Attendance Trend
                     </CardTitle>
                     <p className="text-xs text-[#68707D] mt-0.5">
-                      Daily workforce turnout % across the last 7 recorded days
+                      Daily workforce turnout % across the last {trendRange} recorded days
                     </p>
                   </div>
-                  <button
-                    onClick={() => navigate("/time/attendance")}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#111312] hover:text-[#3F6212] transition-colors"
-                  >
-                    Attendance Log <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div className="inline-flex items-center p-0.5 rounded-full bg-[#F7F8FA] border border-[#E6E8EC]">
+                      {([7, 15, 30] as const).map((days) => (
+                        <button
+                          key={days}
+                          type="button"
+                          onClick={() => setTrendRange(days)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all",
+                            trendRange === days
+                              ? "bg-[#111312] text-[#A3E635] shadow-2xs"
+                              : "text-[#68707D] hover:text-[#111312]",
+                          )}
+                        >
+                          {days} Days
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => navigate("/time/attendance")}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#111312] hover:text-[#3F6212] transition-colors"
+                    >
+                      Attendance Log <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </CardHeader>
                 <CardContent className="pt-4">
                   <div className="h-56 w-full">

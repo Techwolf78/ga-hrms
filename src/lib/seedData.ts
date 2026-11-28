@@ -1421,10 +1421,110 @@ const baseDailyAttendance: AttendanceRecord[] = initialEmployees.map((emp, index
   };
 });
 
+// Seed prior 6 days (Nov 14–19) for all employees except EMP-1004 so the 7-Day Attendance Trend has realistic history
+const PRIOR_DATES_NOV_2026 = [
+  { date: "2026-11-01", isWeekend: true, absentEvery: 0 },
+  { date: "2026-11-02", isWeekend: false, absentEvery: 5 },
+  { date: "2026-11-03", isWeekend: false, absentEvery: 11 },
+  { date: "2026-11-04", isWeekend: false, absentEvery: 4 },
+  { date: "2026-11-05", isWeekend: false, absentEvery: 9 },
+  { date: "2026-11-06", isWeekend: false, absentEvery: 6 },
+  { date: "2026-11-07", isWeekend: false, absentEvery: 5 }, // Saturday working day
+  { date: "2026-11-08", isWeekend: true, absentEvery: 0 },  // Sunday
+  { date: "2026-11-09", isWeekend: true, absentEvery: 0 },  // Diwali holiday
+  { date: "2026-11-10", isWeekend: false, absentEvery: 3 },
+  { date: "2026-11-11", isWeekend: false, absentEvery: 8 },
+  { date: "2026-11-12", isWeekend: false, absentEvery: 14 },
+  { date: "2026-11-13", isWeekend: false, absentEvery: 5 },
+  { date: "2026-11-14", isWeekend: false, absentEvery: 6 }, // Saturday working day
+  { date: "2026-11-15", isWeekend: true, absentEvery: 0 },  // Sunday
+  { date: "2026-11-16", isWeekend: false, absentEvery: 4 },  // ~76% turnout
+  { date: "2026-11-17", isWeekend: false, absentEvery: 16 }, // ~94% peak
+  { date: "2026-11-18", isWeekend: false, absentEvery: 3 },  // ~68% dip
+  { date: "2026-11-19", isWeekend: false, absentEvery: 7 },  // ~85% rebound
+];
+
+const historicalDailyAttendance: AttendanceRecord[] = PRIOR_DATES_NOV_2026.flatMap(
+  ({ date, isWeekend, absentEvery }, dayIdx) =>
+    initialEmployees
+      .filter((emp) => emp.id !== "EMP-1004")
+      .map((emp, index) => {
+        if (isWeekend) {
+          return {
+            id: `att-${date}-${emp.id}`,
+            employeeId: emp.id,
+            date,
+            shiftId: emp.shiftId,
+            firstIn: null,
+            lastOut: null,
+            workingHours: 0,
+            lateMinutes: 0,
+            status: "WEEK_OFF" as const,
+            punches: [],
+          };
+        }
+
+        const isOff = (index + dayIdx) % absentEvery === 0;
+        let status: AttendanceRecord["status"] = "PRESENT";
+        let firstIn: string | null = "09:18";
+        let lastOut: string | null = "18:32";
+        let workingHours = 9.23;
+        let lateMinutes = 0;
+
+        if (isOff) {
+          status = (index + dayIdx) % 2 === 0 ? "LEAVE" : "ABSENT";
+          firstIn = null;
+          lastOut = null;
+          workingHours = 0;
+        } else if ((index + dayIdx) % 7 === 1) {
+          status = "LATE";
+          firstIn = "10:02";
+          lastOut = "18:45";
+          workingHours = 8.72;
+          lateMinutes = 32;
+        }
+
+        return {
+          id: `att-${date}-${emp.id}`,
+          employeeId: emp.id,
+          date,
+          shiftId: emp.shiftId,
+          firstIn,
+          lastOut,
+          workingHours,
+          lateMinutes,
+          status,
+          punches: firstIn
+            ? [
+                {
+                  id: `p-${date}-${emp.id}-1`,
+                  time: firstIn,
+                  type: "IN" as const,
+                  source: index % 2 === 0 ? ("BIOMETRIC_DEVICE" as const) : ("WEB" as const),
+                  location: "Pune Hinjawadi Gate 1 (eSSL Device)",
+                },
+                ...(lastOut
+                  ? [
+                      {
+                        id: `p-${date}-${emp.id}-2`,
+                        time: lastOut,
+                        type: "OUT" as const,
+                        source: "WEB" as const,
+                        location: "Web Portal Punch-Out",
+                      },
+                    ]
+                  : []),
+              ]
+            : [],
+        };
+      })
+);
+
 // Seed full 30-day November demo attendance for employee EMP-1004
 const demoEmployee30Days = generate31DaysEmployeeAttendance("EMP-1004", "shift-gen", baseDailyAttendance);
 
 export const initialAttendanceRecords: AttendanceRecord[] = [
+  ...historicalDailyAttendance,
   ...baseDailyAttendance.filter((a) => a.employeeId !== "EMP-1004"),
   ...demoEmployee30Days,
 ];
