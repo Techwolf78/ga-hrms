@@ -73,7 +73,7 @@ export function EmployeeProfilePage() {
         <p className="text-sm text-[#697586]">Employee record not found.</p>
         <Button
           onClick={() => navigate("/people/employees")}
-          className="mt-4 bg-[#1F8476] hover:bg-[#16665b] text-white"
+          className="mt-4 bg-[#111312] hover:bg-[#16665b] text-white"
         >
           Back to Directory
         </Button>
@@ -160,16 +160,16 @@ export function EmployeeProfilePage() {
       <div className="flex items-center justify-between">
         <button
           onClick={() => navigate("/people/employees")}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#DDE3EA] text-xs font-semibold text-[#032D42] hover:border-[#1F8476]/40 hover:text-[#1F8476] transition-all"
+          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#DDE3EA] text-xs font-semibold text-[#111312] hover:border-[#111312]/40 hover:text-[#111312] transition-all"
         >
-          <ArrowLeft className="w-3.5 h-3.5 text-[#1F8476]" />
+          <ArrowLeft className="w-3.5 h-3.5 text-[#111312]" />
           <span>Back to Employee Directory</span>
         </button>
       </div>
 
       {/* Privacy Guard Notice for Colleague View */}
       {!isSelf && !isAdmin && !isManagerOfTarget && (
-        <div className="p-4 bg-[#FEF7E0]/70 border border-[#FEEFC3] rounded-3xl flex items-center gap-3 text-xs text-[#032D42]">
+        <div className="p-4 bg-[#FEF7E0]/70 border border-[#FEEFC3] rounded-3xl flex items-center gap-3 text-xs text-[#111312]">
           <Lock className="w-4 h-4 text-[#E69F00] shrink-0" />
           <span>
             <strong>Colleague Directory Privacy Guard:</strong> Sensitive financial compensation, statutory ID proofs, personal home addresses, and leave histories are confidential and hidden in this view.
@@ -189,7 +189,7 @@ export function EmployeeProfilePage() {
                   className="w-20 h-20 rounded-2xl object-cover border-2 border-[#DDE3EA] shadow-xs"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-2xl bg-[#1F8476]/10 text-[#1F8476] flex items-center justify-center font-bold text-2xl border-2 border-[#DDE3EA]">
+                <div className="w-20 h-20 rounded-2xl bg-[#111312]/10 text-[#111312] flex items-center justify-center font-bold text-2xl border-2 border-[#DDE3EA]">
                   {employee.firstName?.[0]}
                 </div>
               )}
@@ -221,21 +221,21 @@ export function EmployeeProfilePage() {
                 </Badge>
               </div>
 
-              <p className="text-sm font-semibold text-[#1F8476]">
+              <p className="text-sm font-semibold text-[#111312]">
                 {desig?.title || "Senior Staff Member"}
               </p>
 
               <div className="flex items-center gap-4 text-xs text-[#697586] flex-wrap pt-1">
                 <span className="flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-[#1F8476]" />
+                  <Building2 className="w-3.5 h-3.5 text-[#111312]" />
                   {dept?.name || "Engineering"}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#1F8476]" />
+                  <MapPin className="w-3.5 h-3.5 text-[#111312]" />
                   {branch?.city || "Pune HQ"} ({branch?.code || "PN-01"})
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#1F8476]" />
+                  <Calendar className="w-3.5 h-3.5 text-[#111312]" />
                   Joined {formatDate(employee.joiningDate)}
                 </span>
               </div>
@@ -254,8 +254,8 @@ export function EmployeeProfilePage() {
                 }}
                 variant="outline"
                 size="sm"
-                className="h-9 text-xs px-3.5 border-[#DDE3EA] hover:border-[#1F8476] font-semibold text-[#1B2430]"
-                leftIcon={<Edit className="w-3.5 h-3.5 text-[#1F8476]" />}
+                className="h-9 text-xs px-3.5 border-[#DDE3EA] hover:border-[#111312] font-semibold text-[#1B2430]"
+                leftIcon={<Edit className="w-3.5 h-3.5 text-[#111312]" />}
               >
                 {isAdmin ? "Edit HR Record" : "Edit My Contact"}
               </Button>
@@ -266,7 +266,7 @@ export function EmployeeProfilePage() {
                 onClick={() => navigate(`/payroll/payslips?emp=${employee.id}`)}
                 variant="primary"
                 size="sm"
-                className="h-9 text-xs px-3.5 bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+                className="h-9 text-xs px-3.5 bg-[#111312] hover:bg-[#16665b] text-white font-bold"
                 leftIcon={<Receipt className="w-3.5 h-3.5" />}
               >
                 {isSelf ? "My Payslips" : "View Payslips"}
@@ -399,7 +399,7 @@ export function EmployeeProfilePage() {
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-[#697586]">Approved Leaves:</span>
-                          <span className="font-bold text-[#1F8476]">
+                          <span className="font-bold text-[#111312]">
                             {empAttendance.filter((a) => a.status === "LEAVE").length || 1} Days
                           </span>
                         </div>
@@ -411,9 +411,9 @@ export function EmployeeProfilePage() {
                         Leave Balances
                       </h4>
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="p-3 bg-[#1F8476]/5 rounded-xl border border-[#1F8476]/20">
-                          <span className="text-[11px] text-[#1F8476] font-semibold">Casual Leave</span>
-                          <p className="text-lg font-bold text-[#1F8476] mt-1">9.0 / 12</p>
+                        <div className="p-3 bg-[#111312]/5 rounded-xl border border-[#111312]/20">
+                          <span className="text-[11px] text-[#111312] font-semibold">Casual Leave</span>
+                          <p className="text-lg font-bold text-[#111312] mt-1">9.0 / 12</p>
                         </div>
                         <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
                           <span className="text-[11px] text-emerald-800 font-semibold">Sick Leave</span>
@@ -730,7 +730,7 @@ export function EmployeeProfilePage() {
                     onClick={() => navigate(`/payroll/payslips?emp=${employee.id}`)}
                     variant="primary"
                     size="sm"
-                    className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+                    className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
                   >
                     View All Payslips
                   </Button>
@@ -810,8 +810,8 @@ export function EmployeeProfilePage() {
                     }}
                     variant="outline"
                     size="sm"
-                    className="border-[#DDE3EA] hover:border-[#1F8476] text-xs font-semibold"
-                    leftIcon={<Upload className="w-3.5 h-3.5 text-[#1F8476]" />}
+                    className="border-[#DDE3EA] hover:border-[#111312] text-xs font-semibold"
+                    leftIcon={<Upload className="w-3.5 h-3.5 text-[#111312]" />}
                   >
                     Upload Document
                   </Button>
@@ -824,7 +824,7 @@ export function EmployeeProfilePage() {
                       className="p-3.5 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
-                        <FileText className="w-5 h-5 text-[#1F8476]" />
+                        <FileText className="w-5 h-5 text-[#111312]" />
                         <div>
                           <p className="text-xs font-semibold text-[#1B2430]">{doc.title}</p>
                           <p className="text-[10px] text-[#697586]">
@@ -835,7 +835,7 @@ export function EmployeeProfilePage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-8 w-8 p-0 text-[#1F8476] hover:bg-[#1F8476]/10"
+                        className="h-8 w-8 p-0 text-[#111312] hover:bg-[#111312]/10"
                         onClick={() => toastSuccess(`Downloaded: ${doc.title}`)}
                       >
                         <Download className="w-4 h-4" />
@@ -916,7 +916,7 @@ export function EmployeeProfilePage() {
               </Button>
               <Button
                 variant="primary"
-                className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+                className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
                 onClick={handleSaveProfile}
               >
                 Save Changes

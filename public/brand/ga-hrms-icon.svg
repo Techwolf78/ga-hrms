@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <mask id="ga-mask" mask-type="alpha">
+      <image href="gryphon360-emblem-silver.png" x="7" y="7" width="26" height="26" preserveAspectRatio="xMidYMid meet" />
+    </mask>
+  </defs>
+  <rect width="40" height="40" rx="11" fill="#032D42" />
+  <rect x="7" y="7" width="26" height="26" fill="#FFFFFF" mask="url(#ga-mask)" />
+</svg>

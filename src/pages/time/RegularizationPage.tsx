@@ -146,7 +146,7 @@ export function RegularizationPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             {isAdmin && "Corporate Punch Regularization Register"}
             {isManager && "Team Attendance & Regularization Approvals"}
             {isEmployee && "My Punch Regularizations"}
@@ -180,13 +180,13 @@ export function RegularizationPage() {
               onClick={() => setManagerTab("TEAM")}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
                 managerTab === "TEAM"
-                  ? "bg-white text-[#1F8476] shadow-sm font-bold border border-[#DDE3EA]"
+                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
               <Users className="w-3.5 h-3.5" />
               <span>Direct Reports Requests</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[#1F8476]/10 text-[#1F8476]">
+              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[#111312]/10 text-[#111312]">
                 {directReports.length} Members
               </span>
             </button>
@@ -194,7 +194,7 @@ export function RegularizationPage() {
               onClick={() => setManagerTab("MY")}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
                 managerTab === "MY"
-                  ? "bg-white text-[#1F8476] shadow-sm font-bold border border-[#DDE3EA]"
+                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
@@ -204,7 +204,7 @@ export function RegularizationPage() {
           </div>
 
           <div className="text-xs text-[#697586] flex items-center gap-1.5">
-            <Info className="w-4 h-4 text-[#1F8476] shrink-0" />
+            <Info className="w-4 h-4 text-[#111312] shrink-0" />
             <span>
               {managerTab === "TEAM"
                 ? `You have manager approval authority over ${directReports.length} direct report(s).`
@@ -277,14 +277,14 @@ export function RegularizationPage() {
         <div
           onClick={() => setSelectedStatus("ALL")}
           className={`p-4 rounded-xl border bg-white border-[#DDE3EA] hover:border-[#b8c2cc] cursor-pointer transition-all ${
-            selectedStatus === "ALL" ? "ring-2 ring-[#1F8476]/10" : ""
+            selectedStatus === "ALL" ? "ring-2 ring-[#111312]/10" : ""
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#697586]">
               {isAdmin ? "Total Pan-Org Log" : isManager && managerTab === "TEAM" ? "Team Requests" : "My Total Submitted"}
             </span>
-            <ClockAlert className="w-4 h-4 text-[#1F8476]" />
+            <ClockAlert className="w-4 h-4 text-[#111312]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#1B2430]">{scopedRequests.length}</span>
@@ -319,7 +319,7 @@ export function RegularizationPage() {
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
                       isActive
-                        ? "bg-[#1F8476] text-white"
+                        ? "bg-[#A3E635] text-[#111312]"
                         : "bg-[#DDE3EA] text-[#4B5D6B]"
                     }`}
                   >
@@ -337,7 +337,7 @@ export function RegularizationPage() {
                 <select
                   value={selectedDepartment}
                   onChange={(e) => setSelectedDepartment(e.target.value)}
-                  className="w-full sm:w-40 h-9 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+                  className="w-full sm:w-40 h-9 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#111312]"
                 >
                   <option value="ALL">All Departments</option>
                   {departments.map((dept) => (
@@ -350,7 +350,7 @@ export function RegularizationPage() {
                 <select
                   value={selectedBranch}
                   onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="w-full sm:w-36 h-9 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+                  className="w-full sm:w-36 h-9 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#111312]"
                 >
                   <option value="ALL">All Branches</option>
                   {branches.map((b) => (
@@ -369,7 +369,7 @@ export function RegularizationPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search employee, date, or reason..."
-                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               />
             </div>
           </div>
@@ -423,7 +423,7 @@ export function RegularizationPage() {
                                 className="w-7 h-7 rounded-full object-cover border border-[#DDE3EA]"
                               />
                             ) : (
-                              <div className="w-7 h-7 rounded-full bg-[#1F8476]/10 text-[#1F8476] flex items-center justify-center font-bold text-xs">
+                              <div className="w-7 h-7 rounded-full bg-[#111312]/10 text-[#111312] flex items-center justify-center font-bold text-xs">
                                 {emp?.firstName?.[0] || reg.employeeId[0]}
                               </div>
                             )}
@@ -460,7 +460,7 @@ export function RegularizationPage() {
 
                       <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1B2430]">
                         <div className="flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-[#1F8476]" />
+                          <Clock className="w-3 h-3 text-[#111312]" />
                           <span>{reg.requestedTime}</span>
                         </div>
                       </td>
@@ -499,7 +499,7 @@ export function RegularizationPage() {
                                 onClick={() => approveRegularization(reg.id)}
                                 variant="primary"
                                 size="sm"
-                                className="h-7 text-xs px-2.5 font-bold bg-[#1F8476] hover:bg-[#16665b] text-white"
+                                className="h-7 text-xs px-2.5 font-bold bg-[#111312] hover:bg-[#16665b] text-white"
                                 leftIcon={<Check className="w-3 h-3" />}
                               >
                                 Approve

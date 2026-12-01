@@ -172,8 +172,19 @@ export function LandingPage() {
             className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/15 to-black/65 pointer-events-none"
           />
 
-          {/* Top-Right Weather Toggle (Sunny / Rainy) */}
-          <div className="relative z-10 flex justify-end pointer-events-none">
+          {/* Top Bar: Gryphon Academy Parent Badge (Left) + Weather Toggle (Right) */}
+          <div className="relative z-10 flex items-center justify-between gap-3 pointer-events-none">
+            <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-sm">
+              <img
+                src="/brand/gryphon360-emblem-silver.png"
+                alt="Gryphon Academy"
+                className="h-4 w-auto object-contain brightness-110"
+              />
+              <span className="text-[11px] font-semibold tracking-wide text-white/90">
+                Gryphon Academy Pvt. Ltd.
+              </span>
+            </div>
+
             <div className="pointer-events-auto inline-flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-sm">
               <button
                 type="button"

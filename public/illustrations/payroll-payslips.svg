@@ -1,7 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 88" fill="none">
-  <!-- Subtle background accent blob -->
-  <ellipse cx="64" cy="48" rx="46" ry="30" fill="#ECFCCB" opacity="0.7" />
-
   <!-- Payslip document -->
   <rect x="64" y="12" width="44" height="54" rx="6" fill="#FFFFFF" stroke="#111312" stroke-width="1.75" />
   <!-- Rupee badge on payslip -->

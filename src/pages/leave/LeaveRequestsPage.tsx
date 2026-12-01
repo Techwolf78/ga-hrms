@@ -155,7 +155,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
       {/* ========================================================================= */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight whitespace-nowrap">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight whitespace-nowrap">
             {isEmployee
               ? "My Leave Applications"
               : isManager
@@ -178,7 +178,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
             onClick={onOpenApplyLeave}
             variant="primary"
             size="sm"
-            className="h-8 text-xs font-bold whitespace-nowrap px-3.5 bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs shrink-0"
+            className="h-8 text-xs font-bold whitespace-nowrap px-3.5 bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl shadow-xs shrink-0"
             leftIcon={<Plus className="w-3.5 h-3.5 text-white" />}
           >
             Apply for Leave
@@ -195,7 +195,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
             onClick={() => setManagerTab("TEAM")}
             className={`pb-3 transition-colors flex items-center gap-2 ${
               managerTab === "TEAM"
-                ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                 : "text-[#697586] hover:text-[#1B2430]"
             }`}
           >
@@ -207,7 +207,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
             onClick={() => setManagerTab("MY_LEAVES")}
             className={`pb-3 transition-colors flex items-center gap-2 ${
               managerTab === "MY_LEAVES"
-                ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                 : "text-[#697586] hover:text-[#1B2430]"
             }`}
           >
@@ -286,7 +286,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
         <div className="p-3.5 sm:p-4 rounded-2xl border border-[#DDE3EA] bg-white shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#697586]">Approved Days</span>
-            <Calendar className="w-4 h-4 text-[#1F8476]" />
+            <Calendar className="w-4 h-4 text-[#111312]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#1B2430]">{totalApprovedDays}</span>
@@ -312,7 +312,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                 ? "Search direct report name or reason..."
                 : "Search employee name, code, or reason..."
             }
-            className="w-full h-8.5 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+            className="w-full h-8.5 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           />
         </div>
 
@@ -320,7 +320,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+            className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           >
             <option value="ALL">All Statuses</option>
             <option value="PENDING">Pending Review</option>
@@ -331,7 +331,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
           <select
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+            className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           >
             <option value="ALL">All Leave Categories</option>
             {leaveTypes.map((t) => (
@@ -346,7 +346,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
-              className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+              className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
             >
               <option value="ALL">All Departments</option>
               {departments.map((d) => (
@@ -395,7 +395,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                 <tr>
                   <td colSpan={8} className="py-16 text-center text-[#697586]">
                     <div className="w-10 h-10 rounded-full bg-[#F7F9FB] flex items-center justify-center mx-auto mb-2 text-[#697586]">
-                      <CalendarCheck2 className="w-5 h-5 text-[#1F8476]" />
+                      <CalendarCheck2 className="w-5 h-5 text-[#111312]" />
                     </div>
                     <p className="text-sm font-semibold text-[#1B2430]">No Leave Applications Found</p>
                     <p className="text-xs text-[#697586] mt-1">
@@ -406,7 +406,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                     {(selectedStatus !== "ALL" || selectedType !== "ALL" || searchQuery) && (
                       <button
                         onClick={resetFilters}
-                        className="mt-3 text-xs text-[#1F8476] hover:underline font-medium"
+                        className="mt-3 text-xs text-[#111312] hover:underline font-medium"
                       >
                         Clear active filters
                       </button>
@@ -444,7 +444,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                         <div className="flex items-center gap-1.5">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: lt?.color || "#1F8476" }}
+                            style={{ backgroundColor: lt?.color || "#111312" }}
                           />
                           <span className="text-xs font-semibold text-[#1B2430]">
                             {lt?.name || "Leave"}
@@ -516,7 +516,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                                 onClick={() => approveLeave(req.id)}
                                 variant="primary"
                                 size="sm"
-                                className="h-7 text-xs px-2.5 font-bold bg-[#1F8476] hover:bg-[#166C61] text-white rounded-lg shadow-xs"
+                                className="h-7 text-xs px-2.5 font-bold bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-lg shadow-xs"
                                 leftIcon={<Check className="w-3.5 h-3.5" />}
                               >
                                 Approve
@@ -573,7 +573,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
               rows={3}
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              className="w-full text-xs p-2.5 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB] text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full text-xs p-2.5 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB] text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               placeholder="e.g. Critical deployment window scheduled during requested dates..."
             />
           </div>

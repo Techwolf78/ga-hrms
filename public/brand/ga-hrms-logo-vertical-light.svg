@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" fill="none">
+  <defs>
+    <mask id="ga-mask" mask-type="alpha">
+      <image href="gryphon360-emblem-silver.png" x="50" y="10" width="40" height="40" preserveAspectRatio="xMidYMid meet" />
+    </mask>
+  </defs>
+  <rect x="50" y="10" width="40" height="40" fill="#032D42" mask="url(#ga-mask)" />
+  <text x="26" y="82" font-family="Montserrat, Inter, sans-serif" font-weight="900" font-style="italic" font-size="24" fill="#032D42" letter-spacing="-1">HR</text>
+  <circle cx="71" cy="64" r="2.2" fill="#A3E635" />
+  <circle cx="82" cy="64" r="2.2" fill="#1F8476" />
+  <path d="M67 82V73.5C67 71.5 68.7 70.2 71 70.2C73.3 70.2 75 71.8 76.5 74.2C78 71.8 79.7 70.2 82 70.2C84.3 70.2 86 71.5 86 73.5V82" stroke="#032D42" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="90" y="82" font-family="Montserrat, Inter, sans-serif" font-weight="900" font-style="italic" font-size="24" fill="#032D42" letter-spacing="-1">S</text>
+</svg>

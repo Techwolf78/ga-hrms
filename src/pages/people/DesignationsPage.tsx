@@ -12,7 +12,7 @@ export function DesignationsPage() {
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Designations & Job Levels
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -41,14 +41,14 @@ export function DesignationsPage() {
 
                 return (
                   <tr key={desig.id} className="group hover:bg-[#F7F9FB] transition-colors">
-                    <td className="py-3.5 px-5 font-semibold text-[#032D42] group-hover:text-[#1F8476] flex items-center gap-3 transition-colors">
-                      <div className="w-9 h-9 rounded-2xl bg-[#E9F5F3] text-[#1F8476] border border-[#80B6A1]/30 flex items-center justify-center shrink-0 group-hover:bg-[#032D42] group-hover:text-[#62D84E] transition-colors">
+                    <td className="py-3.5 px-5 font-semibold text-[#111312] group-hover:text-[#111312] flex items-center gap-3 transition-colors">
+                      <div className="w-9 h-9 rounded-2xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0 group-hover:bg-[#111312] group-hover:text-[#62D84E] transition-colors">
                         <Briefcase className="w-4 h-4" />
                       </div>
                       <span>{desig.title}</span>
                     </td>
                     <td className="py-3.5 px-5">
-                      <span className="font-mono text-xs font-semibold text-[#032D42] bg-[#F7F9FB] border border-[#DDE3EA] px-2.5 py-0.5 rounded-full">
+                      <span className="font-mono text-xs font-semibold text-[#111312] bg-[#F7F9FB] border border-[#DDE3EA] px-2.5 py-0.5 rounded-full">
                         {desig.code}
                       </span>
                     </td>
@@ -64,7 +64,7 @@ export function DesignationsPage() {
                       {formatINR(desig.minCtc)} - {formatINR(desig.maxCtc)}
                     </td>
                     <td className="py-3.5 px-5 text-center">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#032D42] bg-[#E9F5F3] text-[#1F8476] px-3 py-1 rounded-full text-xs border border-[#80B6A1]/30">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#111312] bg-[#A3E635]/20 text-[#111312] px-3 py-1 rounded-full text-xs border border-[#80B6A1]/30">
                         <Users className="w-3.5 h-3.5" />
                         {count}
                       </span>

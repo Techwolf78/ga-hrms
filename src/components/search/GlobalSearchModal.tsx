@@ -347,7 +347,7 @@ export function GlobalSearchModal({
                 onClick={() => setActiveCategory(cat.id)}
                 className={`px-2.5 py-1 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
                   isActive
-                    ? "bg-[#1F8476] text-white shadow-2xs font-semibold"
+                    ? "bg-[#A3E635] text-[#111312] shadow-2xs font-bold"
                     : "text-[#697586] hover:text-[#1B2430] hover:bg-white"
                 }`}
               >
@@ -496,7 +496,7 @@ export function GlobalSearchModal({
                             aria-selected={isSelected}
                             className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors text-xs ${
                               isSelected
-                                ? "bg-[#E9F5F3] text-[#1F8476] font-medium"
+                                ? "bg-[#A3E635]/20 text-[#111312] font-semibold"
                                 : "text-[#1B2430] hover:bg-[#F7F9FB]"
                             }`}
                           >
@@ -552,7 +552,7 @@ export function GlobalSearchModal({
                                 </span>
                               )}
                               {isSelected && (
-                                <CornerDownLeft className="w-3 h-3 text-[#1F8476] shrink-0" />
+                                <CornerDownLeft className="w-3 h-3 text-[#111312] shrink-0" />
                               )}
                             </div>
                           </button>

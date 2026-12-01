@@ -92,7 +92,7 @@ export function PayrollRunPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Execute Monthly Payroll Run
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -170,7 +170,7 @@ export function PayrollRunPage() {
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#032D42] text-white flex flex-col justify-center shadow-sm">
+            <div className="p-4 rounded-xl bg-[#111312] text-white flex flex-col justify-center shadow-sm">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#80B6A1]">
                 Net Take-Home Payable
               </span>

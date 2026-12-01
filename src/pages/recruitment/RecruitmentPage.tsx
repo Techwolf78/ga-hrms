@@ -36,7 +36,7 @@ import { useToast } from "../../lib/toastContext";
 
 const STAGES: { key: CandidateStage; label: string; color: string }[] = [
   { key: "SOURCED", label: "Sourced", color: "bg-gray-100 text-[#4B5D6B] border-[#DDE3EA]" },
-  { key: "SCREENING", label: "Screening", color: "bg-[#1F8476]/10 text-[#1F8476] border-[#1F8476]/30" },
+  { key: "SCREENING", label: "Screening", color: "bg-[#111312]/10 text-[#111312] border-[#111312]/30" },
   { key: "INTERVIEW", label: "Interview", color: "bg-amber-50 text-amber-700 border-amber-200" },
   { key: "OFFER", label: "Offer Sent", color: "bg-purple-50 text-purple-700 border-purple-200" },
   { key: "HIRED", label: "Hired", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -199,7 +199,7 @@ export function RecruitmentPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             {isAdmin && "Corporate Recruitment & Talent Acquisition (ATS)"}
             {isManager && "Team Hiring Pipeline & Candidate Assessments"}
             {isEmployee && "Internal Careers & Employee Referral Program"}
@@ -219,7 +219,7 @@ export function RecruitmentPage() {
             variant="outline"
             size="md"
             onClick={() => setIsAddCandidateModalOpen(true)}
-            leftIcon={isEmployee ? <Gift className="w-3.5 h-3.5 text-[#1F8476]" /> : <UserPlus className="w-3.5 h-3.5 text-[#1F8476]" />}
+            leftIcon={isEmployee ? <Gift className="w-3.5 h-3.5 text-[#111312]" /> : <UserPlus className="w-3.5 h-3.5 text-[#111312]" />}
           >
             {isEmployee ? "Refer a Candidate" : "Add Candidate"}
           </Button>
@@ -239,14 +239,14 @@ export function RecruitmentPage() {
 
       {/* Employee Referral Banner */}
       {isEmployee && (
-        <div className="p-4 sm:p-5 rounded-xl border border-[#1F8476]/30 bg-[#1F8476]/5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-xl border border-[#111312]/30 bg-[#111312]/5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#1F8476] text-white flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[#A3E635] text-[#111312] flex items-center justify-center shrink-0">
               <Gift className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#1F8476]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#111312]">
                   Employee Referral Program 2026
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
@@ -263,7 +263,7 @@ export function RecruitmentPage() {
             onClick={() => setIsAddCandidateModalOpen(true)}
             variant="primary"
             size="sm"
-            className="h-8 text-xs bg-[#1F8476] text-white font-bold shrink-0"
+            className="h-8 text-xs bg-[#A3E635] text-[#111312] font-bold shrink-0"
           >
             Submit a Referral
           </Button>
@@ -275,7 +275,7 @@ export function RecruitmentPage() {
         <div className="p-4 rounded-xl border bg-white border-[#DDE3EA] shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#697586]">Open Requisitions</span>
-            <Briefcase className="w-4 h-4 text-[#1F8476]" />
+            <Briefcase className="w-4 h-4 text-[#111312]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#1B2430]">{activeJobsCount}</span>
@@ -334,7 +334,7 @@ export function RecruitmentPage() {
             className={cn(
               "inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all -mb-px",
               activeTab === "pipeline"
-                ? "border-[#1F8476] text-[#1F8476]"
+                ? "border-[#111312] text-[#111312]"
                 : "border-transparent text-[#697586] hover:text-[#1B2430]"
             )}
           >
@@ -343,7 +343,7 @@ export function RecruitmentPage() {
               className={cn(
                 "text-[10px] font-bold px-1.5 py-0.2 rounded-full",
                 activeTab === "pipeline"
-                  ? "bg-[#1F8476] text-white"
+                  ? "bg-[#A3E635] text-[#111312]"
                   : "bg-[#DDE3EA] text-[#4B5D6B]"
               )}
             >
@@ -358,7 +358,7 @@ export function RecruitmentPage() {
           className={cn(
             "inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all -mb-px",
             activeTab === "jobs"
-              ? "border-[#1F8476] text-[#1F8476]"
+              ? "border-[#111312] text-[#111312]"
               : "border-transparent text-[#697586] hover:text-[#1B2430]"
           )}
         >
@@ -367,7 +367,7 @@ export function RecruitmentPage() {
             className={cn(
               "text-[10px] font-bold px-1.5 py-0.2 rounded-full",
               activeTab === "jobs"
-                ? "bg-[#1F8476] text-white"
+                ? "bg-[#A3E635] text-[#111312]"
                 : "bg-[#DDE3EA] text-[#4B5D6B]"
             )}
           >
@@ -387,7 +387,7 @@ export function RecruitmentPage() {
               <select
                 value={selectedDeptFilter}
                 onChange={(e) => setSelectedDeptFilter(e.target.value)}
-                className="h-8 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+                className="h-8 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#111312]"
               >
                 <option value="ALL">All Departments (Org Wide)</option>
                 {departments.map((d) => (
@@ -405,7 +405,7 @@ export function RecruitmentPage() {
                 placeholder="Search candidates by name, role, org..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-8 pl-8 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476]"
+                className="w-full h-8 pl-8 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312]"
               />
             </div>
           </div>
@@ -444,10 +444,10 @@ export function RecruitmentPage() {
                             setEvalNotes(cand.notes || "");
                             setEvalRating(cand.rating || 4.5);
                           }}
-                          className="p-3 bg-white rounded-xl border border-[#DDE3EA] hover:border-[#1F8476] hover:shadow-md cursor-pointer transition-all group text-left"
+                          className="p-3 bg-white rounded-xl border border-[#DDE3EA] hover:border-[#111312] hover:shadow-md cursor-pointer transition-all group text-left"
                         >
                           <div className="flex items-start justify-between gap-1.5 mb-1">
-                            <h4 className="text-xs font-bold text-[#1B2430] group-hover:text-[#1F8476] transition-colors">
+                            <h4 className="text-xs font-bold text-[#1B2430] group-hover:text-[#111312] transition-colors">
                               {cand.fullName}
                             </h4>
                             <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-600 shrink-0">
@@ -469,7 +469,7 @@ export function RecruitmentPage() {
                             <span className="font-semibold text-[#1B2430]">
                               ₹{(cand.expectedCtc / 100000).toFixed(1)}L CTC
                             </span>
-                            <span className="text-[#1F8476] font-semibold group-hover:underline inline-flex items-center gap-0.5">
+                            <span className="text-[#111312] font-semibold group-hover:underline inline-flex items-center gap-0.5">
                               Assess <ChevronRight className="w-3 h-3" />
                             </span>
                           </div>
@@ -508,7 +508,7 @@ export function RecruitmentPage() {
                   placeholder="Search roles..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-3 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg focus:outline-none focus:border-[#1F8476] w-48 text-[#1B2430]"
+                  className="pl-8 pr-3 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg focus:outline-none focus:border-[#111312] w-48 text-[#1B2430]"
                 />
               </div>
 
@@ -553,14 +553,14 @@ export function RecruitmentPage() {
                     <td className="py-3.5 px-4 text-[#4B5D6B]">{job.departmentName}</td>
                     <td className="py-3.5 px-4 text-[#4B5D6B]">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-[#1F8476]" />
+                        <MapPin className="w-3 h-3 text-[#111312]" />
                         {job.location}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-[#4B5D6B]">{job.experience}</td>
                     <td className="py-3.5 px-4 font-semibold text-[#1B2430]">{job.salaryRange}</td>
                     <td className="py-3.5 px-4 text-center">
-                      <span className="font-bold text-[#1F8476] bg-[#1F8476]/10 px-2.5 py-0.5 rounded-full border border-[#1F8476]/30">
+                      <span className="font-bold text-[#111312] bg-[#111312]/10 px-2.5 py-0.5 rounded-full border border-[#111312]/30">
                         {job.applicantsCount}
                       </span>
                     </td>
@@ -582,7 +582,7 @@ export function RecruitmentPage() {
                           }}
                           variant="outline"
                           size="sm"
-                          className="h-7 text-xs px-2.5 text-[#1F8476] hover:bg-[#1F8476]/5 border-[#1F8476]/30 font-semibold"
+                          className="h-7 text-xs px-2.5 text-[#111312] hover:bg-[#111312]/5 border-[#111312]/30 font-semibold"
                           leftIcon={<Share2 className="w-3 h-3" />}
                         >
                           Refer
@@ -606,7 +606,7 @@ export function RecruitmentPage() {
                             }}
                             variant="outline"
                             size="sm"
-                            className="h-7 text-xs px-2 text-[#1F8476] hover:bg-[#1F8476]/5 border-[#1F8476]/30 font-semibold"
+                            className="h-7 text-xs px-2 text-[#111312] hover:bg-[#111312]/5 border-[#111312]/30 font-semibold"
                           >
                             + Candidate
                           </Button>
@@ -701,7 +701,7 @@ export function RecruitmentPage() {
               placeholder="Describe core duties and expected qualifications..."
               value={newJobDescription}
               onChange={(e) => setNewJobDescription(e.target.value)}
-              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-lg focus:outline-none focus:border-[#1F8476] text-[#1B2430]"
+              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-lg focus:outline-none focus:border-[#111312] text-[#1B2430]"
             />
           </div>
 
@@ -718,7 +718,7 @@ export function RecruitmentPage() {
               variant="primary"
               type="submit"
               size="sm"
-              className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+              className="bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] font-bold"
             >
               {isManager ? "Submit Requisition Request" : "Publish Requisition"}
             </Button>
@@ -813,7 +813,7 @@ export function RecruitmentPage() {
               placeholder="Highlight technical skills or key accomplishments..."
               value={newCandNotes}
               onChange={(e) => setNewCandNotes(e.target.value)}
-              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-lg focus:outline-none focus:border-[#1F8476] text-[#1B2430]"
+              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-lg focus:outline-none focus:border-[#111312] text-[#1B2430]"
             />
           </div>
 
@@ -830,7 +830,7 @@ export function RecruitmentPage() {
               variant="primary"
               type="submit"
               size="sm"
-              className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+              className="bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] font-bold"
             >
               {isEmployee ? "Submit Referral" : "Add to Pipeline"}
             </Button>
@@ -852,7 +852,7 @@ export function RecruitmentPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-sm font-bold text-[#1B2430]">{selectedCandidate.fullName}</h4>
-                  <p className="text-xs text-[#1F8476] font-medium">{selectedCandidate.jobTitle}</p>
+                  <p className="text-xs text-[#111312] font-medium">{selectedCandidate.jobTitle}</p>
                 </div>
                 <span className="flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
@@ -896,7 +896,7 @@ export function RecruitmentPage() {
                     }}
                     className={`py-1.5 px-1 rounded-lg text-[11px] font-bold border transition-all ${
                       selectedCandidate.stage === s.key
-                        ? "bg-[#1F8476] text-white border-[#1F8476] shadow-xs"
+                        ? "bg-[#A3E635] text-[#111312] border-[#111312] shadow-xs"
                         : "bg-white hover:bg-gray-50 text-[#4B5D6B] border-[#DDE3EA]"
                     }`}
                   >
@@ -910,7 +910,7 @@ export function RecruitmentPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+                className="bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] font-bold"
                 onClick={() => setSelectedCandidate(null)}
               >
                 Close Dossier

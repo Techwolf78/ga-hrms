@@ -69,7 +69,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#F7F9FB] text-[#032D42] flex flex-col font-sans selection:bg-[#62D84E] selection:text-[#032D42] overflow-x-hidden">
+    <div className="relative min-h-screen bg-[#F7F9FB] text-[#111312] flex flex-col font-sans selection:bg-[#62D84E] selection:text-[#111312] overflow-x-hidden">
       {/* Fresh, Calm Ambient Mesh Gradient (ServiceNow Palette - Soft Mint, Calming Teal & Airy Lime) */}
       <div
         className="absolute inset-0 pointer-events-none overflow-hidden z-0"
@@ -147,7 +147,7 @@ export function LoginPage() {
         <div
           className="absolute inset-0 opacity-[0.022] pointer-events-none"
           style={{
-            backgroundImage: `linear-gradient(#032D42 1px, transparent 1px), linear-gradient(to right, #032D42 1px, transparent 1px)`,
+            backgroundImage: `linear-gradient(#111312 1px, transparent 1px), linear-gradient(to right, #111312 1px, transparent 1px)`,
             backgroundSize: "48px 48px",
             maskImage:
               "radial-gradient(ellipse at 50% 50%, black 40%, transparent 80%)",
@@ -168,7 +168,7 @@ export function LoginPage() {
 
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full bg-white text-[#032D42] border border-[#DDE3EA] hover:bg-gray-50 transition-all shadow-2xs active:scale-95"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full bg-white text-[#111312] border border-[#DDE3EA] hover:bg-gray-50 transition-all shadow-2xs active:scale-95"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#697586]" />
               <span>Back to Home</span>
@@ -181,7 +181,7 @@ export function LoginPage() {
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8 sm:py-14">
         <div className="w-full max-w-md bg-white border border-[#DDE3EA] rounded-3xl p-7 sm:p-9 shadow-[0_8px_30px_rgba(3,45,66,0.06)] space-y-6">
           <div className="space-y-1 text-center">
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#032D42] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#111312] tracking-tight">
               Sign In
             </h1>
             <p className="text-xs sm:text-sm text-[#4B5D6B]">
@@ -230,8 +230,8 @@ export function LoginPage() {
                     onClick={() => handleSelectPersona(p.key)}
                     className={`py-1.5 px-2 rounded-xl text-xs font-semibold text-center transition-all ${
                       isSelected
-                        ? "bg-[#032D42] text-white shadow-xs"
-                        : "bg-[#F7F9FB] text-[#4B5D6B] border border-[#DDE3EA] hover:border-[#032D42]/30 hover:text-[#032D42]"
+                        ? "bg-[#111312] text-white shadow-xs"
+                        : "bg-[#F7F9FB] text-[#4B5D6B] border border-[#DDE3EA] hover:border-[#111312]/30 hover:text-[#111312]"
                     }`}
                   >
                     {p.label}
@@ -269,7 +269,7 @@ export function LoginPage() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-[#DDE3EA] text-[#1F8476] focus:ring-[#1F8476]/20 w-4 h-4 accent-[#1F8476]"
+                  className="rounded border-[#DDE3EA] text-[#111312] focus:ring-[#111312]/20 w-4 h-4 accent-[#111312]"
                 />
                 <span>Remember me</span>
               </label>
@@ -277,7 +277,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={handleForgotPassword}
-                className="text-[#1F8476] hover:text-[#166C61] font-semibold hover:underline"
+                className="text-[#111312] hover:text-[#166C61] font-semibold hover:underline"
               >
                 Forgot password?
               </button>
@@ -287,10 +287,10 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-2.5 px-5 rounded-full bg-[#62D84E] text-[#032D42] hover:bg-[#50C838] font-bold text-sm shadow-[0_4px_16px_rgba(98,216,78,0.32)] transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full mt-2 py-2.5 px-5 rounded-full bg-[#62D84E] text-[#111312] hover:bg-[#50C838] font-bold text-sm shadow-[0_4px_16px_rgba(98,216,78,0.32)] transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <span>{isLoading ? "Authenticating..." : "Sign In to Workplace"}</span>
-              <ArrowRight className="w-4 h-4 text-[#032D42]" />
+              <ArrowRight className="w-4 h-4 text-[#111312]" />
             </button>
           </form>
         </div>

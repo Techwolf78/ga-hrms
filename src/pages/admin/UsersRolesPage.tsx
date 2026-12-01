@@ -29,7 +29,7 @@ export function UsersRolesPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Role-Based Access Control (RBAC) & Permissions
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -39,7 +39,7 @@ export function UsersRolesPage() {
       </div>
 
       {/* Active Persona Simulator Banner */}
-      <div className="p-5 sm:p-6 bg-[#032D42] text-white rounded-3xl shadow-[0_8px_24px_rgba(3,45,66,0.12)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="p-5 sm:p-6 bg-[#111312] text-white rounded-3xl shadow-[0_8px_24px_rgba(3,45,66,0.12)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center font-bold text-white shrink-0 border border-white/15">
             <Shield className="w-5 h-5 text-[#62D84E]" />
@@ -68,11 +68,11 @@ export function UsersRolesPage() {
                 onClick={() => switchRole(r)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
                   isActive
-                    ? "bg-[#62D84E] text-[#032D42] shadow-[0_4px_16px_rgba(98,216,78,0.32)] font-bold"
+                    ? "bg-[#62D84E] text-[#111312] shadow-[0_4px_16px_rgba(98,216,78,0.32)] font-bold"
                     : "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white border border-white/10"
                 }`}
               >
-                {isActive && <Check className="w-3.5 h-3.5 text-[#032D42]" />}
+                {isActive && <Check className="w-3.5 h-3.5 text-[#111312]" />}
                 <span>{r.replace("_", " ")}</span>
               </button>
             );

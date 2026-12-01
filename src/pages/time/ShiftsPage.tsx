@@ -112,7 +112,7 @@ export function ShiftsPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             {isAdmin && "Enterprise Shift Policies & Master Rostering"}
             {isManager && "Team Shift Scheduling & Rostering"}
             {isEmployee && "My Shift Schedule & Timing Rules"}
@@ -147,12 +147,12 @@ export function ShiftsPage() {
       {isEmployee && myShift && (
         <div className="p-5 sm:p-6 rounded-3xl border border-[#DDE3EA] bg-white shadow-[0_2px_16px_rgba(3,45,66,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#E9F5F3] text-[#1F8476] border border-[#80B6A1]/30 flex items-center justify-center font-bold text-lg shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center font-bold text-lg shrink-0">
               <Clock className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#1F8476]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#111312]">
                   Your Assigned Active Shift
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
@@ -187,7 +187,7 @@ export function ShiftsPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#DDE3EA]">
             <div>
               <h3 className="text-sm font-bold text-[#1B2430] flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#1F8476]" />
+                <Users className="w-4 h-4 text-[#111312]" />
                 <span>Direct Reports Shift Rostering ({directReports.length} Members)</span>
               </h3>
               <p className="text-xs text-[#697586] mt-0.5">
@@ -224,7 +224,7 @@ export function ShiftsPage() {
                               className="w-7 h-7 rounded-full object-cover border border-[#DDE3EA]"
                             />
                           ) : (
-                            <div className="w-7 h-7 rounded-full bg-[#1F8476]/10 text-[#1F8476] font-bold text-xs flex items-center justify-center">
+                            <div className="w-7 h-7 rounded-full bg-[#111312]/10 text-[#111312] font-bold text-xs flex items-center justify-center">
                               {dr.firstName[0]}
                             </div>
                           )}
@@ -245,7 +245,7 @@ export function ShiftsPage() {
                         <Badge
                           variant="neutral"
                           size="sm"
-                          className="font-bold bg-[#1F8476]/10 text-[#1F8476] border border-[#1F8476]/30"
+                          className="font-bold bg-[#111312]/10 text-[#111312] border border-[#111312]/30"
                         >
                           {empShift?.name} ({empShift?.code})
                         </Badge>
@@ -267,7 +267,7 @@ export function ShiftsPage() {
                           }}
                           variant="outline"
                           size="sm"
-                          className="h-7 text-xs px-2.5 text-[#1F8476] hover:bg-[#1F8476]/5 border-[#1F8476]/30 font-semibold"
+                          className="h-7 text-xs px-2.5 text-[#111312] hover:bg-[#111312]/5 border-[#111312]/30 font-semibold"
                           leftIcon={<ArrowRightLeft className="w-3 h-3" />}
                         >
                           Reassign
@@ -303,7 +303,7 @@ export function ShiftsPage() {
                 key={shift.id}
                 className={`bg-white rounded-xl border p-4 sm:p-5 flex flex-col justify-between space-y-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all ${
                   isUserShift
-                    ? "border-[#1F8476] ring-2 ring-[#1F8476]/10"
+                    ? "border-[#111312] ring-2 ring-[#111312]/10"
                     : "border-[#DDE3EA] hover:border-[#b8c2cc]"
                 }`}
               >
@@ -363,7 +363,7 @@ export function ShiftsPage() {
                 </div>
 
                 {isUserShift && (
-                  <div className="pt-2 border-t border-[#DDE3EA] flex items-center gap-1.5 text-[11px] font-bold text-[#1F8476]">
+                  <div className="pt-2 border-t border-[#DDE3EA] flex items-center gap-1.5 text-[11px] font-bold text-[#111312]">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Your Current Working Shift</span>
                   </div>
@@ -445,7 +445,7 @@ export function ShiftsPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+                className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
                 onClick={editingShift ? handleUpdate : handleCreate}
               >
                 Save Shift Policy
@@ -505,7 +505,7 @@ export function ShiftsPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+                className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
                 onClick={handleReassignShift}
               >
                 Confirm Shift Roster

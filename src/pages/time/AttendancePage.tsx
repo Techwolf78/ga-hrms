@@ -224,7 +224,7 @@ export function AttendancePage() {
       {/* Page Header Card */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Attendance
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -242,14 +242,14 @@ export function AttendancePage() {
                   d.setDate(d.getDate() - 1);
                   setCurrentDate(d.toISOString().split("T")[0]);
                 }}
-                className="p-1 rounded-full text-[#697586] hover:text-[#032D42] hover:bg-white transition-colors"
+                className="p-1 rounded-full text-[#697586] hover:text-[#111312] hover:bg-white transition-colors"
                 title="Previous Day"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
 
-              <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[#032D42] whitespace-nowrap">
-                <Calendar className="w-3.5 h-3.5 text-[#1F8476]" />
+              <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[#111312] whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 text-[#111312]" />
                 <span>{formatDate(currentDate)}</span>
               </div>
 
@@ -259,7 +259,7 @@ export function AttendancePage() {
                   d.setDate(d.getDate() + 1);
                   setCurrentDate(d.toISOString().split("T")[0]);
                 }}
-                className="p-1 rounded-full text-[#697586] hover:text-[#032D42] hover:bg-white transition-colors"
+                className="p-1 rounded-full text-[#697586] hover:text-[#111312] hover:bg-white transition-colors"
                 title="Next Day"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -289,11 +289,11 @@ export function AttendancePage() {
               onClick={() => setActiveNavTab(tab.id)}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
                 isActive
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               }`}
             >
-              <span className={isActive ? "text-[#62D84E]" : "text-[#1F8476]"}>{tab.icon}</span>
+              <span className={isActive ? "text-[#62D84E]" : "text-[#111312]"}>{tab.icon}</span>
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
                 <span

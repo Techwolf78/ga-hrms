@@ -114,12 +114,6 @@ export function AppShell({
           <div className="flex-1">
             <Outlet />
           </div>
-
-          <footer className="mt-4 pt-2.5 pb-1 border-t border-[#DDE3EA]/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#697586]">
-            <GaHrmsLogo size="xs" variant="light" />
-            <span>© 2026 GA-HRMS. All rights reserved.</span>
-            <span>Baner, Pune 411045</span>
-          </footer>
         </main>
       </div>
 

@@ -49,7 +49,7 @@ export function AuditLogsPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Security & Audit Trail
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -61,7 +61,7 @@ export function AuditLogsPage() {
           onClick={handleExport}
           variant="outline"
           size="sm"
-          leftIcon={<Download className="w-3.5 h-3.5 text-[#1F8476]" />}
+          leftIcon={<Download className="w-3.5 h-3.5 text-[#111312]" />}
         >
           Export Audit Trail (CSV)
         </Button>
@@ -74,7 +74,7 @@ export function AuditLogsPage() {
             Total Logged Events
           </span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#032D42] font-mono">{auditLogs.length}</span>
+            <span className="text-2xl font-bold text-[#111312] font-mono">{auditLogs.length}</span>
             <span className="text-xs text-[#697586]">events</span>
           </div>
         </div>
@@ -94,7 +94,7 @@ export function AuditLogsPage() {
             Audit Coverage
           </span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#032D42] font-mono">100%</span>
+            <span className="text-2xl font-bold text-[#111312] font-mono">100%</span>
             <span className="text-xs text-[#188038] font-semibold">All Modules</span>
           </div>
         </div>
@@ -109,7 +109,7 @@ export function AuditLogsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by action, actor, or event details..."
-            className="w-full h-9 pl-9 pr-4 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#032D42] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+            className="w-full h-9 pl-9 pr-4 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#111312] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           />
         </div>
 
@@ -117,7 +117,7 @@ export function AuditLogsPage() {
           <select
             value={selectedModule}
             onChange={(e) => setSelectedModule(e.target.value)}
-            className="h-9 px-3.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#032D42] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+            className="h-9 px-3.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#111312] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           >
             <option value="ALL">All Modules</option>
             <option value="EMPLOYEE">Employee</option>

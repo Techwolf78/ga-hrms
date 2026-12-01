@@ -25,7 +25,7 @@ export function SalaryStructurePage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Salary Structures & Statutory Slabs
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -43,7 +43,7 @@ export function SalaryStructurePage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search employee by name or ID..."
-            className="w-full h-9 pl-9 pr-4 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#032D42] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+            className="w-full h-9 pl-9 pr-4 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#111312] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           />
         </div>
 
@@ -51,7 +51,7 @@ export function SalaryStructurePage() {
           <select
             value={selectedDept}
             onChange={(e) => setSelectedDept(e.target.value)}
-            className="h-9 px-3.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#032D42] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+            className="h-9 px-3.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-full text-[#111312] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           >
             <option value="ALL">All Departments</option>
             {departments.map((d) => (
@@ -67,7 +67,7 @@ export function SalaryStructurePage() {
                 setSelectedDept("ALL");
                 setSearchQuery("");
               }}
-              className="h-9 px-3 text-xs text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB] rounded-full flex items-center gap-1 transition-colors"
+              className="h-9 px-3 text-xs text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB] rounded-full flex items-center gap-1 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>

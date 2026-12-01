@@ -250,7 +250,7 @@ export function PerformancePage() {
       {/* ========================================================================= */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight whitespace-nowrap">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight whitespace-nowrap">
             {isEmployee
               ? "My Goals & Performance Review"
               : isManager
@@ -273,7 +273,7 @@ export function PerformancePage() {
               variant="outline"
               size="sm"
               onClick={() => setIsSelfEvalModalOpen(true)}
-              leftIcon={<Star className="w-3.5 h-3.5 text-[#1F8476]" />}
+              leftIcon={<Star className="w-3.5 h-3.5 text-[#111312]" />}
             >
               Update Self-Assessment
             </Button>
@@ -308,16 +308,16 @@ export function PerformancePage() {
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 activeTab === "my_okrs"
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               )}
             >
-              <Target className={cn("w-3.5 h-3.5", activeTab === "my_okrs" ? "text-[#62D84E]" : "text-[#1F8476]")} />
+              <Target className={cn("w-3.5 h-3.5", activeTab === "my_okrs" ? "text-[#62D84E]" : "text-[#111312]")} />
               <span>My Objectives &amp; OKRs</span>
               <span
                 className={cn(
                   "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
-                  activeTab === "my_okrs" ? "bg-white/15 text-white" : "bg-[#E9F5F3] text-[#1F8476]"
+                  activeTab === "my_okrs" ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 )}
               >
                 {myGoals.length}
@@ -329,11 +329,11 @@ export function PerformancePage() {
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 activeTab === "my_appraisal"
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               )}
             >
-              <Award className={cn("w-3.5 h-3.5", activeTab === "my_appraisal" ? "text-[#62D84E]" : "text-[#1F8476]")} />
+              <Award className={cn("w-3.5 h-3.5", activeTab === "my_appraisal" ? "text-[#62D84E]" : "text-[#111312]")} />
               <span>My Appraisal &amp; 360 Feedback</span>
               {myAppraisal && (
                 <span className="text-[10px] font-bold bg-[#E6F4EA] text-[#188038] px-1.5 py-0.5 rounded-full">
@@ -353,16 +353,16 @@ export function PerformancePage() {
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 activeTab === "okrs"
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               )}
             >
-              <Target className={cn("w-3.5 h-3.5", activeTab === "okrs" ? "text-[#62D84E]" : "text-[#1F8476]")} />
+              <Target className={cn("w-3.5 h-3.5", activeTab === "okrs" ? "text-[#62D84E]" : "text-[#111312]")} />
               <span>Team &amp; Department OKRs</span>
               <span
                 className={cn(
                   "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
-                  activeTab === "okrs" ? "bg-white/15 text-white" : "bg-[#E9F5F3] text-[#1F8476]"
+                  activeTab === "okrs" ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 )}
               >
                 {teamGoals.length}
@@ -374,16 +374,16 @@ export function PerformancePage() {
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 activeTab === "team_appraisals"
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               )}
             >
-              <Users className={cn("w-3.5 h-3.5", activeTab === "team_appraisals" ? "text-[#62D84E]" : "text-[#1F8476]")} />
+              <Users className={cn("w-3.5 h-3.5", activeTab === "team_appraisals" ? "text-[#62D84E]" : "text-[#111312]")} />
               <span>Direct Reports Appraisals</span>
               <span
                 className={cn(
                   "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
-                  activeTab === "team_appraisals" ? "bg-white/15 text-white" : "bg-[#E9F5F3] text-[#1F8476]"
+                  activeTab === "team_appraisals" ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 )}
               >
                 {teamAppraisals.length}
@@ -400,11 +400,11 @@ export function PerformancePage() {
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 activeTab === "my_appraisal"
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               )}
             >
-              <Award className={cn("w-3.5 h-3.5", activeTab === "my_appraisal" ? "text-[#62D84E]" : "text-[#1F8476]")} />
+              <Award className={cn("w-3.5 h-3.5", activeTab === "my_appraisal" ? "text-[#62D84E]" : "text-[#111312]")} />
               <span>My Manager Review</span>
             </button>
           </>
@@ -419,16 +419,16 @@ export function PerformancePage() {
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 activeTab === "okrs"
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               )}
             >
-              <Target className={cn("w-3.5 h-3.5", activeTab === "okrs" ? "text-[#62D84E]" : "text-[#1F8476]")} />
+              <Target className={cn("w-3.5 h-3.5", activeTab === "okrs" ? "text-[#62D84E]" : "text-[#111312]")} />
               <span>Enterprise Objectives &amp; OKRs</span>
               <span
                 className={cn(
                   "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
-                  activeTab === "okrs" ? "bg-white/15 text-white" : "bg-[#E9F5F3] text-[#1F8476]"
+                  activeTab === "okrs" ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 )}
               >
                 {performanceGoals.length}
@@ -440,16 +440,16 @@ export function PerformancePage() {
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 activeTab === "appraisals"
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               )}
             >
-              <Award className={cn("w-3.5 h-3.5", activeTab === "appraisals" ? "text-[#62D84E]" : "text-[#1F8476]")} />
+              <Award className={cn("w-3.5 h-3.5", activeTab === "appraisals" ? "text-[#62D84E]" : "text-[#111312]")} />
               <span>360° Appraisal Calibration Matrix</span>
               <span
                 className={cn(
                   "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
-                  activeTab === "appraisals" ? "bg-white/15 text-white" : "bg-[#E9F5F3] text-[#1F8476]"
+                  activeTab === "appraisals" ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 )}
               >
                 {appraisalReviews.length}
@@ -475,7 +475,7 @@ export function PerformancePage() {
             label="My Completion Velocity"
             value={`${myAvgProgress}%`}
             trend={{ value: `${myAvgProgress}%`, label: "progress", isPositive: true }}
-            icon={<TrendingUp className="w-5 h-5 text-[#1F8476]" />}
+            icon={<TrendingUp className="w-5 h-5 text-[#111312]" />}
             accentColor="indigo"
           />
           <KpiCard
@@ -499,7 +499,7 @@ export function PerformancePage() {
             label="Team Goals Tracked"
             value={teamGoals.length}
             trend={{ value: "Active", label: selectedQuarter, isPositive: true }}
-            icon={<Target className="w-5 h-5 text-[#1F8476]" />}
+            icon={<Target className="w-5 h-5 text-[#111312]" />}
             accentColor="indigo"
           />
           <KpiCard
@@ -530,7 +530,7 @@ export function PerformancePage() {
             label="Average Goal Velocity"
             value={`${avgProgress}%`}
             trend={{ value: `${avgProgress}%`, label: "completion rate", isPositive: true }}
-            icon={<TrendingUp className="w-5 h-5 text-[#1F8476]" />}
+            icon={<TrendingUp className="w-5 h-5 text-[#111312]" />}
             accentColor="indigo"
           />
           <KpiCard
@@ -575,7 +575,7 @@ export function PerformancePage() {
                 <select
                   value={selectedDeptFilter}
                   onChange={(e) => setSelectedDeptFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl font-semibold text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+                  className="px-2.5 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl font-semibold text-[#1B2430] focus:outline-none focus:border-[#111312]"
                 >
                   <option value="ALL">All Departments</option>
                   {departments.map((d) => (
@@ -589,7 +589,7 @@ export function PerformancePage() {
               <select
                 value={selectedQuarter}
                 onChange={(e) => setSelectedQuarter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl font-semibold text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+                className="px-2.5 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl font-semibold text-[#1B2430] focus:outline-none focus:border-[#111312]"
               >
                 <option value="Q3 2026">Cycle: Q3 2026 (Active)</option>
                 <option value="Q4 2026">Cycle: Q4 2026 (Upcoming)</option>
@@ -602,7 +602,7 @@ export function PerformancePage() {
           <div className="grid grid-cols-1 gap-4">
             {(isEmployee ? myGoals : isManager ? teamGoals : filteredGoals).length === 0 ? (
               <div className="p-12 text-center bg-white rounded-2xl border border-[#DDE3EA] shadow-2xs">
-                <Target className="w-10 h-10 mx-auto text-[#1F8476] mb-3" />
+                <Target className="w-10 h-10 mx-auto text-[#111312] mb-3" />
                 <h3 className="text-sm font-bold text-[#1B2430]">No Active Objectives Found</h3>
                 <p className="text-xs text-[#697586] mt-1 max-w-sm mx-auto">
                   {isEmployee
@@ -629,7 +629,7 @@ export function PerformancePage() {
                               ? "bg-[#FCE8E6] text-[#C62828] border-[#FAD2CF]"
                               : goal.priority === "HIGH"
                               ? "bg-[#FEF7E0] text-[#1B2430] border-[#FEEFC3]"
-                              : "bg-[#EBF7F5] text-[#1F8476] border-[#80B6A1]"
+                              : "bg-[#EBF7F5] text-[#111312] border-[#80B6A1]"
                           }`}
                         >
                           {goal.priority} PRIORITY
@@ -667,7 +667,7 @@ export function PerformancePage() {
                           goal.progressPercent >= 80
                             ? "bg-[#188038]"
                             : goal.progressPercent >= 50
-                            ? "bg-[#1F8476]"
+                            ? "bg-[#111312]"
                             : "bg-[#E69F00]"
                         }`}
                         style={{ width: `${goal.progressPercent}%` }}
@@ -685,7 +685,7 @@ export function PerformancePage() {
                       </button>
                       <button
                         onClick={() => updateGoalProgress(goal.id, goal.progressPercent + 10)}
-                        className="px-2 py-0.5 text-[10px] font-bold bg-[#EBF7F5] hover:bg-[#d5eee9] text-[#1F8476] rounded-lg border border-[#80B6A1] transition-colors"
+                        className="px-2 py-0.5 text-[10px] font-bold bg-[#EBF7F5] hover:bg-[#d5eee9] text-[#111312] rounded-lg border border-[#80B6A1] transition-colors"
                       >
                         +10%
                       </button>
@@ -713,7 +713,7 @@ export function PerformancePage() {
                             <span className="text-[#1B2430] font-medium truncate pr-2">
                               {kr.title}
                             </span>
-                            <span className="font-mono font-bold text-[#1F8476] shrink-0">
+                            <span className="font-mono font-bold text-[#111312] shrink-0">
                               {kr.current} / {kr.target} {kr.unit}
                             </span>
                           </div>
@@ -755,7 +755,7 @@ export function PerformancePage() {
                   size="sm"
                   onClick={() => setIsSelfEvalModalOpen(true)}
                   className="text-xs border-[#DDE3EA] hover:bg-[#F7F9FB] rounded-xl"
-                  leftIcon={<Edit2 className="w-3.5 h-3.5 text-[#1F8476]" />}
+                  leftIcon={<Edit2 className="w-3.5 h-3.5 text-[#111312]" />}
                 >
                   Edit Self Rating
                 </Button>
@@ -785,9 +785,9 @@ export function PerformancePage() {
                 </div>
 
                 <div className="p-4 bg-[#EBF7F5] rounded-2xl border border-[#80B6A1]">
-                  <span className="text-xs font-semibold text-[#1F8476] block">Manager Calibration Rating</span>
+                  <span className="text-xs font-semibold text-[#111312] block">Manager Calibration Rating</span>
                   <div className="mt-2 flex items-center gap-2">
-                    <span className="text-3xl font-bold text-[#1F8476] font-mono">
+                    <span className="text-3xl font-bold text-[#111312] font-mono">
                       {myAppraisal.managerRating > 0 ? myAppraisal.managerRating : "In Review"}
                     </span>
                     {myAppraisal.managerRating > 0 && (
@@ -804,7 +804,7 @@ export function PerformancePage() {
                       </div>
                     )}
                   </div>
-                  <span className="text-[11px] text-[#1F8476] block mt-1">
+                  <span className="text-[11px] text-[#111312] block mt-1">
                     Calibrated by {myAppraisal.reviewerName}
                   </span>
                 </div>
@@ -825,7 +825,7 @@ export function PerformancePage() {
               {/* Career Path Next Steps */}
               <div className="p-4 rounded-2xl border border-[#DDE3EA] bg-white flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#EBF7F5] flex items-center justify-center text-[#1F8476]">
+                  <div className="w-9 h-9 rounded-xl bg-[#EBF7F5] flex items-center justify-center text-[#111312]">
                     <Sparkles className="w-5 h-5" />
                   </div>
                   <div>
@@ -842,7 +842,7 @@ export function PerformancePage() {
             </div>
           ) : (
             <div className="p-12 text-center bg-white rounded-2xl border border-[#DDE3EA] shadow-2xs">
-              <Award className="w-10 h-10 mx-auto text-[#1F8476] mb-3" />
+              <Award className="w-10 h-10 mx-auto text-[#111312] mb-3" />
               <h3 className="text-sm font-bold text-[#1B2430]">No Appraisal Record On File</h3>
               <p className="text-xs text-[#697586] mt-1 max-w-sm mx-auto">
                 The Annual Appraisal cycle for your profile has not commenced or is being provisioned by People Operations.
@@ -886,7 +886,7 @@ export function PerformancePage() {
                 {teamAppraisals.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-[#697586]">
-                      <Users className="w-8 h-8 mx-auto text-[#1F8476] mb-2" />
+                      <Users className="w-8 h-8 mx-auto text-[#111312] mb-2" />
                       <p className="text-xs font-semibold text-[#1B2430]">No Direct Report Appraisals Found</p>
                       <p className="text-[11px] text-[#697586] mt-0.5">
                         Your direct reports' appraisal records will appear here once self-assessments are initiated.
@@ -941,7 +941,7 @@ export function PerformancePage() {
                             "h-7 text-xs font-semibold px-2.5 rounded-lg",
                             review.status === "COMPLETED"
                               ? "border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
-                              : "bg-[#1F8476] hover:bg-[#166C61] text-white shadow-2xs"
+                              : "bg-[#111312] hover:bg-[#166C61] text-white shadow-2xs"
                           )}
                         >
                           {review.status === "COMPLETED" ? "Edit Rating" : "Evaluate & Rate"}
@@ -1154,7 +1154,7 @@ export function PerformancePage() {
             <Button
               variant="primary"
               type="submit"
-              className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Save Objective
             </Button>
@@ -1201,7 +1201,7 @@ export function PerformancePage() {
                 max="5.0"
                 value={ratingInput}
                 onChange={(e) => setRatingInput(Number(e.target.value))}
-                className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl font-bold text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+                className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl font-bold text-[#1B2430] focus:outline-none focus:border-[#111312]"
                 required
               />
             </div>
@@ -1215,7 +1215,7 @@ export function PerformancePage() {
                 value={feedbackInput}
                 onChange={(e) => setFeedbackInput(e.target.value)}
                 placeholder="Highlight key achievements, code quality, sprint ownership, and promotion readiness..."
-                className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+                className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
                 required
               />
             </div>
@@ -1232,7 +1232,7 @@ export function PerformancePage() {
               <Button
                 variant="primary"
                 type="submit"
-                className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+                className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
               >
                 Finalize Appraisal
               </Button>
@@ -1264,7 +1264,7 @@ export function PerformancePage() {
               max="5.0"
               value={selfRatingInput}
               onChange={(e) => setSelfRatingInput(Number(e.target.value))}
-              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl font-bold text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl font-bold text-[#1B2430] focus:outline-none focus:border-[#111312]"
               required
             />
           </div>
@@ -1278,7 +1278,7 @@ export function PerformancePage() {
               value={selfNotesInput}
               onChange={(e) => setSelfNotesInput(e.target.value)}
               placeholder="Highlight major project milestones delivered, technical challenges resolved, and goals achieved..."
-              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full text-xs p-2.5 border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
               required
             />
           </div>
@@ -1295,7 +1295,7 @@ export function PerformancePage() {
             <Button
               variant="primary"
               type="submit"
-              className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Submit Reflection
             </Button>

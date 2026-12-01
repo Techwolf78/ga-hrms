@@ -443,7 +443,7 @@ export function SelfOnboardingPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#F7F9FB] text-[#032D42] pb-16 overflow-x-hidden">
+    <div className="relative min-h-screen bg-[#F7F9FB] text-[#111312] pb-16 overflow-x-hidden">
       {/* Focused Ambient Mesh Gradient */}
       <div
         className="absolute inset-0 pointer-events-none overflow-hidden z-0"
@@ -487,11 +487,11 @@ export function SelfOnboardingPage() {
             <GaHrmsLogo iconOnly size="md" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm tracking-tight text-[#032D42]">
+                <span className="font-bold text-sm tracking-tight text-[#111312]">
                   GA-HRMS
                 </span>
                 <span className="text-[#DDE3EA]">/</span>
-                <span className="text-xs font-semibold text-[#1F8476]">
+                <span className="text-xs font-semibold text-[#111312]">
                   Candidate Onboarding
                 </span>
               </div>
@@ -504,7 +504,7 @@ export function SelfOnboardingPage() {
           <div className="flex items-center gap-2.5">
             {lastSaved && (
               <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[#697586]">
-                <Clock className="w-3.5 h-3.5 text-[#1F8476]" />
+                <Clock className="w-3.5 h-3.5 text-[#111312]" />
                 Draft saved at {lastSaved}
               </span>
             )}
@@ -513,7 +513,7 @@ export function SelfOnboardingPage() {
               <button
                 type="button"
                 onClick={handleManualSaveDraft}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#DDE3EA] bg-white rounded-full text-xs font-medium text-[#032D42] hover:border-[#1F8476]/40 hover:text-[#1F8476] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#DDE3EA] bg-white rounded-full text-xs font-medium text-[#111312] hover:border-[#111312]/40 hover:text-[#111312] transition-colors"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Save Draft</span>
@@ -531,7 +531,7 @@ export function SelfOnboardingPage() {
                   navigate("/people/employees");
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB] transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Exit</span>

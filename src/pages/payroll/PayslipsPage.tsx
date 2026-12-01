@@ -199,7 +199,7 @@ export function PayslipsPage() {
       {/* ========================================================================= */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             {isEmployee || activeTab === "MY_PAYSLIPS"
               ? "My Salary Slips & Tax Documents"
               : activeTab === "TEAM_COMPENSATION"
@@ -223,7 +223,7 @@ export function PayslipsPage() {
               variant="primary"
               size="sm"
               leftIcon={<Download className="w-4 h-4 text-white" />}
-              className="bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Export Bank NEFT (CSV)
             </Button>
@@ -235,7 +235,7 @@ export function PayslipsPage() {
               variant="primary"
               size="sm"
               leftIcon={<Printer className="w-4 h-4 text-white" />}
-              className="bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Print Latest Slip
             </Button>
@@ -253,7 +253,7 @@ export function PayslipsPage() {
               onClick={() => setActiveTab("CORPORATE_REGISTER")}
               className={`pb-3 transition-colors flex items-center gap-2 ${
                 activeTab === "CORPORATE_REGISTER"
-                  ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                  ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
@@ -267,7 +267,7 @@ export function PayslipsPage() {
               onClick={() => setActiveTab("MY_PAYSLIPS")}
               className={`pb-3 transition-colors flex items-center gap-2 ${
                 activeTab === "MY_PAYSLIPS"
-                  ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                  ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
@@ -281,7 +281,7 @@ export function PayslipsPage() {
               onClick={() => setActiveTab("TEAM_COMPENSATION")}
               className={`pb-3 transition-colors flex items-center gap-2 ${
                 activeTab === "TEAM_COMPENSATION"
-                  ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                  ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
@@ -295,7 +295,7 @@ export function PayslipsPage() {
               onClick={() => setActiveTab("MY_PAYSLIPS")}
               className={`pb-3 transition-colors flex items-center gap-2 ${
                 activeTab === "MY_PAYSLIPS"
-                  ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                  ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
@@ -340,7 +340,7 @@ export function PayslipsPage() {
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#697586]">
                   YTD Gross Earnings
                 </span>
-                <span className="w-8 h-8 rounded-lg bg-[#E0F2F1] text-[#1F8476] flex items-center justify-center">
+                <span className="w-8 h-8 rounded-lg bg-[#E0F2F1] text-[#111312] flex items-center justify-center">
                   <CreditCard className="w-4 h-4" />
                 </span>
               </div>
@@ -422,7 +422,7 @@ export function PayslipsPage() {
                     <tr key={p.id} className="hover:bg-[#F7F9FB] transition-colors">
                       <td className="py-3.5 px-4 font-semibold text-[#1B2430]">
                         <div className="flex items-center gap-2">
-                          <Receipt className="w-4 h-4 text-[#1F8476]" />
+                          <Receipt className="w-4 h-4 text-[#111312]" />
                           <span>{p.monthName}</span>
                         </div>
                       </td>
@@ -451,7 +451,7 @@ export function PayslipsPage() {
                           onClick={() => setViewingRecord(p)}
                           variant="outline"
                           size="sm"
-                          leftIcon={<Eye className="w-3.5 h-3.5 text-[#1F8476]" />}
+                          leftIcon={<Eye className="w-3.5 h-3.5 text-[#111312]" />}
                           className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
                         >
                           View Payslip
@@ -470,7 +470,7 @@ export function PayslipsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="p-4 rounded-2xl border border-[#DDE3EA] bg-white shadow-xs flex flex-col justify-between">
                 <div>
-                  <div className="w-8 h-8 rounded-lg bg-[#E0F2F1] text-[#1F8476] flex items-center justify-center mb-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#E0F2F1] text-[#111312] flex items-center justify-center mb-3">
                     <FileCheck className="w-4 h-4" />
                   </div>
                   <h4 className="font-bold text-xs text-[#1B2430]">Form 16 (Part A & B)</h4>
@@ -591,7 +591,7 @@ export function PayslipsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search direct report by name..."
-                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               />
             </div>
 
@@ -599,7 +599,7 @@ export function PayslipsPage() {
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               >
                 <option value="ALL">All Pay Months</option>
                 <option value="2026-11">November 2026</option>
@@ -692,7 +692,7 @@ export function PayslipsPage() {
                               onClick={() => setViewingRecord(p)}
                               variant="outline"
                               size="sm"
-                              leftIcon={<Eye className="w-3.5 h-3.5 text-[#1F8476]" />}
+                              leftIcon={<Eye className="w-3.5 h-3.5 text-[#111312]" />}
                               className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
                             >
                               View Slip
@@ -767,7 +767,7 @@ export function PayslipsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search employee name or code..."
-                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               />
             </div>
 
@@ -775,7 +775,7 @@ export function PayslipsPage() {
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               >
                 <option value="ALL">All Pay Months</option>
                 <option value="2026-11">November 2026</option>
@@ -786,7 +786,7 @@ export function PayslipsPage() {
               <select
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               >
                 <option value="ALL">All Branches</option>
                 {branches.map((b) => (
@@ -799,7 +799,7 @@ export function PayslipsPage() {
               <select
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               >
                 <option value="ALL">All Departments</option>
                 {departments.map((d) => (
@@ -851,7 +851,7 @@ export function PayslipsPage() {
                         {(selectedMonth !== "ALL" || selectedDept !== "ALL" || selectedBranch !== "ALL" || searchQuery) && (
                           <button
                             onClick={resetFilters}
-                            className="mt-3 text-xs text-[#1F8476] hover:underline font-medium"
+                            className="mt-3 text-xs text-[#111312] hover:underline font-medium"
                           >
                             Reset active filters
                           </button>
@@ -913,7 +913,7 @@ export function PayslipsPage() {
                               onClick={() => setViewingRecord(p)}
                               variant="outline"
                               size="sm"
-                              leftIcon={<Eye className="w-3.5 h-3.5 text-[#1F8476]" />}
+                              leftIcon={<Eye className="w-3.5 h-3.5 text-[#111312]" />}
                               className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
                             >
                               View Payslip

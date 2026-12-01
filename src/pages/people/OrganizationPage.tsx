@@ -250,7 +250,7 @@ export function OrganizationPage() {
       {/* Top Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Organization Hierarchy & Campuses
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -268,7 +268,7 @@ export function OrganizationPage() {
               onClick={handleOpenEditCompany}
               variant="outline"
               size="sm"
-              leftIcon={<Edit2 className="w-3.5 h-3.5 text-[#1F8476]" />}
+              leftIcon={<Edit2 className="w-3.5 h-3.5 text-[#111312]" />}
             >
               Edit Company
             </Button>
@@ -285,7 +285,7 @@ export function OrganizationPage() {
       </div>
 
       {/* Root Company Card */}
-      <div className="bg-[#032D42] text-white p-4 sm:p-5 rounded-2xl border border-[#032D42] shadow-[0_8px_24px_rgba(3,45,66,0.12)] relative overflow-hidden">
+      <div className="bg-[#111312] text-white p-4 sm:p-5 rounded-2xl border border-[#111312] shadow-[0_8px_24px_rgba(3,45,66,0.12)] relative overflow-hidden">
         {/* Subtle decorative glow */}
         <div className="absolute top-0 right-0 -mr-20 -mt-20 w-72 h-72 rounded-full bg-[#62D84E]/15 blur-3xl pointer-events-none" />
 
@@ -440,7 +440,7 @@ export function OrganizationPage() {
 
                   <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-0 border-gray-100">
                     {currentEmployee?.branchId === b.id && (
-                      <span className="text-[10px] font-bold text-[#1F8476] bg-[#1F8476]/10 px-2 py-0.5 rounded-full border border-[#1F8476]/30">
+                      <span className="text-[10px] font-bold text-[#111312] bg-[#111312]/10 px-2 py-0.5 rounded-full border border-[#111312]/30">
                         Your Campus
                       </span>
                     )}
@@ -572,7 +572,7 @@ export function OrganizationPage() {
                                             {emp.firstName} {emp.lastName}
                                           </p>
                                           {emp.id === currentEmployee?.id && (
-                                            <span className="text-[9px] font-bold text-[#1F8476] bg-[#1F8476]/10 px-1.5 py-0.2 rounded border border-[#1F8476]/30">
+                                            <span className="text-[9px] font-bold text-[#111312] bg-[#111312]/10 px-1.5 py-0.2 rounded border border-[#111312]/30">
                                               You
                                             </span>
                                           )}

@@ -429,16 +429,16 @@ export function OnboardingSetupPage() {
             <button
               type="button"
               onClick={() => navigate("/people/employees")}
-              className="inline-flex items-center gap-1 font-semibold text-[#697586] hover:text-[#1F8476] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 font-semibold text-[#697586] hover:text-[#111312] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Employees</span>
             </button>
             <ChevronRight className="w-3 h-3 text-[#DDE3EA]" />
-            <span className="text-[#032D42] font-medium">Onboarding Configuration</span>
+            <span className="text-[#111312] font-medium">Onboarding Configuration</span>
           </div>
 
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Onboarding Configuration
           </h1>
           <p className="text-xs text-[#4B5D6B]">
@@ -451,9 +451,9 @@ export function OnboardingSetupPage() {
           <button
             type="button"
             onClick={() => setShowPreviewModal(true)}
-            className="h-9 px-3.5 text-xs font-medium text-[#032D42] bg-white hover:bg-[#F7F9FB] border border-[#DDE3EA] hover:border-[#1F8476]/40 hover:text-[#1F8476] rounded-full inline-flex items-center gap-1.5 transition-all cursor-pointer"
+            className="h-9 px-3.5 text-xs font-medium text-[#111312] bg-white hover:bg-[#F7F9FB] border border-[#DDE3EA] hover:border-[#111312]/40 hover:text-[#111312] rounded-full inline-flex items-center gap-1.5 transition-all cursor-pointer"
           >
-            <Eye className="w-3.5 h-3.5 text-[#1F8476]" />
+            <Eye className="w-3.5 h-3.5 text-[#111312]" />
             <span>Live Preview</span>
           </button>
 
@@ -469,7 +469,7 @@ export function OnboardingSetupPage() {
           <button
             type="button"
             onClick={() => publishOnboardingConfig()}
-            className="h-8 px-3.5 bg-gray-950 hover:bg-black text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+            className="h-8 px-3.5 bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-gray-300" />
             <span>Publish Version</span>
@@ -522,7 +522,7 @@ export function OnboardingSetupPage() {
                       <div
                         className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5 ${
                           isSelected
-                            ? "bg-gray-950 text-white"
+                            ? "bg-[#A3E635] text-[#111312]"
                             : "bg-gray-100 text-gray-600 group-hover:bg-gray-200"
                         }`}
                       >
@@ -576,7 +576,7 @@ export function OnboardingSetupPage() {
                         aria-checked={sec.enabled}
                         onClick={(e) => handleToggleSectionEnabled(sec.id, e)}
                         className={`relative inline-flex h-4.5 w-8 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                          sec.enabled ? "bg-gray-950" : "bg-gray-200"
+                          sec.enabled ? "bg-[#A3E635]" : "bg-gray-200"
                         }`}
                         title={sec.enabled ? "Section Enabled — Click to disable" : "Section Disabled — Click to enable"}
                       >
@@ -597,7 +597,7 @@ export function OnboardingSetupPage() {
             <button
               type="button"
               onClick={openAddSection}
-              className="w-full py-2.5 px-3 border border-dashed border-[#DDE3EA] hover:border-[#1F8476] rounded-xl text-xs font-semibold text-[#697586] hover:text-[#1F8476] bg-white/60 hover:bg-white flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              className="w-full py-2.5 px-3 border border-dashed border-[#DDE3EA] hover:border-[#111312] rounded-xl text-xs font-semibold text-[#697586] hover:text-[#111312] bg-white/60 hover:bg-white flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create Another Section</span>
@@ -703,7 +703,7 @@ export function OnboardingSetupPage() {
                       <button
                         type="button"
                         onClick={() => openAddField(activeSection.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-gray-950 hover:bg-black text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Field</span>
@@ -712,7 +712,7 @@ export function OnboardingSetupPage() {
                       <button
                         type="button"
                         onClick={() => openAddDoc(activeSection.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-gray-950 hover:bg-black text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Document Slot</span>
@@ -737,7 +737,7 @@ export function OnboardingSetupPage() {
                           <button
                             type="button"
                             onClick={() => openAddField(activeSection.id)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gray-950 text-white rounded-lg text-xs font-semibold hover:bg-black cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#A3E635] text-[#111312] rounded-lg text-xs font-semibold hover:bg-[#BEF264] cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add First Field</span>
@@ -821,7 +821,7 @@ export function OnboardingSetupPage() {
                           <button
                             type="button"
                             onClick={() => openAddDoc(activeSection.id)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gray-950 text-white rounded-lg text-xs font-semibold hover:bg-black cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#A3E635] text-[#111312] rounded-lg text-xs font-semibold hover:bg-[#BEF264] cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add Document Slot</span>
@@ -979,7 +979,7 @@ export function OnboardingSetupPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-gray-950 hover:bg-black text-white rounded-xl text-xs font-semibold shadow-xs transition-colors"
+                  className="px-5 py-2 bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl text-xs font-semibold shadow-xs transition-colors"
                 >
                   {editingSection ? "Save Changes" : "Create Section"}
                 </button>
@@ -1118,7 +1118,7 @@ export function OnboardingSetupPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-gray-950 hover:bg-black text-white rounded-xl text-xs font-semibold shadow-xs transition-colors"
+                  className="px-5 py-2 bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl text-xs font-semibold shadow-xs transition-colors"
                 >
                   {editingField ? "Update Field" : "Save Field"}
                 </button>
@@ -1236,7 +1236,7 @@ export function OnboardingSetupPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-gray-950 hover:bg-black text-white rounded-xl text-xs font-semibold shadow-xs transition-colors"
+                  className="px-5 py-2 bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl text-xs font-semibold shadow-xs transition-colors"
                 >
                   {editingDoc ? "Save Changes" : "Add Requirement"}
                 </button>
@@ -1321,7 +1321,7 @@ export function OnboardingSetupPage() {
                 <button
                   type="button"
                   onClick={() => setShowPreviewModal(false)}
-                  className="px-4 py-2 bg-gray-950 text-white rounded-xl text-xs font-semibold hover:bg-black cursor-pointer"
+                  className="px-4 py-2 bg-[#A3E635] text-[#111312] rounded-xl text-xs font-semibold hover:bg-[#BEF264] cursor-pointer"
                 >
                   Close Preview
                 </button>

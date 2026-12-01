@@ -22,7 +22,7 @@ export function NotificationsPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight flex items-center gap-2.5">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight flex items-center gap-2.5">
             <span>Notifications Center</span>
             {unreadCount > 0 && (
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#FEF7E0] text-[#E69F00]">
@@ -62,14 +62,14 @@ export function NotificationsPage() {
               onClick={() => setFilterType(type)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                 isActive
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               }`}
             >
               <span>{type}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                  isActive ? "bg-white/15 text-white" : "bg-[#E9F5F3] text-[#1F8476]"
+                  isActive ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 }`}
               >
                 {count}
@@ -130,7 +130,7 @@ export function NotificationsPage() {
                         {item.type}
                       </Badge>
                       {!item.isRead && (
-                        <span className="w-2 h-2 rounded-full bg-[#1F8476] animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-[#111312] animate-pulse" />
                       )}
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed max-w-xl">

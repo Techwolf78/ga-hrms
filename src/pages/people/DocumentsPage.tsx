@@ -195,7 +195,7 @@ export function DocumentsPage() {
         );
       case "COMPANY_POLICY":
         return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1F8476]/10 text-[#1F8476] border border-[#1F8476]/30">
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#111312]/10 text-[#111312] border border-[#111312]/30">
             Corporate Policy
           </span>
         );
@@ -213,7 +213,7 @@ export function DocumentsPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             {isAdmin && "Corporate Document Compliance Vault"}
             {isManager && "Team Document Verification & Vault"}
             {isEmployee && "My Document Vault"}
@@ -241,11 +241,11 @@ export function DocumentsPage() {
       {/* Security & Privacy Banner */}
       <div className="p-3 sm:p-3.5 rounded-2xl border border-[#DDE3EA] bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-[0_2px_16px_rgba(3,45,66,0.03)]">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#E9F5F3] text-[#1F8476] border border-[#80B6A1]/30 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div>
-            <div className="text-xs font-bold text-[#032D42] flex items-center gap-2">
+            <div className="text-xs font-bold text-[#111312] flex items-center gap-2">
               <span>SOC-2 & DPDP Act Compliant Storage</span>
               <span className="text-[10px] font-semibold text-[#188038] bg-[#E6F4EA] px-2 py-0.5 rounded-full">
                 AES-256 Encrypted
@@ -262,7 +262,7 @@ export function DocumentsPage() {
         </div>
 
         <div className="flex items-center gap-2 text-xs text-[#697586] shrink-0">
-          <Lock className="w-3.5 h-3.5 text-[#1F8476]" />
+          <Lock className="w-3.5 h-3.5 text-[#111312]" />
           <span>Role Isolation Active</span>
         </div>
       </div>
@@ -275,13 +275,13 @@ export function DocumentsPage() {
               onClick={() => setManagerTab("TEAM")}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
                 managerTab === "TEAM"
-                  ? "bg-white text-[#1F8476] shadow-sm font-bold border border-[#DDE3EA]"
+                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
               <Users className="w-3.5 h-3.5" />
               <span>Direct Reports Records</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[#1F8476]/10 text-[#1F8476]">
+              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[#111312]/10 text-[#111312]">
                 {directReports.length} Members
               </span>
             </button>
@@ -289,7 +289,7 @@ export function DocumentsPage() {
               onClick={() => setManagerTab("MY")}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
                 managerTab === "MY"
-                  ? "bg-white text-[#1F8476] shadow-sm font-bold border border-[#DDE3EA]"
+                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
@@ -300,7 +300,7 @@ export function DocumentsPage() {
               onClick={() => setManagerTab("POLICY")}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
                 managerTab === "POLICY"
-                  ? "bg-white text-[#1F8476] shadow-sm font-bold border border-[#DDE3EA]"
+                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
                   : "text-[#697586] hover:text-[#1B2430]"
               }`}
             >
@@ -310,7 +310,7 @@ export function DocumentsPage() {
           </div>
 
           <div className="text-xs text-[#697586] flex items-center gap-1.5">
-            <Info className="w-4 h-4 text-[#1F8476] shrink-0" />
+            <Info className="w-4 h-4 text-[#111312] shrink-0" />
             <span>
               {managerTab === "TEAM"
                 ? `Showing statutory proofs for your ${directReports.length} direct report(s).`
@@ -328,7 +328,7 @@ export function DocumentsPage() {
           onClick={() => setSelectedCategory("ALL")}
           className={`p-4 rounded-xl border bg-white cursor-pointer transition-all ${
             selectedCategory === "ALL"
-              ? "border-[#1F8476] ring-2 ring-[#1F8476]/10 shadow-xs"
+              ? "border-[#111312] ring-2 ring-[#111312]/10 shadow-xs"
               : "border-[#DDE3EA] hover:border-[#b8c2cc]"
           }`}
         >
@@ -336,7 +336,7 @@ export function DocumentsPage() {
             <span className="text-xs font-semibold text-[#697586]">
               {isAdmin ? "Total Records Vault" : isManager && managerTab === "TEAM" ? "Team Documents" : "Vault Documents"}
             </span>
-            <FileText className="w-4 h-4 text-[#1F8476]" />
+            <FileText className="w-4 h-4 text-[#111312]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#1B2430]">{totalDocsCount}</span>
@@ -385,13 +385,13 @@ export function DocumentsPage() {
           onClick={() => setSelectedCategory("COMPANY_POLICY")}
           className={`p-4 rounded-xl border bg-white cursor-pointer transition-all ${
             selectedCategory === "COMPANY_POLICY"
-              ? "border-[#1F8476] ring-2 ring-[#1F8476]/10 shadow-xs"
+              ? "border-[#111312] ring-2 ring-[#111312]/10 shadow-xs"
               : "border-[#DDE3EA] hover:border-[#b8c2cc]"
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#697586]">Policies & Contracts</span>
-            <Building2 className="w-4 h-4 text-[#1F8476]" />
+            <Building2 className="w-4 h-4 text-[#111312]" />
           </div>
           <div className="mt-2">
             <span className="text-2xl font-bold text-[#1B2430]">{policyCount}</span>
@@ -425,7 +425,7 @@ export function DocumentsPage() {
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
                       isActive
-                        ? "bg-[#1F8476] text-white"
+                        ? "bg-[#A3E635] text-[#111312]"
                         : "bg-[#DDE3EA] text-[#4B5D6B]"
                     }`}
                   >
@@ -442,7 +442,7 @@ export function DocumentsPage() {
               <select
                 value={selectedDepartment}
                 onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="w-full sm:w-40 h-9 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#1F8476]"
+                className="w-full sm:w-40 h-9 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#111312]"
               >
                 <option value="ALL">All Depts</option>
                 {departments.map((d) => (
@@ -460,7 +460,7 @@ export function DocumentsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search document title..."
-                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               />
             </div>
           </div>
@@ -487,12 +487,12 @@ export function DocumentsPage() {
             return (
               <div
                 key={doc.id}
-                className="bg-white p-4 sm:p-5 rounded-xl border border-[#DDE3EA] shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:border-[#1F8476]/50 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                className="bg-white p-4 sm:p-5 rounded-xl border border-[#DDE3EA] shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:border-[#111312]/50 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="w-10 h-10 rounded-lg bg-[#1F8476]/10 text-[#1F8476] flex items-center justify-center shrink-0">
-                      <FileText className="w-5 h-5 text-[#1F8476]" />
+                    <div className="w-10 h-10 rounded-lg bg-[#111312]/10 text-[#111312] flex items-center justify-center shrink-0">
+                      <FileText className="w-5 h-5 text-[#111312]" />
                     </div>
                     <div className="flex items-center gap-1.5">
                       {getCategoryBadge(doc.category)}
@@ -510,7 +510,7 @@ export function DocumentsPage() {
                     {/* Owner Info */}
                     <div className="mt-2 flex items-center gap-2">
                       {isPolicy ? (
-                        <div className="flex items-center gap-1.5 text-xs text-[#1F8476] font-semibold">
+                        <div className="flex items-center gap-1.5 text-xs text-[#111312] font-semibold">
                           <Building2 className="w-3.5 h-3.5" />
                           <span>Enterprise-Wide Circular</span>
                         </div>
@@ -523,7 +523,7 @@ export function DocumentsPage() {
                               className="w-4 h-4 rounded-full object-cover"
                             />
                           ) : (
-                            <div className="w-4 h-4 rounded-full bg-[#1F8476]/10 text-[#1F8476] text-[9px] font-bold flex items-center justify-center">
+                            <div className="w-4 h-4 rounded-full bg-[#111312]/10 text-[#111312] text-[9px] font-bold flex items-center justify-center">
                               {emp?.firstName?.[0] || "E"}
                             </div>
                           )}
@@ -554,7 +554,7 @@ export function DocumentsPage() {
                     onClick={() => handleDownload(doc.title, doc.fileSize)}
                     variant="outline"
                     size="sm"
-                    className="h-7 text-xs px-2.5 text-[#1F8476] hover:bg-[#1F8476]/5 border-[#1F8476]/30 font-semibold"
+                    className="h-7 text-xs px-2.5 text-[#111312] hover:bg-[#111312]/5 border-[#111312]/30 font-semibold"
                     leftIcon={<Download className="w-3.5 h-3.5" />}
                   >
                     Download
@@ -659,7 +659,7 @@ export function DocumentsPage() {
             <Button
               variant="primary"
               size="sm"
-              className="bg-[#1F8476] hover:bg-[#16665b] text-white font-bold"
+              className="bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] font-bold"
               onClick={handleUpload}
             >
               Save to Vault

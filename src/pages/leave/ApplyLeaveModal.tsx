@@ -240,7 +240,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               <select
                 value={employeeId}
                 onChange={(e) => setEmployeeId(e.target.value)}
-                className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+                className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
               >
                 {employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
@@ -277,7 +277,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                     className={cn(
                       "p-2.5 rounded-xl border text-left transition-all",
                       isSelected
-                        ? "border-[#1F8476] bg-[#1F8476] text-white shadow-xs font-semibold ring-2 ring-[#1F8476]/20"
+                        ? "border-[#111312] bg-[#A3E635] text-[#111312] shadow-xs font-semibold ring-2 ring-[#111312]/20"
                         : "border-[#DDE3EA] bg-white text-[#1B2430] hover:border-[#80B6A1] hover:bg-[#F7F9FB]"
                     )}
                   >
@@ -303,7 +303,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
                   duration === "FULL_DAY"
-                    ? "bg-white text-[#1F8476] shadow-xs font-bold"
+                    ? "bg-white text-[#111312] shadow-xs font-bold"
                     : "text-[#697586] hover:text-[#1B2430]"
                 )}
               >
@@ -315,7 +315,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
                   duration === "FIRST_HALF"
-                    ? "bg-white text-[#1F8476] shadow-xs font-bold"
+                    ? "bg-white text-[#111312] shadow-xs font-bold"
                     : "text-[#697586] hover:text-[#1B2430]"
                 )}
               >
@@ -327,7 +327,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
                   duration === "SECOND_HALF"
-                    ? "bg-white text-[#1F8476] shadow-xs font-bold"
+                    ? "bg-white text-[#111312] shadow-xs font-bold"
                     : "text-[#697586] hover:text-[#1B2430]"
                 )}
               >
@@ -347,7 +347,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 value={fromDate}
                 onChange={(e) => handleFromDateChange(e.target.value)}
                 required
-                className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+                className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
               />
             </div>
             <div>
@@ -364,7 +364,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                   "w-full h-9 px-3 text-xs border rounded-xl focus:outline-none transition-all",
                   duration !== "FULL_DAY"
                     ? "bg-[#F7F9FB] border-[#DDE3EA] text-[#697586] cursor-not-allowed"
-                    : "bg-white border-[#DDE3EA] text-[#1B2430] focus:border-[#1F8476]"
+                    : "bg-white border-[#DDE3EA] text-[#1B2430] focus:border-[#111312]"
                 )}
               />
             </div>
@@ -401,7 +401,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               }}
               placeholder="Brief reason for your absence..."
               rows={2}
-              className="w-full p-2.5 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:outline-none focus:border-[#1F8476] resize-none transition-all"
+              className="w-full p-2.5 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:outline-none focus:border-[#111312] resize-none transition-all"
               required
             />
           </div>
@@ -460,7 +460,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               type="submit"
               isLoading={isSubmitting}
               disabled={isSubmitting || !reason.trim() || (duration === "FULL_DAY" && toDate < fromDate)}
-              className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="text-xs bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl shadow-xs"
             >
               Submit Request
             </Button>

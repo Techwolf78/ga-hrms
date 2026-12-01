@@ -143,7 +143,7 @@ export function ReportsPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
             Enterprise Reporting Center
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
@@ -168,15 +168,15 @@ export function ReportsPage() {
               onClick={() => setActiveTab(tab.key)}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                 isActive
-                  ? "bg-[#032D42] text-white shadow-xs"
-                  : "text-[#4B5D6B] hover:text-[#032D42] hover:bg-[#F7F9FB]"
+                  ? "bg-[#111312] text-white shadow-xs"
+                  : "text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB]"
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? "text-[#62D84E]" : "text-[#1F8476]"}`} />
+              <Icon className={`w-3.5 h-3.5 ${isActive ? "text-[#62D84E]" : "text-[#111312]"}`} />
               <span>{tab.label}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                  isActive ? "bg-white/15 text-white" : "bg-[#E9F5F3] text-[#1F8476]"
+                  isActive ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 }`}
               >
                 {tab.count}

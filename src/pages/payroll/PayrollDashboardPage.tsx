@@ -119,7 +119,7 @@ export function PayrollDashboardPage() {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight whitespace-nowrap">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight whitespace-nowrap">
             Payroll & Statutory Control Center
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5 truncate hidden sm:block">
@@ -133,7 +133,7 @@ export function PayrollDashboardPage() {
             onClick={() => navigate("/payroll/salary-structures")}
             variant="outline"
             size="md"
-            leftIcon={<Coins className="w-3.5 h-3.5 text-[#1F8476]" />}
+            leftIcon={<Coins className="w-3.5 h-3.5 text-[#111312]" />}
           >
             Salary Slabs
           </Button>
@@ -191,7 +191,7 @@ export function PayrollDashboardPage() {
         <KpiCard
           label="Processed Staff Count"
           value={octRecords.length || 32}
-          icon={<Receipt className="w-6 h-6 text-[#1F8476]" />}
+          icon={<Receipt className="w-6 h-6 text-[#111312]" />}
           trend={{ value: "32/32 Active", isPositive: true }}
           subtitle="Zero failed transfers"
           accentColor="indigo"

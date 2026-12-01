@@ -246,7 +246,7 @@ export function AssetsPage() {
       {/* ========================================================================= */}
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-[#032D42] tracking-tight whitespace-nowrap">
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight whitespace-nowrap">
             {isEmployee
               ? "My Workstation & Hardware Vault"
               : isManager
@@ -276,7 +276,7 @@ export function AssetsPage() {
                 setIsIssueModalOpen(true);
               }}
               className="h-8 text-xs font-semibold px-3 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430] rounded-xl"
-              leftIcon={<Wrench className="w-3.5 h-3.5 text-[#1F8476]" />}
+              leftIcon={<Wrench className="w-3.5 h-3.5 text-[#111312]" />}
             >
               Report Hardware Issue
             </Button>
@@ -293,7 +293,7 @@ export function AssetsPage() {
                   setIsIssueModalOpen(true);
                 }}
                 className="h-8 text-xs font-semibold px-3 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430] rounded-xl"
-                leftIcon={<LifeBuoy className="w-3.5 h-3.5 text-[#1F8476]" />}
+                leftIcon={<LifeBuoy className="w-3.5 h-3.5 text-[#111312]" />}
               >
                 Log IT Ticket
               </Button>
@@ -304,7 +304,7 @@ export function AssetsPage() {
                   setTeamReqEmpId(directReports[0]?.id || "");
                   setIsTeamReqModalOpen(true);
                 }}
-                className="h-8 text-xs font-bold px-3.5 bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+                className="h-8 text-xs font-bold px-3.5 bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
                 leftIcon={<Plus className="w-3.5 h-3.5 text-white" />}
               >
                 Request Team Hardware
@@ -323,7 +323,7 @@ export function AssetsPage() {
                   setIsAllocateModalOpen(true);
                 }}
                 className="h-8 text-xs font-semibold px-3 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430] rounded-xl"
-                leftIcon={<UserCheck className="w-3.5 h-3.5 text-[#1F8476]" />}
+                leftIcon={<UserCheck className="w-3.5 h-3.5 text-[#111312]" />}
                 disabled={availableOptions.length === 0}
               >
                 Allocate Asset
@@ -332,7 +332,7 @@ export function AssetsPage() {
                 variant="primary"
                 size="sm"
                 onClick={() => setIsAddAssetModalOpen(true)}
-                className="h-8 text-xs font-bold px-3.5 bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+                className="h-8 text-xs font-bold px-3.5 bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
                 leftIcon={<Plus className="w-3.5 h-3.5 text-white" />}
               >
                 Register Device
@@ -351,7 +351,7 @@ export function AssetsPage() {
             onClick={() => setManagerTab("TEAM")}
             className={`pb-3 transition-colors flex items-center gap-2 ${
               managerTab === "TEAM"
-                ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                 : "text-[#697586] hover:text-[#1B2430]"
             }`}
           >
@@ -363,7 +363,7 @@ export function AssetsPage() {
             onClick={() => setManagerTab("MY_ASSETS")}
             className={`pb-3 transition-colors flex items-center gap-2 ${
               managerTab === "MY_ASSETS"
-                ? "text-[#1F8476] border-b-2 border-[#1F8476] font-bold"
+                ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                 : "text-[#697586] hover:text-[#1B2430]"
             }`}
           >
@@ -387,7 +387,7 @@ export function AssetsPage() {
             <div className="p-4 rounded-2xl border border-[#DDE3EA] bg-white shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#697586]">Assigned Hardware Items</span>
-                <PackageCheck className="w-4 h-4 text-[#1F8476]" />
+                <PackageCheck className="w-4 h-4 text-[#111312]" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-[#1B2430]">{myAssets.length}</span>
@@ -433,7 +433,7 @@ export function AssetsPage() {
 
             {myAssets.length === 0 ? (
               <div className="bg-white rounded-2xl border border-[#DDE3EA] p-12 text-center shadow-xs">
-                <Laptop className="w-10 h-10 mx-auto text-[#1F8476] mb-3" />
+                <Laptop className="w-10 h-10 mx-auto text-[#111312] mb-3" />
                 <h3 className="text-base font-bold text-[#1B2430]">No Hardware Assigned Yet</h3>
                 <p className="text-xs text-[#697586] max-w-sm mx-auto mt-1">
                   Your workstation provisioning is currently being prepared by IT Services.
@@ -466,7 +466,7 @@ export function AssetsPage() {
                     >
                       <div>
                         <div className="flex items-start justify-between gap-3 mb-3">
-                          <div className="w-10 h-10 rounded-xl bg-[#EBF7F5] flex items-center justify-center text-[#1F8476] shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-[#EBF7F5] flex items-center justify-center text-[#111312] shrink-0">
                             <Icon className="w-5 h-5" />
                           </div>
                           <Badge variant="success" size="sm">
@@ -482,7 +482,7 @@ export function AssetsPage() {
                         <div className="space-y-2 text-xs pt-3 border-t border-[#DDE3EA]">
                           <div className="flex justify-between items-center">
                             <span className="text-[#697586]">Asset Tag:</span>
-                            <span className="font-mono font-bold text-[#1F8476]">
+                            <span className="font-mono font-bold text-[#111312]">
                               {asset.assetTag}
                             </span>
                           </div>
@@ -520,7 +520,7 @@ export function AssetsPage() {
                             setSelectedAssetForIssue(asset.id);
                             setIsIssueModalOpen(true);
                           }}
-                          className="text-xs font-semibold text-[#1F8476] hover:text-[#166C61] flex items-center gap-1"
+                          className="text-xs font-semibold text-[#111312] hover:text-[#166C61] flex items-center gap-1"
                         >
                           <span>Report Issue</span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
@@ -536,7 +536,7 @@ export function AssetsPage() {
           {/* IT Device Policy Notice */}
           <div className="bg-[#F7F9FB] border border-[#DDE3EA] rounded-2xl p-4.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <ShieldCheck className="w-5 h-5 text-[#1F8476] shrink-0" />
+              <ShieldCheck className="w-5 h-5 text-[#111312] shrink-0" />
               <div>
                 <p className="text-xs font-bold text-[#1B2430]">
                   Company Hardware Asset Care &amp; Security Policy
@@ -552,7 +552,7 @@ export function AssetsPage() {
                 e.preventDefault();
                 toastInfo("Corporate IT Handbook v2.4 (Pune Campus)");
               }}
-              className="text-xs font-semibold text-[#1F8476] hover:underline whitespace-nowrap"
+              className="text-xs font-semibold text-[#111312] hover:underline whitespace-nowrap"
             >
               View IT Handbook →
             </a>
@@ -649,7 +649,7 @@ export function AssetsPage() {
                       {teamAssets.length === 0 ? (
                         <tr>
                           <td colSpan={8} className="py-12 text-center text-[#697586]">
-                            <Laptop className="w-8 h-8 mx-auto text-[#1F8476] mb-2" />
+                            <Laptop className="w-8 h-8 mx-auto text-[#111312] mb-2" />
                             <p className="text-xs font-semibold text-[#1B2430]">No Devices Deployed in Team</p>
                             <p className="text-[11px] text-[#697586] mt-0.5">
                               Use "Request Team Hardware" above to request workstations for your direct reports.
@@ -681,7 +681,7 @@ export function AssetsPage() {
                                   {asset.category}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 font-mono font-bold text-[#1F8476]">
+                              <td className="py-3 px-4 font-mono font-bold text-[#111312]">
                                 {asset.assetTag}
                               </td>
                               <td className="py-3 px-4 font-mono text-[#697586]">
@@ -701,7 +701,7 @@ export function AssetsPage() {
                                     setSelectedAssetForIssue(asset.id);
                                     setIsIssueModalOpen(true);
                                   }}
-                                  className="text-xs font-semibold text-[#1F8476] hover:underline"
+                                  className="text-xs font-semibold text-[#111312] hover:underline"
                                 >
                                   Log Ticket
                                 </button>
@@ -727,7 +727,7 @@ export function AssetsPage() {
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#EBF7F5] flex items-center justify-center text-[#1F8476] shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#EBF7F5] flex items-center justify-center text-[#111312] shrink-0">
                         <Laptop className="w-5 h-5" />
                       </div>
                       <Badge variant="success" size="sm">
@@ -743,7 +743,7 @@ export function AssetsPage() {
                     <div className="space-y-2 text-xs pt-3 border-t border-[#DDE3EA]">
                       <div className="flex justify-between items-center">
                         <span className="text-[#697586]">Asset Tag:</span>
-                        <span className="font-mono font-bold text-[#1F8476]">{asset.assetTag}</span>
+                        <span className="font-mono font-bold text-[#111312]">{asset.assetTag}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-[#697586]">Serial Number:</span>
@@ -769,7 +769,7 @@ export function AssetsPage() {
                         setSelectedAssetForIssue(asset.id);
                         setIsIssueModalOpen(true);
                       }}
-                      className="text-xs font-semibold text-[#1F8476] hover:text-[#166C61] flex items-center gap-1"
+                      className="text-xs font-semibold text-[#111312] hover:text-[#166C61] flex items-center gap-1"
                     >
                       <span>Report Issue</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -804,7 +804,7 @@ export function AssetsPage() {
                 label: "deployed",
                 isPositive: true,
               }}
-              icon={<UserCheck className="w-5 h-5 text-[#1F8476]" />}
+              icon={<UserCheck className="w-5 h-5 text-[#111312]" />}
               accentColor="indigo"
             />
             <KpiCard
@@ -825,7 +825,7 @@ export function AssetsPage() {
               label="Capital Value"
               value={formatINR(totalCapitalValue)}
               trend={{ value: "Enterprise Book", label: "procurement cost", isPositive: true }}
-              icon={<DollarSign className="w-5 h-5 text-[#1F8476]" />}
+              icon={<DollarSign className="w-5 h-5 text-[#111312]" />}
               accentColor="neutral"
             />
           </div>
@@ -838,7 +838,7 @@ export function AssetsPage() {
               className={cn(
                 "inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all -mb-px",
                 adminTab === "inventory"
-                  ? "border-[#1F8476] text-[#1F8476]"
+                  ? "border-[#111312] text-[#111312]"
                   : "border-transparent text-[#697586] hover:text-[#1B2430]"
               )}
             >
@@ -853,7 +853,7 @@ export function AssetsPage() {
               className={cn(
                 "inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all -mb-px",
                 adminTab === "allocations"
-                  ? "border-[#1F8476] text-[#1F8476]"
+                  ? "border-[#111312] text-[#111312]"
                   : "border-transparent text-[#697586] hover:text-[#1B2430]"
               )}
             >
@@ -879,7 +879,7 @@ export function AssetsPage() {
                         onClick={() => setSelectedCategory(cat.key)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap ${
                           isSelected
-                            ? "bg-[#1F8476] text-white border-[#1F8476] shadow-xs"
+                            ? "bg-[#A3E635] text-[#111312] border-[#111312] shadow-xs"
                             : "bg-[#F7F9FB] hover:bg-white text-[#1B2430] border-[#DDE3EA]"
                         }`}
                       >
@@ -899,7 +899,7 @@ export function AssetsPage() {
                       placeholder="Search tag, serial, model, employee..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
                     />
                   </div>
 
@@ -907,7 +907,7 @@ export function AssetsPage() {
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value as any)}
-                      className="px-2.5 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#1F8476] transition-all"
+                      className="px-2.5 py-1.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
                     >
                       <option value="ALL">All Statuses</option>
                       <option value="AVAILABLE">Available</option>
@@ -949,7 +949,7 @@ export function AssetsPage() {
                     {filteredAssets.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="py-12 text-center text-[#697586]">
-                          <Laptop className="w-8 h-8 mx-auto text-[#1F8476] mb-2" />
+                          <Laptop className="w-8 h-8 mx-auto text-[#111312] mb-2" />
                           <p className="text-xs font-semibold text-[#1B2430]">No Assets Found</p>
                           <p className="text-[11px] text-[#697586] mt-0.5">
                             Try adjusting your search criteria or category filter.
@@ -959,7 +959,7 @@ export function AssetsPage() {
                     ) : (
                       filteredAssets.map((asset) => (
                         <tr key={asset.id} className="hover:bg-[#F7F9FB] transition-colors">
-                          <td className="py-3.5 px-4 font-mono font-bold text-[#1F8476]">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#111312]">
                             {asset.assetTag}
                           </td>
                           <td className="py-3.5 px-4">
@@ -983,7 +983,7 @@ export function AssetsPage() {
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                                 asset.status === "ALLOCATED"
-                                  ? "bg-[#EBF7F5] text-[#1F8476] border-[#80B6A1]"
+                                  ? "bg-[#EBF7F5] text-[#111312] border-[#80B6A1]"
                                   : asset.status === "AVAILABLE"
                                   ? "bg-[#E6F4EA] text-[#188038] border-[#CEEAD6]"
                                   : "bg-[#FEF7E0] text-[#1B2430] border-[#FEEFC3]"
@@ -995,7 +995,7 @@ export function AssetsPage() {
                           <td className="py-3.5 px-4">
                             {asset.assignedToEmployeeName ? (
                               <span className="font-semibold text-[#1B2430] flex items-center gap-1">
-                                <User className="w-3 h-3 text-[#1F8476]" />
+                                <User className="w-3 h-3 text-[#111312]" />
                                 {asset.assignedToEmployeeName}
                               </span>
                             ) : (
@@ -1006,7 +1006,7 @@ export function AssetsPage() {
                             {asset.status === "AVAILABLE" ? (
                               <button
                                 onClick={() => openAllocateForSpecific(asset)}
-                                className="px-2.5 py-1 text-[11px] font-bold text-white bg-[#1F8476] hover:bg-[#166C61] rounded-lg shadow-2xs"
+                                className="px-2.5 py-1 text-[11px] font-bold text-[#111312] bg-[#A3E635] hover:bg-[#166C61] rounded-lg shadow-2xs"
                               >
                                 Assign
                               </button>
@@ -1067,7 +1067,7 @@ export function AssetsPage() {
                           </td>
                           <td className="py-3.5 px-4 text-[#697586]">{asset.department || "General"}</td>
                           <td className="py-3.5 px-4 font-semibold text-[#1B2430]">{asset.name}</td>
-                          <td className="py-3.5 px-4 font-mono font-bold text-[#1F8476]">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#111312]">
                             {asset.assetTag}
                           </td>
                           <td className="py-3.5 px-4 text-[#697586]">
@@ -1122,7 +1122,7 @@ export function AssetsPage() {
             <select
               value={selectedAssetForIssue}
               onChange={(e) => setSelectedAssetForIssue(e.target.value)}
-              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
               required
             >
               {(isManager ? [...myAssets, ...teamAssets] : myAssets).map((a) => (
@@ -1140,7 +1140,7 @@ export function AssetsPage() {
             <select
               value={issueType}
               onChange={(e) => setIssueType(e.target.value)}
-              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
             >
               <option value="HARDWARE_FAULT">Hardware Defect / Not Powering On</option>
               <option value="SCREEN_BATTERY">Display Flicker / Battery Drainage</option>
@@ -1161,7 +1161,7 @@ export function AssetsPage() {
                 className={cn(
                   "p-2 rounded-xl border text-center transition-all",
                   issuePriority === "STANDARD"
-                    ? "border-[#1F8476] bg-[#EBF7F5] text-[#1F8476] font-bold"
+                    ? "border-[#111312] bg-[#EBF7F5] text-[#111312] font-bold"
                     : "border-[#DDE3EA] bg-white text-[#697586] hover:bg-[#F7F9FB]"
                 )}
               >
@@ -1191,7 +1191,7 @@ export function AssetsPage() {
               value={issueDescription}
               onChange={(e) => setIssueDescription(e.target.value)}
               placeholder="Describe what happened, any error codes, or symptoms..."
-              className="w-full text-xs p-2.5 rounded-xl border border-[#DDE3EA] bg-white text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full text-xs p-2.5 rounded-xl border border-[#DDE3EA] bg-white text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
               required
             />
           </div>
@@ -1210,7 +1210,7 @@ export function AssetsPage() {
               variant="primary"
               size="sm"
               type="submit"
-              className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Submit Ticket
             </Button>
@@ -1237,7 +1237,7 @@ export function AssetsPage() {
             <select
               value={teamReqEmpId}
               onChange={(e) => setTeamReqEmpId(e.target.value)}
-              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
               required
             >
               {directReports.map((dr) => (
@@ -1255,7 +1255,7 @@ export function AssetsPage() {
             <select
               value={teamReqCategory}
               onChange={(e) => setTeamReqCategory(e.target.value)}
-              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
             >
               <option value="LAPTOP">Apple MacBook Pro 14" (M3 Pro, 18GB RAM) - Senior Dev Kit</option>
               <option value="LAPTOP_AMD">Lenovo ThinkPad T14 Gen 4 (Ryzen 7 PRO, 32GB) - Dev Kit</option>
@@ -1274,7 +1274,7 @@ export function AssetsPage() {
               value={teamReqNotes}
               onChange={(e) => setTeamReqNotes(e.target.value)}
               placeholder="e.g. Required for high-compute local build workflows and multi-service Docker testing..."
-              className="w-full text-xs p-2.5 rounded-xl border border-[#DDE3EA] bg-white text-[#1B2430] focus:outline-none focus:border-[#1F8476] transition-all"
+              className="w-full text-xs p-2.5 rounded-xl border border-[#DDE3EA] bg-white text-[#1B2430] focus:outline-none focus:border-[#111312] transition-all"
               required
             />
           </div>
@@ -1293,7 +1293,7 @@ export function AssetsPage() {
               variant="primary"
               size="sm"
               type="submit"
-              className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Submit Requisition
             </Button>
@@ -1400,7 +1400,7 @@ export function AssetsPage() {
             <Button
               variant="primary"
               type="submit"
-              className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Save &amp; Register Asset
             </Button>
@@ -1463,7 +1463,7 @@ export function AssetsPage() {
             <Button
               variant="primary"
               type="submit"
-              className="text-xs bg-[#1F8476] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
+              className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
               Confirm Assignment
             </Button>
