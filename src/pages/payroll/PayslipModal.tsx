@@ -99,7 +99,7 @@ export function PayslipModal({ isOpen, onClose, payrollRecord }: PayslipModalPro
                 <img
                   src="/brand/gryphon-logo.png"
                   alt={company.name}
-                  className="h-8 w-auto object-contain contrast-150 brightness-75"
+                  className="h-14 w-auto object-contain mix-blend-multiply"
                 />
               </div>
               <div className="text-center space-y-1 sm:px-24">

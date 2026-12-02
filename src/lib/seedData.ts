@@ -146,7 +146,7 @@ export const initialDesignations: Designation[] = [
   },
   {
     id: "desig-sr-sde",
-    title: "Senior Software Engineer",
+    title: "Sr. Software Engineer",
     code: "SR-SDE",
     departmentId: "dept-eng",
     level: "L4 - Senior",
@@ -373,7 +373,7 @@ export const initialHolidays: Holiday[] = [
 export const initialEmployees: Employee[] = [
   {
     id: "EMP-1001",
-    employeeCode: "EMP-1001",
+    employeeCode: "GA-62",
     firstName: "Ajay",
     lastName: "Pawar",
     email: "ajay.pawar@ga-hrms.io",
@@ -382,9 +382,9 @@ export const initialEmployees: Employee[] = [
     dob: "1988-06-14",
     avatar: "/avatars/superman.jpg",
     departmentId: "dept-eng",
-    designationId: "desig-vp-eng",
+    designationId: "desig-sr-sde",
     branchId: "branch-pune",
-    joiningDate: "2021-02-15",
+    joiningDate: "2024-08-19",
     employmentType: "FULL_TIME",
     status: "ACTIVE",
     shiftId: "shift-gen",

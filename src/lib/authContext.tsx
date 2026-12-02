@@ -2,13 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { CurrentUser, UserRole } from "../types/hrms";
 import { storage, STORAGE_KEYS } from "./storage";
 import { DEFAULT_USER } from "./storageInit";
-import {
-  signInWithEmail,
-  firebaseSignOut,
-  subscribeToAuth,
-} from "./firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "./firebase/config";
+import { apiRequest, clearAuthToken, getAuthToken, setAuthToken } from "./apiClient";
 
 interface AuthContextType {
   user: CurrentUser | null;
@@ -87,7 +81,8 @@ export const DEMO_PERSONAS: Record<string, CurrentUser> = {
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<CurrentUser | null>(() => {
-    return storage.get<CurrentUser | null>(STORAGE_KEYS.USER, DEFAULT_USER);
+    if (!getAuthToken()) return null;
+    return storage.get<CurrentUser | null>(STORAGE_KEYS.USER, null);
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,23 +97,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return unsubscribe;
   }, []);
 
-  // Listen to Firebase Auth state
+  // Hydrate current user from backend JWT session on mount
   useEffect(() => {
-    const unsubAuth = subscribeToAuth(async (fbUser) => {
-      if (fbUser) {
-        try {
-          const userDoc = await getDoc(doc(db, "users", fbUser.uid));
-          if (userDoc.exists()) {
-            const hrmsUser = userDoc.data() as CurrentUser;
-            storage.set(STORAGE_KEYS.USER, hrmsUser);
-            setUser(hrmsUser);
-          }
-        } catch (e) {
-          console.warn("Could not fetch user profile from Firestore:", e);
-        }
-      }
-    });
-    return unsubAuth;
+    const token = getAuthToken();
+    if (!token) return;
+
+    let cancelled = false;
+    apiRequest<CurrentUser>("/auth/me")
+      .then((me) => {
+        if (cancelled) return;
+        storage.set(STORAGE_KEYS.USER, me);
+        setUser(me);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        clearAuthToken();
+        storage.set<CurrentUser | null>(STORAGE_KEYS.USER, null);
+        setUser(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const clearError = () => setError(null);
@@ -127,19 +127,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     setError(null);
     try {
-      const { hrmsUser } = await signInWithEmail(emailInput, pass);
-      storage.set(STORAGE_KEYS.USER, hrmsUser);
-      setUser(hrmsUser);
+      const result = await apiRequest<{ token: string; user: CurrentUser }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: emailInput.trim(), password: pass }),
+      });
+      setAuthToken(result.token);
+      storage.set(STORAGE_KEYS.USER, result.user);
+      setUser(result.user);
       setIsLoading(false);
-      return hrmsUser;
+      return result.user;
     } catch (err: any) {
       setIsLoading(false);
-      let msg = "Failed to sign in. Please check your email and password.";
-      if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
-        msg = "Invalid credentials. Ensure your corporate email and password are correct.";
-      } else if (err.code === "auth/too-many-requests") {
-        msg = "Access temporarily disabled due to many failed attempts. Try again later.";
-      }
+      const msg = err?.message || "Failed to sign in. Please check your email and password.";
       setError(msg);
       throw err;
     }
@@ -163,11 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    try {
-      await firebaseSignOut();
-    } catch (e) {
-      console.warn("Firebase signout error:", e);
-    }
+    clearAuthToken();
     storage.set<CurrentUser | null>(STORAGE_KEYS.USER, null);
     setUser(null);
   };
