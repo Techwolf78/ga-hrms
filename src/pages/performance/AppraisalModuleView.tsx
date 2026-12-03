@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Award,
   Calendar,
@@ -81,8 +81,16 @@ export function AppraisalModuleView() {
   const [hrObs, setHrObs] = useState("");
   const [hrDisciplinary, setHrDisciplinary] = useState("None");
   const [finalRating, setFinalRating] = useState(4.3);
+  const [debouncedFinalRating, setDebouncedFinalRating] = useState(4.3);
   const [incrementRec, setIncrementRec] = useState("10% Annual Increment");
   const [promoRec, setPromoRec] = useState("None");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedFinalRating(finalRating);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [finalRating]);
 
   const cycleRecords = useMemo(
     () => employeeAppraisals.filter((r) => r.cycleId === selectedCycleId),
@@ -160,12 +168,12 @@ export function AppraisalModuleView() {
   };
 
   const getEmployeeAttendanceStats = (empId: string) => {
-    const recs = attendanceRecords.filter((a) => a.employeeId === empId);
+    const recs = (attendanceRecords || []).filter((a) => a.employeeId === empId);
     const present = recs.filter((a) => a.status === "PRESENT" || a.status === "LATE").length;
     const late = recs.filter((a) => a.status === "LATE").length;
     const absent = recs.filter((a) => a.status === "ABSENT").length;
     const pct = recs.length > 0 ? Math.round((present / recs.length) * 100) : 96;
-    const leaves = leaveRequests
+    const leaves = (leaveRequests || [])
       .filter((l) => l.employeeId === empId && l.status === "APPROVED")
       .reduce((sum, l) => sum + l.days, 0);
     return { pct, late, absent, leaves };
@@ -681,11 +689,30 @@ export function AppraisalModuleView() {
                     <div className="text-[#4B5D6B]">{activeRecord.hrEvaluation.hrObservations}</div>
                   </div>
                 )}
-                <div className="text-xs font-semibold text-[#697586]">
-                  Reference Average (for comparison only):{" "}
-                  <strong className="text-[#111312]">
-                    {computeReferenceAverage(activeRecord.assessments, activeRecord.hrEvaluation)} / 5
-                  </strong>
+                <div className="text-xs font-semibold text-[#697586] space-y-1">
+                  <div>
+                    Reference Average (for comparison only):{" "}
+                    <strong className="text-[#111312]">
+                      {computeReferenceAverage(activeRecord.assessments, activeRecord.hrEvaluation)} / 5
+                    </strong>
+                  </div>
+                  {(() => {
+                    const ratings = activeRecord.assessments.map((a) => a.overallRating);
+                    if (activeRecord.hrEvaluation) ratings.push(activeRecord.hrEvaluation.hrRating);
+                    if (debouncedFinalRating >= 1 && debouncedFinalRating <= 5) {
+                      ratings.push(debouncedFinalRating);
+                    }
+                    const newAvg =
+                      ratings.length > 0
+                        ? (ratings.reduce((sum, r) => sum + r, 0) / ratings.length).toFixed(2)
+                        : "0.00";
+                    return (
+                      <div>
+                        New Average (with Management Rating):{" "}
+                        <strong className="text-[#16A34A]">{newAvg} / 5</strong>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <Input label="Final Management Rating (1-5)" type="number" min={1} max={5} step={0.1} value={finalRating} onChange={(e) => setFinalRating(Number(e.target.value))} />
                 <Input label="Increment Recommendation" value={incrementRec} onChange={(e) => setIncrementRec(e.target.value)} />

@@ -37,6 +37,8 @@ export function PerformancePage() {
   const {
     performanceGoals,
     appraisalReviews,
+    employeeAppraisals,
+    appraisalCycles,
     departments,
     employees,
     addGoal,
@@ -98,19 +100,95 @@ export function PerformancePage() {
   }, [performanceGoals, directReports, currentEmployee]);
 
   // Scoped Appraisals
+  const mapLiveToReview = (
+    live: (typeof employeeAppraisals)[number],
+    emp?: (typeof employees)[number]
+  ): AppraisalReview => {
+    const cycle = appraisalCycles.find((c) => c.id === live.cycleId);
+    const selfAssessment = live.assessments.find((a) => a.stepType === "SELF");
+    const managerAssessment = [...live.assessments]
+      .reverse()
+      .find((a) => a.stepType === "MANAGER_LEVEL");
+    const managerOrFinalRating =
+      live.finalDecision?.finalRating ?? managerAssessment?.overallRating ?? 0;
+    const dept = departments.find((d) => d.id === (emp?.departmentId || live.departmentId));
+    const isDone = live.status === "APPROVED" || Boolean(live.finalDecision && live.publishedAt);
+
+    return {
+      id: live.id,
+      employeeId: live.employeeId,
+      employeeName: live.employeeName,
+      employeeDesignation: live.designationTitle,
+      department: dept?.name || "General",
+      cycle: cycle?.name || "Active Appraisal Cycle",
+      selfRating: selfAssessment?.overallRating ?? 0,
+      managerRating: managerOrFinalRating,
+      reviewerId: managerAssessment?.reviewerId || emp?.managerId || "MGR",
+      reviewerName:
+        live.finalDecision?.decidedBy ||
+        managerAssessment?.reviewerName ||
+        "Reporting Manager",
+      feedback:
+        live.finalDecision?.finalComments ||
+        managerAssessment?.comments ||
+        selfAssessment?.comments ||
+        "",
+      status: isDone ? "COMPLETED" : "PENDING_MANAGER",
+      submittedDate:
+        live.finalDecision?.decidedAt ||
+        managerAssessment?.submittedAt ||
+        selfAssessment?.submittedAt,
+    };
+  };
+
   const myAppraisal = useMemo(() => {
     const targetId = currentEmployee?.id || user?.employeeId || "EMP-1004";
     const targetCode = currentEmployee?.employeeCode || "EMP-1004";
-    return appraisalReviews.find(
+
+    const liveRecords = employeeAppraisals.filter(
       (r) => r.employeeId === targetId || r.employeeId === targetCode
-    ) || null;
-  }, [appraisalReviews, currentEmployee, user?.employeeId]);
+    );
+    const liveRecord =
+      liveRecords.find((r) => r.status === "APPROVED" || Boolean(r.publishedAt)) ||
+      liveRecords.find((r) => r.assessments.length > 0 || r.finalDecision) ||
+      liveRecords[0];
+
+    if (liveRecord) {
+      return mapLiveToReview(liveRecord, currentEmployee || undefined);
+    }
+
+    return (
+      appraisalReviews.find(
+        (r) => r.employeeId === targetId || r.employeeId === targetCode
+      ) || null
+    );
+  }, [employeeAppraisals, appraisalCycles, appraisalReviews, departments, currentEmployee, user?.employeeId]);
 
   const teamAppraisals = useMemo(() => {
-    return appraisalReviews.filter((r) =>
+    const legacy = appraisalReviews.filter((r) =>
       directReports.some((dr) => dr.id === r.employeeId || dr.employeeCode === r.employeeId)
     );
-  }, [appraisalReviews, directReports]);
+
+    const liveMapped = directReports
+      .map((dr) => {
+        const recs = employeeAppraisals.filter(
+          (r) => r.employeeId === dr.id || r.employeeId === dr.employeeCode
+        );
+        const live =
+          recs.find((r) => r.status === "APPROVED" || Boolean(r.publishedAt)) ||
+          recs.find((r) => r.assessments.length > 0 || r.finalDecision) ||
+          recs[0];
+        if (!live) return null;
+        return mapLiveToReview(live, dr);
+      })
+      .filter((r): r is AppraisalReview => r !== null);
+
+    if (liveMapped.length > 0) {
+      const liveEmpIds = new Set(liveMapped.map((r) => r.employeeId));
+      return [...liveMapped, ...legacy.filter((r) => !liveEmpIds.has(r.employeeId))];
+    }
+    return legacy;
+  }, [appraisalReviews, employeeAppraisals, appraisalCycles, departments, directReports]);
 
   // Tabs State
   const [activeTab, setActiveTab] = useState<string>(isEmployee ? "my_okrs" : "okrs");
@@ -145,15 +223,49 @@ export function PerformancePage() {
     totalGoals > 0
       ? Math.round(performanceGoals.reduce((sum, g) => sum + g.progressPercent, 0) / totalGoals)
       : 0;
-  const completedReviews = appraisalReviews.filter((r) => r.status === "COMPLETED").length;
-  const topPerformers = appraisalReviews.filter((r) => r.managerRating >= 4.5).length;
+  const allAppraisals = useMemo(() => {
+    const byEmp = new Map<string, (typeof employeeAppraisals)[number]>();
+    for (const r of employeeAppraisals) {
+      const prev = byEmp.get(r.employeeId);
+      if (
+        !prev ||
+        ((r.status === "APPROVED" || Boolean(r.publishedAt)) &&
+          prev.status !== "APPROVED" &&
+          !prev.publishedAt) ||
+        (r.assessments.length > prev.assessments.length && !prev.publishedAt)
+      ) {
+        byEmp.set(r.employeeId, r);
+      }
+    }
+    const liveMapped = Array.from(byEmp.values()).map((live) => {
+      const emp = employees.find((e) => e.id === live.employeeId || e.employeeCode === live.employeeId);
+      return mapLiveToReview(live, emp);
+    });
+    if (liveMapped.length > 0) {
+      const liveIds = new Set(liveMapped.map((r) => r.employeeId));
+      return [...liveMapped, ...appraisalReviews.filter((r) => !liveIds.has(r.employeeId))];
+    }
+    return appraisalReviews;
+  }, [employeeAppraisals, appraisalCycles, appraisalReviews, departments, employees]);
+
+  const completedReviews = allAppraisals.filter((r) => r.status === "COMPLETED").length;
+  const topPerformers = allAppraisals.filter((r) => r.managerRating >= 4.5).length;
 
   const myAvgProgress =
     myGoals.length > 0
       ? Math.round(myGoals.reduce((sum, g) => sum + g.progressPercent, 0) / myGoals.length)
       : 0;
 
-  const teamPendingReviews = teamAppraisals.filter((r) => r.status === "PENDING_MANAGER").length;
+  const enginePendingForManager = useMemo(() => {
+    return employeeAppraisals.filter(
+      (r) =>
+        r.status === "MANAGER_REVIEW_PENDING" &&
+        directReports.some((dr) => dr.id === r.employeeId || dr.employeeCode === r.employeeId)
+    ).length;
+  }, [employeeAppraisals, directReports]);
+
+  const teamPendingReviews =
+    teamAppraisals.filter((r) => r.status === "PENDING_MANAGER").length + enginePendingForManager;
 
   // Handlers
   const handleCreateGoal = (e: React.FormEvent) => {
@@ -453,7 +565,7 @@ export function PerformancePage() {
                   activeTab === "appraisals" ? "bg-white/15 text-white" : "bg-[#A3E635]/20 text-[#111312]"
                 )}
               >
-                {appraisalReviews.length}
+                {allAppraisals.length}
               </span>
             </button>
           </>
@@ -525,7 +637,14 @@ export function PerformancePage() {
           />
           <KpiCard
             label="Team High Performers"
-            value={teamAppraisals.filter((r) => r.managerRating >= 4.5).length}
+            value={
+              teamAppraisals.filter((r) => r.managerRating >= 4.5).length +
+              employeeAppraisals.filter(
+                (r) =>
+                  (r.finalDecision?.finalRating || 0) >= 4.5 &&
+                  directReports.some((dr) => dr.id === r.employeeId || dr.employeeCode === r.employeeId)
+              ).length
+            }
             trend={{ value: "Top Band", label: "★ 4.5+", isPositive: true }}
             icon={<Award className="w-5 h-5 text-[#188038]" />}
             accentColor="emerald"
@@ -549,7 +668,7 @@ export function PerformancePage() {
           />
           <KpiCard
             label="Appraisals Calibrated"
-            value={`${completedReviews} / ${appraisalReviews.length}`}
+            value={`${completedReviews} / ${allAppraisals.length}`}
             trend={{ value: `${completedReviews}`, label: "completed", isPositive: true }}
             icon={<CheckCircle2 className="w-5 h-5 text-[#188038]" />}
             accentColor="emerald"
@@ -1006,7 +1125,7 @@ export function PerformancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDE3EA]">
-                {appraisalReviews.map((review) => (
+                {allAppraisals.map((review) => (
                   <tr key={review.id} className="hover:bg-[#F7F9FB] transition-colors">
                     <td className="py-3.5 px-4 font-semibold text-[#1B2430]">
                       {review.employeeName}
