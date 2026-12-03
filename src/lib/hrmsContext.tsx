@@ -222,50 +222,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return data && data.length > 0 ? data : initialEmployeeAppraisals;
   });
 
-  // Real-time Firestore sync for Appraisal Cycles, KRA Assignments & Employee Appraisals
-  useEffect(() => {
-    const unsubCycles = onSnapshot(
-      collection(db, "appraisal_cycles"),
-      (snap) => {
-        if (!snap.empty) {
-          const items = snap.docs.map((d) => d.data() as AppraisalCycle);
-          setAppraisalCycles(items);
-          storage.set("ga_hrms_appraisal_cycles", items);
-        }
-      },
-      (err) => console.warn("Firestore appraisal_cycles sync skipped:", err.message)
-    );
-
-    const unsubKras = onSnapshot(
-      collection(db, "kra_assignments"),
-      (snap) => {
-        if (!snap.empty) {
-          const items = snap.docs.map((d) => d.data() as EmployeeKraAssignment);
-          setKraAssignments(items);
-          storage.set("ga_hrms_kra_assignments", items);
-        }
-      },
-      (err) => console.warn("Firestore kra_assignments sync skipped:", err.message)
-    );
-
-    const unsubAppraisals = onSnapshot(
-      collection(db, "employee_appraisals"),
-      (snap) => {
-        if (!snap.empty) {
-          const items = snap.docs.map((d) => d.data() as EmployeeAppraisalRecord);
-          setEmployeeAppraisals(items);
-          storage.set("ga_hrms_employee_appraisals", items);
-        }
-      },
-      (err) => console.warn("Firestore employee_appraisals sync skipped:", err.message)
-    );
-
-    return () => {
-      unsubCycles();
-      unsubKras();
-      unsubAppraisals();
-    };
-  }, []);
   const [onboardingConfig, setOnboardingConfig] = useState<OnboardingConfig>(() => {
     const data = storage.get<OnboardingConfig | null>(STORAGE_KEYS.ONBOARDING_CONFIG, null);
     return data && data.sections ? data : initialOnboardingConfig;
@@ -1403,14 +1359,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updatedRecords = [...newRecords, ...employeeAppraisals];
     setEmployeeAppraisals(updatedRecords);
     storage.set("ga_hrms_employee_appraisals", updatedRecords);
-    setDoc(doc(db, "appraisal_cycles", newCycle.id), newCycle).catch((err) =>
-      console.warn("Firestore appraisal_cycles write failed:", err.message)
-    );
-    newRecords.forEach((rec) => {
-      setDoc(doc(db, "employee_appraisals", rec.id), rec).catch((err) =>
-        console.warn("Firestore employee_appraisals write failed:", err.message)
-      );
-    });
     toast?.success(`Appraisal cycle "${newCycle.name}" created with ${newRecords.length} employees.`);
     return newCycle;
   }, [appraisalCycles, employees, designations, employeeAppraisals, toast]);
@@ -1419,9 +1367,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updated = appraisalCycles.map((c) => (c.id === cycleId ? { ...c, status } : c));
     setAppraisalCycles(updated);
     storage.set("ga_hrms_appraisal_cycles", updated);
-    setDoc(doc(db, "appraisal_cycles", cycleId), { status }, { merge: true }).catch((err) =>
-      console.warn("Firestore appraisal_cycles status update failed:", err.message)
-    );
     toast?.success(`Cycle status updated to ${status}`);
   }, [appraisalCycles, toast]);
 
@@ -1432,17 +1377,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       assignedDate: new Date().toISOString().split("T")[0],
     };
     const existing = kraAssignments.find((k) => k.employeeId === employeeId && k.cycleId === cycleId);
-    const targetDoc: EmployeeKraAssignment = existing
-      ? { ...existing, items: [...existing.items, newItem] }
-      : { id: `kra-assign-${Date.now()}`, employeeId, cycleId, items: [newItem] };
     const updated = existing
-      ? kraAssignments.map((k) => (k.id === existing.id ? targetDoc : k))
-      : [...kraAssignments, targetDoc];
+      ? kraAssignments.map((k) =>
+          k.id === existing.id ? { ...k, items: [...k.items, newItem] } : k
+        )
+      : [...kraAssignments, { id: `kra-assign-${Date.now()}`, employeeId, cycleId, items: [newItem] }];
     setKraAssignments(updated);
     storage.set("ga_hrms_kra_assignments", updated);
-    setDoc(doc(db, "kra_assignments", targetDoc.id), targetDoc).catch((err) =>
-      console.warn("Firestore kra_assignments write failed:", err.message)
-    );
     toast?.success(`KRA "${item.kraTitle}" assigned.`);
   }, [kraAssignments, toast]);
 
@@ -1474,12 +1415,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
-    const updatedRec = updated.find((r) => r.id === recordId);
-    if (updatedRec) {
-      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
-        console.warn("Firestore employee_appraisals step write failed:", err.message)
-      );
-    }
     toast?.success(`${assessment.levelLabel} submitted successfully.`);
   }, [employeeAppraisals, toast]);
 
@@ -1507,12 +1442,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
-    const updatedRec = updated.find((r) => r.id === recordId);
-    if (updatedRec) {
-      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
-        console.warn("Firestore employee_appraisals HR eval write failed:", err.message)
-      );
-    }
     toast?.success("HR Evaluation saved and forwarded to Final Management.");
   }, [employeeAppraisals, toast]);
 
@@ -1538,12 +1467,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
-    const updatedRec = updated.find((r) => r.id === recordId);
-    if (updatedRec) {
-      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
-        console.warn("Firestore employee_appraisals decision write failed:", err.message)
-      );
-    }
     toast?.success(`Appraisal ${decision.decision.toLowerCase()} by Management.`);
   }, [employeeAppraisals, toast]);
 
@@ -1563,12 +1486,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
-    const updatedRec = updated.find((r) => r.id === recordId);
-    if (updatedRec) {
-      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
-        console.warn("Firestore employee_appraisals publish write failed:", err.message)
-      );
-    }
     toast?.success("Appraisal published — now visible in Employee Portal.");
   }, [employeeAppraisals, toast]);
 
