@@ -631,3 +631,135 @@ export interface CandidateDossier {
   reviewedBy?: string;
   approvedAt?: string;
 }
+
+// ============================================================================
+// Performance Management & Dynamic Multi-Level Appraisal Module
+// ============================================================================
+
+export type AppraisalCycleStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED';
+
+export type AppraisalWorkflowStatus =
+  | 'NOT_STARTED'
+  | 'SELF_ASSESSMENT_PENDING'
+  | 'MANAGER_REVIEW_PENDING'
+  | 'HIGHER_REVIEW_PENDING'
+  | 'HR_REVIEW_PENDING'
+  | 'MANAGEMENT_REVIEW_PENDING'
+  | 'RETURNED'
+  | 'APPROVED'
+  | 'PUBLISHED';
+
+export interface AppraisalCycle {
+  id: string;
+  name: string;
+  description: string;
+  assessmentStartDate: string;
+  assessmentEndDate: string;
+  selfAssessmentOpenDate: string;
+  selfAssessmentCloseDate: string;
+  managerReviewDeadline: string;
+  hrReviewDeadline: string;
+  managementApprovalDeadline: string;
+  eligibleDepartmentIds: string[]; // empty = all
+  eligibleBranchIds: string[]; // empty = all
+  status: AppraisalCycleStatus;
+  createdAt: string;
+}
+
+export interface KraKpiItem {
+  id: string;
+  kraTitle: string;
+  kpiDescription: string;
+  targetMetric: string;
+  weightage: number; // percentage
+  assignedByEmployeeId: string;
+  assignedDate: string;
+}
+
+export interface EmployeeKraAssignment {
+  id: string;
+  employeeId: string;
+  cycleId: string;
+  items: KraKpiItem[];
+}
+
+export type AppraisalStageRole = 'EMPLOYEE' | 'MANAGER' | 'HR' | 'MANAGEMENT';
+
+export interface AppraisalWorkflowStep {
+  stepOrder: number;
+  stageRole: AppraisalStageRole;
+  levelLabel: string; // e.g. "Self-Assessment", "Level 1 Manager", "Level 2 Manager", "HR Evaluation", "Final Management"
+  reviewerEmployeeId?: string;
+  reviewerName: string;
+  status: 'PENDING' | 'ACTIVE' | 'SUBMITTED' | 'RETURNED';
+  submittedAt?: string;
+}
+
+export interface KraRatingEntry {
+  kraId: string;
+  rating: number; // 1 - 5
+  comment: string;
+}
+
+export interface AppraisalAssessment {
+  id: string;
+  appraisalRecordId: string;
+  stepOrder: number;
+  stageRole: AppraisalStageRole;
+  levelLabel: string;
+  reviewerEmployeeId?: string;
+  reviewerName: string;
+  overallRating: number; // 1 - 5
+  kraRatings: KraRatingEntry[];
+  comments: string;
+  evidenceNotes?: string;
+  submittedAt: string;
+}
+
+export interface AppraisalHrEvaluation {
+  appraisalRecordId: string;
+  attendancePercent: number;
+  lateArrivals: number;
+  unauthorisedAbsences: number;
+  leaveUtilisationDays: number;
+  disciplinaryRecords: string;
+  policyViolations: string;
+  hrRating: number; // 1 - 5
+  hrObservations: string;
+  evaluatedBy: string;
+  evaluatedAt: string;
+}
+
+export interface AppraisalFinalDecision {
+  appraisalRecordId: string;
+  finalRating: number; // 1 - 5 manually determined by Management
+  referenceAverage: number;
+  decision: 'APPROVED' | 'RETURNED';
+  finalComments: string;
+  incrementRecommendation?: string;
+  promotionRecommendation?: string;
+  decidedBy: string;
+  decidedAt: string;
+}
+
+export interface EmployeeAppraisalRecord {
+  id: string;
+  cycleId: string;
+  employeeId: string;
+  employeeName: string;
+  departmentId: string;
+  designationTitle: string;
+  status: AppraisalWorkflowStatus;
+  workflowSteps: AppraisalWorkflowStep[];
+  assessments: AppraisalAssessment[];
+  hrEvaluation?: AppraisalHrEvaluation;
+  finalDecision?: AppraisalFinalDecision;
+  publishedAt?: string;
+  auditLogs: {
+    id: string;
+    action: string;
+    actorName: string;
+    timestamp: string;
+    details?: string;
+  }[];
+}

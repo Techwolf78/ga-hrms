@@ -28,6 +28,7 @@ import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { Modal } from "../../components/ui/Modal";
 import { Input } from "../../components/ui/Input";
+import { AppraisalModuleView } from "./AppraisalModuleView";
 import { Select } from "../../components/ui/Select";
 import { PerformanceGoal, AppraisalReview, GoalPriority } from "../../types/hrms";
 import { formatDate, cn } from "../../lib/utils";
@@ -457,6 +458,19 @@ export function PerformancePage() {
             </button>
           </>
         )}
+
+        <button
+          onClick={() => setActiveTab("appraisal_engine")}
+          className={cn(
+            "px-4 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap",
+            activeTab === "appraisal_engine"
+              ? "bg-[#111312] text-white shadow-sm font-bold"
+              : "text-[#697586] hover:text-[#1B2430]"
+          )}
+        >
+          <Sparkles className={cn("w-3.5 h-3.5", activeTab === "appraisal_engine" ? "text-[#62D84E]" : "text-[#111312]")} />
+          <span>Multi-Level Appraisal Engine</span>
+        </button>
       </div>
 
       {/* ========================================================================= */}
@@ -557,6 +571,8 @@ export function PerformancePage() {
       {/* ------------------------------------------------------------------------- */}
       {/* TAB: OKRs (Filtered by Role: Employee personal vs Manager team vs Admin)   */}
       {/* ------------------------------------------------------------------------- */}
+      {activeTab === "appraisal_engine" && <AppraisalModuleView />}
+
       {(activeTab === "okrs" || activeTab === "my_okrs") && (
         <div className="space-y-4">
           {/* Controls toolbar */}

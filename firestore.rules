@@ -92,5 +92,20 @@ service cloud.firestore {
       allow read: if isHRAdmin();
       allow create: if isAuthenticated();
     }
+
+    match /appraisal_cycles/{cycleId} {
+      allow read: if isAuthenticated();
+      allow write: if isHRAdmin();
+    }
+
+    match /kra_assignments/{assignmentId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    match /employee_appraisals/{recordId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
   }
 }

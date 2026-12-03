@@ -23,11 +23,22 @@ import {
   CompanyAsset,
   PerformanceGoal,
   AppraisalReview,
+  AppraisalCycle,
+  AppraisalCycleStatus,
+  EmployeeKraAssignment,
+  KraKpiItem,
+  EmployeeAppraisalRecord,
+  AppraisalAssessment,
+  AppraisalHrEvaluation,
+  AppraisalFinalDecision,
   OnboardingConfig,
   CandidateDossier,
   CandidateUploadedDoc,
 } from "../types/hrms";
 import { storage, STORAGE_KEYS } from "./storage";
+import { buildDynamicWorkflowSteps, getStatusForActiveStep } from "./appraisalEngine";
+import { collection, doc, onSnapshot, setDoc } from "firebase/firestore";
+import { db } from "./firebase/config";
 import { useAuth } from "./authContext";
 import { useToast } from "./toastContext";
 import { calculateSalaryComponents, recordAuditLog } from "./utils";
@@ -37,6 +48,9 @@ import {
   initialAssets,
   initialGoals,
   initialAppraisals,
+  initialAppraisalCycles,
+  initialKraAssignments,
+  initialEmployeeAppraisals,
   initialOnboardingConfig,
   initialOnboardingDossiers,
 } from "./seedData";
@@ -66,6 +80,18 @@ interface HrmsContextType {
   assets: CompanyAsset[];
   performanceGoals: PerformanceGoal[];
   appraisalReviews: AppraisalReview[];
+  appraisalCycles: AppraisalCycle[];
+  kraAssignments: EmployeeKraAssignment[];
+  employeeAppraisals: EmployeeAppraisalRecord[];
+
+  // Performance & Appraisal Module Actions
+  createAppraisalCycle: (cycle: Omit<AppraisalCycle, "id" | "createdAt">) => AppraisalCycle;
+  updateCycleStatus: (cycleId: string, status: AppraisalCycleStatus) => void;
+  assignEmployeeKra: (employeeId: string, cycleId: string, item: Omit<KraKpiItem, "id" | "assignedDate">) => void;
+  submitAppraisalStep: (recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">) => void;
+  submitHrEvaluation: (recordId: string, evaluation: Omit<AppraisalHrEvaluation, "evaluatedAt">) => void;
+  submitFinalDecision: (recordId: string, decision: Omit<AppraisalFinalDecision, "decidedAt">) => void;
+  publishAppraisal: (recordId: string, actorName: string) => void;
 
   // Actions
   addEmployee: (employee: Omit<Employee, "id">) => Employee;
@@ -180,6 +206,66 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const data = storage.get<AppraisalReview[]>(STORAGE_KEYS.APPRAISALS, []);
     return data && data.length > 0 ? data : initialAppraisals;
   });
+
+  const [appraisalCycles, setAppraisalCycles] = useState<AppraisalCycle[]>(() => {
+    const data = storage.get<AppraisalCycle[]>("ga_hrms_appraisal_cycles", []);
+    return data && data.length > 0 ? data : initialAppraisalCycles;
+  });
+
+  const [kraAssignments, setKraAssignments] = useState<EmployeeKraAssignment[]>(() => {
+    const data = storage.get<EmployeeKraAssignment[]>("ga_hrms_kra_assignments", []);
+    return data && data.length > 0 ? data : initialKraAssignments;
+  });
+
+  const [employeeAppraisals, setEmployeeAppraisals] = useState<EmployeeAppraisalRecord[]>(() => {
+    const data = storage.get<EmployeeAppraisalRecord[]>("ga_hrms_employee_appraisals", []);
+    return data && data.length > 0 ? data : initialEmployeeAppraisals;
+  });
+
+  // Real-time Firestore sync for Appraisal Cycles, KRA Assignments & Employee Appraisals
+  useEffect(() => {
+    const unsubCycles = onSnapshot(
+      collection(db, "appraisal_cycles"),
+      (snap) => {
+        if (!snap.empty) {
+          const items = snap.docs.map((d) => d.data() as AppraisalCycle);
+          setAppraisalCycles(items);
+          storage.set("ga_hrms_appraisal_cycles", items);
+        }
+      },
+      (err) => console.warn("Firestore appraisal_cycles sync skipped:", err.message)
+    );
+
+    const unsubKras = onSnapshot(
+      collection(db, "kra_assignments"),
+      (snap) => {
+        if (!snap.empty) {
+          const items = snap.docs.map((d) => d.data() as EmployeeKraAssignment);
+          setKraAssignments(items);
+          storage.set("ga_hrms_kra_assignments", items);
+        }
+      },
+      (err) => console.warn("Firestore kra_assignments sync skipped:", err.message)
+    );
+
+    const unsubAppraisals = onSnapshot(
+      collection(db, "employee_appraisals"),
+      (snap) => {
+        if (!snap.empty) {
+          const items = snap.docs.map((d) => d.data() as EmployeeAppraisalRecord);
+          setEmployeeAppraisals(items);
+          storage.set("ga_hrms_employee_appraisals", items);
+        }
+      },
+      (err) => console.warn("Firestore employee_appraisals sync skipped:", err.message)
+    );
+
+    return () => {
+      unsubCycles();
+      unsubKras();
+      unsubAppraisals();
+    };
+  }, []);
   const [onboardingConfig, setOnboardingConfig] = useState<OnboardingConfig>(() => {
     const data = storage.get<OnboardingConfig | null>(STORAGE_KEYS.ONBOARDING_CONFIG, null);
     return data && data.sections ? data : initialOnboardingConfig;
@@ -1272,6 +1358,220 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [user, toast]);
 
+  // --- PERFORMANCE & DYNAMIC APPRAISAL MODULE ---
+  const createAppraisalCycle = useCallback((cycle: Omit<AppraisalCycle, "id" | "createdAt">) => {
+    const newCycle: AppraisalCycle = {
+      ...cycle,
+      id: `cycle-${Date.now()}`,
+      createdAt: new Date().toISOString().split("T")[0],
+    };
+    const updatedCycles = [newCycle, ...appraisalCycles];
+    setAppraisalCycles(updatedCycles);
+    storage.set("ga_hrms_appraisal_cycles", updatedCycles);
+
+    const eligible = employees.filter((e) => {
+      if (e.status !== "ACTIVE") return false;
+      if (cycle.eligibleDepartmentIds.length > 0 && !cycle.eligibleDepartmentIds.includes(e.departmentId)) return false;
+      if (cycle.eligibleBranchIds.length > 0 && !cycle.eligibleBranchIds.includes(e.branchId)) return false;
+      return true;
+    });
+
+    const newRecords: EmployeeAppraisalRecord[] = eligible.map((emp) => {
+      const steps = buildDynamicWorkflowSteps(emp, employees);
+      const desig = designations.find((d) => d.id === emp.designationId);
+      return {
+        id: `apr-${newCycle.id}-${emp.id}`,
+        cycleId: newCycle.id,
+        employeeId: emp.id,
+        employeeName: `${emp.firstName} ${emp.lastName}`,
+        departmentId: emp.departmentId,
+        designationTitle: desig?.title || "Team Member",
+        status: cycle.status === "ACTIVE" ? "SELF_ASSESSMENT_PENDING" : "NOT_STARTED",
+        workflowSteps: steps,
+        assessments: [],
+        auditLogs: [
+          {
+            id: `aud-${Date.now()}-${emp.id}`,
+            action: "Appraisal Record Initialized",
+            actorName: "System",
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      };
+    });
+
+    const updatedRecords = [...newRecords, ...employeeAppraisals];
+    setEmployeeAppraisals(updatedRecords);
+    storage.set("ga_hrms_employee_appraisals", updatedRecords);
+    setDoc(doc(db, "appraisal_cycles", newCycle.id), newCycle).catch((err) =>
+      console.warn("Firestore appraisal_cycles write failed:", err.message)
+    );
+    newRecords.forEach((rec) => {
+      setDoc(doc(db, "employee_appraisals", rec.id), rec).catch((err) =>
+        console.warn("Firestore employee_appraisals write failed:", err.message)
+      );
+    });
+    toast?.success(`Appraisal cycle "${newCycle.name}" created with ${newRecords.length} employees.`);
+    return newCycle;
+  }, [appraisalCycles, employees, designations, employeeAppraisals, toast]);
+
+  const updateCycleStatus = useCallback((cycleId: string, status: AppraisalCycleStatus) => {
+    const updated = appraisalCycles.map((c) => (c.id === cycleId ? { ...c, status } : c));
+    setAppraisalCycles(updated);
+    storage.set("ga_hrms_appraisal_cycles", updated);
+    setDoc(doc(db, "appraisal_cycles", cycleId), { status }, { merge: true }).catch((err) =>
+      console.warn("Firestore appraisal_cycles status update failed:", err.message)
+    );
+    toast?.success(`Cycle status updated to ${status}`);
+  }, [appraisalCycles, toast]);
+
+  const assignEmployeeKra = useCallback((employeeId: string, cycleId: string, item: Omit<KraKpiItem, "id" | "assignedDate">) => {
+    const newItem: KraKpiItem = {
+      ...item,
+      id: `kra-${Date.now()}`,
+      assignedDate: new Date().toISOString().split("T")[0],
+    };
+    const existing = kraAssignments.find((k) => k.employeeId === employeeId && k.cycleId === cycleId);
+    const targetDoc: EmployeeKraAssignment = existing
+      ? { ...existing, items: [...existing.items, newItem] }
+      : { id: `kra-assign-${Date.now()}`, employeeId, cycleId, items: [newItem] };
+    const updated = existing
+      ? kraAssignments.map((k) => (k.id === existing.id ? targetDoc : k))
+      : [...kraAssignments, targetDoc];
+    setKraAssignments(updated);
+    storage.set("ga_hrms_kra_assignments", updated);
+    setDoc(doc(db, "kra_assignments", targetDoc.id), targetDoc).catch((err) =>
+      console.warn("Firestore kra_assignments write failed:", err.message)
+    );
+    toast?.success(`KRA "${item.kraTitle}" assigned.`);
+  }, [kraAssignments, toast]);
+
+  const submitAppraisalStep = useCallback((recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">) => {
+    const now = new Date().toISOString();
+    const updated = employeeAppraisals.map((rec) => {
+      if (rec.id !== recordId) return rec;
+      const newAssessment: AppraisalAssessment = {
+        ...assessment,
+        id: `asmt-${Date.now()}`,
+        submittedAt: now,
+      };
+      const updatedSteps = rec.workflowSteps.map((s) => {
+        if (s.stepOrder === assessment.stepOrder) return { ...s, status: "SUBMITTED" as const, submittedAt: now };
+        if (s.stepOrder === assessment.stepOrder + 1) return { ...s, status: "ACTIVE" as const };
+        return s;
+      });
+      const nextActive = updatedSteps.find((s) => s.status === "ACTIVE");
+      return {
+        ...rec,
+        workflowSteps: updatedSteps,
+        assessments: [...rec.assessments, newAssessment],
+        status: getStatusForActiveStep(nextActive),
+        auditLogs: [
+          ...rec.auditLogs,
+          { id: `aud-${Date.now()}`, action: `${assessment.levelLabel} Submitted`, actorName: assessment.reviewerName, timestamp: now },
+        ],
+      };
+    });
+    setEmployeeAppraisals(updated);
+    storage.set("ga_hrms_employee_appraisals", updated);
+    const updatedRec = updated.find((r) => r.id === recordId);
+    if (updatedRec) {
+      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
+        console.warn("Firestore employee_appraisals step write failed:", err.message)
+      );
+    }
+    toast?.success(`${assessment.levelLabel} submitted successfully.`);
+  }, [employeeAppraisals, toast]);
+
+  const submitHrEvaluation = useCallback((recordId: string, evaluation: Omit<AppraisalHrEvaluation, "evaluatedAt">) => {
+    const now = new Date().toISOString();
+    const updated = employeeAppraisals.map((rec) => {
+      if (rec.id !== recordId) return rec;
+      const hrStep = rec.workflowSteps.find((s) => s.stageRole === "HR");
+      const updatedSteps = rec.workflowSteps.map((s) => {
+        if (s.stageRole === "HR") return { ...s, status: "SUBMITTED" as const, submittedAt: now };
+        if (hrStep && s.stepOrder === hrStep.stepOrder + 1) return { ...s, status: "ACTIVE" as const };
+        return s;
+      });
+      const nextActive = updatedSteps.find((s) => s.status === "ACTIVE");
+      return {
+        ...rec,
+        workflowSteps: updatedSteps,
+        hrEvaluation: { ...evaluation, evaluatedAt: now },
+        status: getStatusForActiveStep(nextActive),
+        auditLogs: [
+          ...rec.auditLogs,
+          { id: `aud-${Date.now()}`, action: "HR Evaluation Completed", actorName: evaluation.evaluatedBy, timestamp: now },
+        ],
+      };
+    });
+    setEmployeeAppraisals(updated);
+    storage.set("ga_hrms_employee_appraisals", updated);
+    const updatedRec = updated.find((r) => r.id === recordId);
+    if (updatedRec) {
+      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
+        console.warn("Firestore employee_appraisals HR eval write failed:", err.message)
+      );
+    }
+    toast?.success("HR Evaluation saved and forwarded to Final Management.");
+  }, [employeeAppraisals, toast]);
+
+  const submitFinalDecision = useCallback((recordId: string, decision: Omit<AppraisalFinalDecision, "decidedAt">) => {
+    const now = new Date().toISOString();
+    const updated = employeeAppraisals.map((rec) => {
+      if (rec.id !== recordId) return rec;
+      const updatedSteps = rec.workflowSteps.map((s) =>
+        s.stageRole === "MANAGEMENT"
+          ? { ...s, status: (decision.decision === "APPROVED" ? "SUBMITTED" : "RETURNED") as any, submittedAt: now }
+          : s
+      );
+      return {
+        ...rec,
+        workflowSteps: updatedSteps,
+        finalDecision: { ...decision, decidedAt: now },
+        status: decision.decision === "APPROVED" ? ("APPROVED" as const) : ("RETURNED" as const),
+        auditLogs: [
+          ...rec.auditLogs,
+          { id: `aud-${Date.now()}`, action: `Management ${decision.decision}`, actorName: decision.decidedBy, timestamp: now },
+        ],
+      };
+    });
+    setEmployeeAppraisals(updated);
+    storage.set("ga_hrms_employee_appraisals", updated);
+    const updatedRec = updated.find((r) => r.id === recordId);
+    if (updatedRec) {
+      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
+        console.warn("Firestore employee_appraisals decision write failed:", err.message)
+      );
+    }
+    toast?.success(`Appraisal ${decision.decision.toLowerCase()} by Management.`);
+  }, [employeeAppraisals, toast]);
+
+  const publishAppraisal = useCallback((recordId: string, actorName: string) => {
+    const now = new Date().toISOString();
+    const updated = employeeAppraisals.map((rec) => {
+      if (rec.id !== recordId) return rec;
+      return {
+        ...rec,
+        status: "PUBLISHED" as const,
+        publishedAt: now,
+        auditLogs: [
+          ...rec.auditLogs,
+          { id: `aud-${Date.now()}`, action: "Final Appraisal Published to Employee", actorName, timestamp: now },
+        ],
+      };
+    });
+    setEmployeeAppraisals(updated);
+    storage.set("ga_hrms_employee_appraisals", updated);
+    const updatedRec = updated.find((r) => r.id === recordId);
+    if (updatedRec) {
+      setDoc(doc(db, "employee_appraisals", recordId), updatedRec).catch((err) =>
+        console.warn("Firestore employee_appraisals publish write failed:", err.message)
+      );
+    }
+    toast?.success("Appraisal published — now visible in Employee Portal.");
+  }, [employeeAppraisals, toast]);
+
   // --- RESET DEMO DATA ---
   const resetAllData = useCallback(() => {
     storage.clear();
@@ -1303,6 +1603,16 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       assets,
       performanceGoals,
       appraisalReviews,
+      appraisalCycles,
+      kraAssignments,
+      employeeAppraisals,
+      createAppraisalCycle,
+      updateCycleStatus,
+      assignEmployeeKra,
+      submitAppraisalStep,
+      submitHrEvaluation,
+      submitFinalDecision,
+      publishAppraisal,
       onboardingConfig,
       onboardingDossiers,
       getCandidateDossier,
@@ -1376,6 +1686,16 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       assets,
       performanceGoals,
       appraisalReviews,
+      appraisalCycles,
+      kraAssignments,
+      employeeAppraisals,
+      createAppraisalCycle,
+      updateCycleStatus,
+      assignEmployeeKra,
+      submitAppraisalStep,
+      submitHrEvaluation,
+      submitFinalDecision,
+      publishAppraisal,
       onboardingConfig,
       onboardingDossiers,
       getCandidateDossier,
