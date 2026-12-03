@@ -37,8 +37,7 @@ import {
 } from "../types/hrms";
 import { storage, STORAGE_KEYS } from "./storage";
 import { buildDynamicWorkflowSteps, getStatusForActiveStep } from "./appraisalEngine";
-import { collection, doc, onSnapshot, setDoc } from "firebase/firestore";
-import { db } from "./firebase/config";
+import { apiRequest } from "./api";
 import { useAuth } from "./authContext";
 import { useToast } from "./toastContext";
 import { calculateSalaryComponents, recordAuditLog } from "./utils";
@@ -221,6 +220,39 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const data = storage.get<EmployeeAppraisalRecord[]>("ga_hrms_employee_appraisals", []);
     return data && data.length > 0 ? data : initialEmployeeAppraisals;
   });
+
+  // Hydrate appraisal state from backend API when available
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAppraisals() {
+      try {
+        const [cycles, kras, records] = await Promise.all([
+          apiRequest<AppraisalCycle[]>("/api/appraisals/cycles"),
+          apiRequest<EmployeeKraAssignment[]>("/api/appraisals/kra-assignments"),
+          apiRequest<EmployeeAppraisalRecord[]>("/api/appraisals/records"),
+        ]);
+        if (cancelled) return;
+        if (cycles.length > 0) {
+          setAppraisalCycles(cycles);
+          storage.set("ga_hrms_appraisal_cycles", cycles);
+        }
+        if (kras.length > 0) {
+          setKraAssignments(kras);
+          storage.set("ga_hrms_kra_assignments", kras);
+        }
+        if (records.length > 0) {
+          setEmployeeAppraisals(records);
+          storage.set("ga_hrms_employee_appraisals", records);
+        }
+      } catch {
+        // Backend offline or not yet migrated; keep localStorage/seed fallback
+      }
+    }
+    void loadAppraisals();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [onboardingConfig, setOnboardingConfig] = useState<OnboardingConfig>(() => {
     const data = storage.get<OnboardingConfig | null>(STORAGE_KEYS.ONBOARDING_CONFIG, null);

@@ -12,7 +12,6 @@ import { useAuth, DEMO_USERS, DEMO_PERSONAS } from "../../lib/authContext";
 import { UserRole } from "../../types/hrms";
 import { Input } from "../../components/ui/Input";
 import { GaHrmsLogo } from "../../components/ui/GaHrmsLogo";
-import { sendResetPassword } from "../../lib/firebase/auth";
 
 export function LoginPage() {
   const [email, setEmail] = useState("ajay.pawar@ga-hrms.io");
@@ -60,12 +59,7 @@ export function LoginPage() {
       alert("Please enter your work email address first.");
       return;
     }
-    try {
-      await sendResetPassword(email);
-      setResetMessage(`Password reset link sent to ${email}`);
-    } catch (err: any) {
-      alert(err.message || "Failed to send reset link.");
-    }
+    setResetMessage(`Please contact your HR administrator to reset the password for ${email}.`);
   };
 
   return (
