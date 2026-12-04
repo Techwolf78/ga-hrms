@@ -301,18 +301,17 @@ export function AppraisalModuleView() {
                   </div>
                 </div>
               </div>
-              {myRecord?.status === "SELF_ASSESSMENT_PENDING" && (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => {
-                    setActiveRecord(myRecord);
-                    setReviewRating(4);
-                    setReviewComments("");
-                  }}
+              {myRecord && (
+                <a
+                  href={`/performance/self-assessment?recordId=${myRecord.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111312] text-white hover:bg-[#1F8476] transition-colors shrink-0"
                 >
-                  Submit Self-Assessment
-                </Button>
+                  {myRecord.status === "SELF_ASSESSMENT_PENDING"
+                    ? "Open Self-Assessment Form"
+                    : "View Submitted Self-Assessment"}
+                </a>
               )}
             </div>
           )}

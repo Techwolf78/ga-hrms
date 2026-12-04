@@ -701,6 +701,47 @@ export interface KraRatingEntry {
   comment: string;
 }
 
+export interface SelfAssessmentFormResponse {
+  // Section 1: Overall Performance Assessment (1-5)
+  q1OverallPerformance: number;
+  q2ResponsibilitiesConsistency: number;
+  q3TimeManagement: number;
+  q4WorkQuality: number;
+  // Section 2: Work Achievements & Contributions
+  q5MajorAchievements: string;
+  q6MostValuableContribution: string;
+  q7AdditionalInitiatives: "Yes" | "No" | "";
+  q7_1InitiativesDetails?: string;
+  // Section 3: Professional Skills & Work Behaviour (1-5)
+  q8Communication: number;
+  q9TeamCollaboration: number;
+  q10Adaptability: number;
+  q11ProblemSolving: number;
+  q12OwnershipAccountability: number;
+  // Section 4: Challenges & Improvement Areas
+  q13MajorChallenges: string;
+  q14ImprovementAreas: string[];
+  q14OtherArea?: string;
+  q14_1ImprovementPlan: string;
+  // Section 5: Learning & Development
+  q15LearnedNewSkills: "Yes" | "No" | "";
+  q15_1NewSkillsDetails?: string;
+  q16RequiresTraining: "Yes" | "No" | "";
+  q16_1TrainingDetails?: string;
+  // Section 6: Future Goals & Career Development
+  q17NextPeriodGoals: string;
+  q18FutureOpportunities?: string;
+  q19CareerGrowthExpectation: string;
+  q19OtherExpectation?: string;
+  q19_1CareerExpectationDetails?: string;
+  // Section 7: Overall Feedback
+  q20AdditionalFeedback?: string;
+  q21JobSatisfaction: number;
+  // Section 8: Employee Declaration
+  declarationConfirmed: boolean;
+  lastSavedAt?: string;
+}
+
 export interface AppraisalAssessment {
   id: string;
   appraisalRecordId: string;
@@ -713,6 +754,7 @@ export interface AppraisalAssessment {
   kraRatings: KraRatingEntry[];
   comments: string;
   evidenceNotes?: string;
+  selfAssessmentData?: SelfAssessmentFormResponse;
   submittedAt: string;
 }
 
@@ -752,6 +794,7 @@ export interface EmployeeAppraisalRecord {
   status: AppraisalWorkflowStatus;
   workflowSteps: AppraisalWorkflowStep[];
   assessments: AppraisalAssessment[];
+  selfAssessmentDraft?: SelfAssessmentFormResponse;
   hrEvaluation?: AppraisalHrEvaluation;
   finalDecision?: AppraisalFinalDecision;
   publishedAt?: string;

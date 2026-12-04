@@ -38,6 +38,7 @@ const AuditLogsPage = lazy(() => import("./pages/admin/AuditLogsPage").then((m) 
 const RecruitmentPage = lazy(() => import("./pages/recruitment/RecruitmentPage").then((m) => ({ default: m.RecruitmentPage })));
 const AssetsPage = lazy(() => import("./pages/assets/AssetsPage").then((m) => ({ default: m.AssetsPage })));
 const PerformancePage = lazy(() => import("./pages/performance/PerformancePage").then((m) => ({ default: m.PerformancePage })));
+const SelfAssessmentPage = lazy(() => import("./pages/performance/SelfAssessmentPage").then((m) => ({ default: m.SelfAssessmentPage })));
 const SelfOnboardingPage = lazy(() => import("./pages/people/SelfOnboardingPage").then((m) => ({ default: m.SelfOnboardingPage })));
 const OnboardingSetupPage = lazy(() => import("./pages/admin/OnboardingSetupPage").then((m) => ({ default: m.OnboardingSetupPage })));
 
@@ -318,6 +319,14 @@ function MainAppContent() {
             element={
               <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE"]}>
                 <PerformancePage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/performance/self-assessment"
+            element={
+              <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE"]}>
+                <SelfAssessmentPage />
               </RoleRoute>
             }
           />

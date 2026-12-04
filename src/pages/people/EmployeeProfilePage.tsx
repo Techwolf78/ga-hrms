@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -23,6 +23,8 @@ import {
   EyeOff,
   AlertTriangle,
   Info,
+  Sun,
+  Moon,
   UserCheck,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
@@ -37,6 +39,18 @@ import { formatDate, formatINR, formatTime } from "../../lib/utils";
 import { useToast } from "../../lib/toastContext";
 
 export function EmployeeProfilePage() {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      localStorage.getItem("ga_hrms_theme") === "dark" ||
+      document.documentElement.classList.contains("dark")
+    );
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+    localStorage.setItem("ga_hrms_theme", isDark ? "dark" : "light");
+  }, [isDark]);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -244,6 +258,16 @@ export function EmployeeProfilePage() {
 
           {/* Quick Actions */}
           <div className="flex items-center gap-2.5 shrink-0">
+            <Button
+              type="button"
+              onClick={() => setIsDark((prev) => !prev)}
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs px-3.5 border-[#DDE3EA] hover:border-[#111312] font-semibold text-[#1B2430]"
+              leftIcon={isDark ? <Sun className="w-3.5 h-3.5 text-amber-500" /> : <Moon className="w-3.5 h-3.5 text-[#111312]" />}
+            >
+              {isDark ? "Light Mode" : "Dark Mode"}
+            </Button>
             {canEdit && (
               <Button
                 onClick={() => {

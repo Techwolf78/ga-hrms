@@ -34,6 +34,7 @@ import {
   OnboardingConfig,
   CandidateDossier,
   CandidateUploadedDoc,
+  SelfAssessmentFormResponse,
 } from "../types/hrms";
 import { storage, STORAGE_KEYS } from "./storage";
 import { buildDynamicWorkflowSteps, getStatusForActiveStep } from "./appraisalEngine";
@@ -88,6 +89,8 @@ interface HrmsContextType {
   updateCycleStatus: (cycleId: string, status: AppraisalCycleStatus) => void;
   assignEmployeeKra: (employeeId: string, cycleId: string, item: Omit<KraKpiItem, "id" | "assignedDate">) => void;
   submitAppraisalStep: (recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">) => void;
+  saveSelfAssessmentDraft: (recordId: string, draft: SelfAssessmentFormResponse) => void;
+  reopenSelfAssessment: (recordId: string, actorName: string) => void;
   submitHrEvaluation: (recordId: string, evaluation: Omit<AppraisalHrEvaluation, "evaluatedAt">) => void;
   submitFinalDecision: (recordId: string, decision: Omit<AppraisalFinalDecision, "decidedAt">) => void;
   publishAppraisal: (recordId: string, actorName: string) => void;
@@ -1450,6 +1453,46 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     toast?.success(`${assessment.levelLabel} submitted successfully.`);
   }, [employeeAppraisals, toast]);
 
+  const saveSelfAssessmentDraft = useCallback((recordId: string, draft: SelfAssessmentFormResponse) => {
+    const now = new Date().toISOString();
+    const updated = employeeAppraisals.map((rec) => {
+      if (rec.id !== recordId) return rec;
+      return {
+        ...rec,
+        selfAssessmentDraft: { ...draft, lastSavedAt: now },
+      };
+    });
+    setEmployeeAppraisals(updated);
+    storage.set("ga_hrms_employee_appraisals", updated);
+    toast?.success("Self-assessment draft saved.");
+  }, [employeeAppraisals, toast]);
+
+  const reopenSelfAssessment = useCallback((recordId: string, actorName: string) => {
+    const now = new Date().toISOString();
+    const updated = employeeAppraisals.map((rec) => {
+      if (rec.id !== recordId) return rec;
+      const existingSelf = rec.assessments.find((a) => a.stageRole === "EMPLOYEE");
+      const updatedSteps = rec.workflowSteps.map((s) => {
+        if (s.stepOrder === 1) return { ...s, status: "ACTIVE" as const, submittedAt: undefined };
+        return { ...s, status: "PENDING" as const };
+      });
+      return {
+        ...rec,
+        status: "SELF_ASSESSMENT_PENDING" as const,
+        workflowSteps: updatedSteps,
+        assessments: rec.assessments.filter((a) => a.stageRole !== "EMPLOYEE"),
+        selfAssessmentDraft: existingSelf?.selfAssessmentData || rec.selfAssessmentDraft,
+        auditLogs: [
+          ...rec.auditLogs,
+          { id: `aud-${Date.now()}`, action: "Self-Assessment Reopened", actorName, timestamp: now },
+        ],
+      };
+    });
+    setEmployeeAppraisals(updated);
+    storage.set("ga_hrms_employee_appraisals", updated);
+    toast?.success("Self-assessment reopened for employee editing.");
+  }, [employeeAppraisals, toast]);
+
   const submitHrEvaluation = useCallback((recordId: string, evaluation: Omit<AppraisalHrEvaluation, "evaluatedAt">) => {
     const now = new Date().toISOString();
     const updated = employeeAppraisals.map((rec) => {
@@ -1559,6 +1602,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateCycleStatus,
       assignEmployeeKra,
       submitAppraisalStep,
+      saveSelfAssessmentDraft,
+      reopenSelfAssessment,
       submitHrEvaluation,
       submitFinalDecision,
       publishAppraisal,
@@ -1642,6 +1687,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateCycleStatus,
       assignEmployeeKra,
       submitAppraisalStep,
+      saveSelfAssessmentDraft,
+      reopenSelfAssessment,
       submitHrEvaluation,
       submitFinalDecision,
       publishAppraisal,
