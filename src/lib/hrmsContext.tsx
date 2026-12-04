@@ -29,6 +29,7 @@ import {
   KraKpiItem,
   EmployeeAppraisalRecord,
   AppraisalAssessment,
+  AppraisalMeetingDetails,
   AppraisalHrEvaluation,
   AppraisalFinalDecision,
   OnboardingConfig,
@@ -38,7 +39,7 @@ import {
 } from "../types/hrms";
 import { storage, STORAGE_KEYS } from "./storage";
 import { buildDynamicWorkflowSteps, getStatusForActiveStep } from "./appraisalEngine";
-import { apiRequest } from "./api";
+import { apiRequest, getAuthToken } from "./apiClient";
 import { useAuth } from "./authContext";
 import { useToast } from "./toastContext";
 import { calculateSalaryComponents, recordAuditLog } from "./utils";
@@ -88,16 +89,18 @@ interface HrmsContextType {
   createAppraisalCycle: (cycle: Omit<AppraisalCycle, "id" | "createdAt">) => AppraisalCycle;
   updateCycleStatus: (cycleId: string, status: AppraisalCycleStatus) => void;
   assignEmployeeKra: (employeeId: string, cycleId: string, item: Omit<KraKpiItem, "id" | "assignedDate">) => void;
-  submitAppraisalStep: (recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">) => void;
-  saveSelfAssessmentDraft: (recordId: string, draft: SelfAssessmentFormResponse) => void;
-  reopenSelfAssessment: (recordId: string, actorName: string) => void;
+  submitAppraisalStep: (recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">) => Promise<boolean>;
+  saveSelfAssessmentDraft: (recordId: string, draft: SelfAssessmentFormResponse) => Promise<void>;
+  reopenSelfAssessment: (recordId: string, actorName: string) => Promise<void>;
+  saveMeetingDetails: (recordId: string, details: Partial<AppraisalMeetingDetails> & { actorName?: string }) => Promise<boolean>;
   submitHrEvaluation: (recordId: string, evaluation: Omit<AppraisalHrEvaluation, "evaluatedAt">) => void;
   submitFinalDecision: (recordId: string, decision: Omit<AppraisalFinalDecision, "decidedAt">) => void;
   publishAppraisal: (recordId: string, actorName: string) => void;
 
   // Actions
-  addEmployee: (employee: Omit<Employee, "id">) => Employee;
+  addEmployee: (employee: Omit<Employee, "id"> & { temporaryPassword?: string }) => Employee;
   updateEmployee: (id: string, updates: Partial<Employee>) => void;
+  updateEmployeeStatus: (id: string, status: Employee["status"], reason?: string) => Promise<boolean>;
   deleteEmployee: (id: string) => void;
 
   addDepartment: (dept: Omit<Department, "id">) => Department;
@@ -224,15 +227,182 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return data && data.length > 0 ? data : initialEmployeeAppraisals;
   });
 
-  // Hydrate appraisal state from backend API when available
+  // Hydrate organization, employees, onboarding & appraisal state from backend API when authenticated
   useEffect(() => {
+    if (!getAuthToken()) return;
     let cancelled = false;
-    async function loadAppraisals() {
+    async function loadFromBackend() {
+      try {
+        const org = await apiRequest<{
+          company: Company | null;
+          settings: CompanySettings | null;
+          branches: Branch[];
+          departments: Department[];
+          designations: Designation[];
+        }>("/organization/bootstrap");
+        if (!cancelled && org) {
+          if (org.company) {
+            setCompany(org.company);
+            storage.set(STORAGE_KEYS.COMPANY, org.company);
+          }
+          if (org.settings) {
+            setSettings(org.settings);
+            storage.set(STORAGE_KEYS.SETTINGS, org.settings);
+          }
+          if (org.branches?.length > 0) {
+            setBranches((prev) =>
+              org.branches.map((b) => ({
+                ...b,
+                headCount: prev.find((p) => p.id === b.id)?.headCount ?? 0,
+              }))
+            );
+          }
+          if (org.departments?.length > 0) {
+            setDepartments(org.departments);
+            storage.set(STORAGE_KEYS.DEPARTMENTS, org.departments);
+          }
+          if (org.designations?.length > 0) {
+            setDesignations(org.designations);
+            storage.set(STORAGE_KEYS.DESIGNATIONS, org.designations);
+          }
+        }
+      } catch {
+        // Backend offline or unauthenticated; keep localStorage/seed fallback
+      }
+
+      try {
+        const emps = await apiRequest<Employee[]>("/employees");
+        if (!cancelled && emps.length > 0) {
+          setEmployees(emps);
+          storage.set(STORAGE_KEYS.EMPLOYEES, emps);
+        }
+      } catch {
+        // Keep localStorage/seed fallback
+      }
+
+      try {
+        const isHrOrAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
+        const [onbConfig, onbDossiers] = await Promise.all([
+          apiRequest<OnboardingConfig | null>("/onboarding/config"),
+          isHrOrAdmin
+            ? apiRequest<CandidateDossier[]>("/onboarding/dossiers").catch(() => [])
+            : user?.employeeId
+            ? apiRequest<CandidateDossier | null>(`/onboarding/dossiers/${user.employeeId}`)
+                .then((d) => (d ? [d] : []))
+                .catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        if (!cancelled) {
+          if (onbConfig) {
+            setOnboardingConfig(onbConfig);
+            storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, onbConfig);
+          }
+          if (onbDossiers && onbDossiers.length > 0) {
+            setOnboardingDossiers(onbDossiers);
+            storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, onbDossiers);
+          }
+        }
+      } catch {
+        // Keep localStorage/seed fallback
+      }
+
+      try {
+        const [attData, leaveData] = await Promise.all([
+          apiRequest<{
+            shifts: Shift[];
+            attendanceRecords: AttendanceRecord[];
+            regularizations: AttendanceRegularization[];
+          }>("/attendance/bootstrap"),
+          apiRequest<{
+            leaveTypes: LeaveType[];
+            leaveBalances: LeaveBalance[];
+            leaveRequests: LeaveRequest[];
+            holidays: Holiday[];
+          }>("/leaves/bootstrap"),
+        ]);
+        if (!cancelled) {
+          if (attData.shifts?.length > 0) {
+            setShifts(attData.shifts);
+            storage.set(STORAGE_KEYS.SHIFTS, attData.shifts);
+          }
+          if (attData.attendanceRecords?.length > 0) {
+            setAttendance(attData.attendanceRecords);
+            storage.set(STORAGE_KEYS.ATTENDANCE, attData.attendanceRecords);
+          }
+          if (attData.regularizations) {
+            setRegularizations(attData.regularizations);
+            storage.set(STORAGE_KEYS.REGULARIZATIONS, attData.regularizations);
+          }
+          if (leaveData.leaveTypes?.length > 0) {
+            setLeaveTypes(leaveData.leaveTypes);
+            storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes);
+          }
+          if (leaveData.leaveBalances?.length > 0) {
+            setLeaveBalances(leaveData.leaveBalances);
+            storage.set(STORAGE_KEYS.LEAVE_BALANCES, leaveData.leaveBalances);
+          }
+          if (leaveData.leaveRequests) {
+            setLeaveRequests(leaveData.leaveRequests);
+            storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests);
+          }
+          if (leaveData.holidays?.length > 0) {
+            setHolidays(leaveData.holidays);
+            storage.set(STORAGE_KEYS.HOLIDAYS, leaveData.holidays);
+          }
+        }
+      } catch {
+        // Keep localStorage/seed fallback
+      }
+
+      try {
+        const payData = await apiRequest<{
+          salaryStructures: SalaryStructure[];
+          payrollRecords: PayrollRecord[];
+          payslips: Payslip[];
+        }>("/payroll/bootstrap");
+        if (!cancelled) {
+          if (payData.salaryStructures?.length > 0) {
+            setSalaryStructures(payData.salaryStructures);
+            storage.set(STORAGE_KEYS.SALARY_STRUCTURES, payData.salaryStructures);
+          }
+          if (payData.payrollRecords?.length > 0) {
+            setPayroll(payData.payrollRecords);
+            storage.set(STORAGE_KEYS.PAYROLL, payData.payrollRecords);
+          }
+          if (payData.payslips?.length > 0) {
+            setPayslips(payData.payslips);
+            storage.set(STORAGE_KEYS.PAYSLIPS, payData.payslips);
+          }
+        }
+      } catch {
+        // Keep localStorage/seed fallback
+      }
+
+      try {
+        const isHrOrAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
+        const [notifs, logs] = await Promise.all([
+          apiRequest<NotificationItem[]>("/system/notifications").catch(() => []),
+          isHrOrAdmin ? apiRequest<AuditLog[]>("/system/audit-logs").catch(() => []) : Promise.resolve([]),
+        ]);
+        if (!cancelled) {
+          if (notifs?.length > 0) {
+            setNotifications(notifs);
+            storage.set(STORAGE_KEYS.NOTIFICATIONS, notifs);
+          }
+          if (logs?.length > 0) {
+            setAuditLogs(logs);
+            storage.set(STORAGE_KEYS.AUDIT_LOGS, logs);
+          }
+        }
+      } catch {
+        // Keep localStorage/seed fallback
+      }
+
       try {
         const [cycles, kras, records] = await Promise.all([
-          apiRequest<AppraisalCycle[]>("/api/appraisals/cycles"),
-          apiRequest<EmployeeKraAssignment[]>("/api/appraisals/kra-assignments"),
-          apiRequest<EmployeeAppraisalRecord[]>("/api/appraisals/records"),
+          apiRequest<AppraisalCycle[]>("/appraisals/cycles"),
+          apiRequest<EmployeeKraAssignment[]>("/appraisals/kra-assignments"),
+          apiRequest<EmployeeAppraisalRecord[]>("/appraisals/records"),
         ]);
         if (cancelled) return;
         if (cycles.length > 0) {
@@ -251,11 +421,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Backend offline or not yet migrated; keep localStorage/seed fallback
       }
     }
-    void loadAppraisals();
+    void loadFromBackend();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user?.id]);
 
   const [onboardingConfig, setOnboardingConfig] = useState<OnboardingConfig>(() => {
     const data = storage.get<OnboardingConfig | null>(STORAGE_KEYS.ONBOARDING_CONFIG, null);
@@ -328,10 +498,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   // --- EMPLOYEE CRUD ---
-  const addEmployee = useCallback((data: Omit<Employee, "id">): Employee => {
+  const addEmployee = useCallback((data: Omit<Employee, "id"> & { temporaryPassword?: string }): Employee => {
+    const { temporaryPassword, ...employeeFields } = data;
     const newId = `EMP-${1000 + employees.length + 1}`;
     const newEmployee: Employee = {
-      ...data,
+      ...employeeFields,
       id: newId,
       employeeCode: newId,
     };
@@ -397,6 +568,34 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
     toast.success(`Employee ${newEmployee.firstName} ${newEmployee.lastName} onboarded successfully!`);
 
+    void apiRequest<{ employee: Employee; loginProvisioned: boolean }>("/employees", {
+      method: "POST",
+      body: JSON.stringify({
+        ...employeeFields,
+        employeeCode: undefined,
+        ...(temporaryPassword ? { temporaryPassword } : {}),
+      }),
+    })
+      .then((res) => {
+        if (!res?.employee) return;
+        setEmployees((prev) => {
+          const next = [res.employee, ...prev.filter((e) => e.id !== newId && e.id !== res.employee.id)];
+          storage.set(STORAGE_KEYS.EMPLOYEES, next);
+          return next;
+        });
+        toast.success(`Account created in database (${res.employee.employeeCode}) — login ready with ${res.employee.email}.`);
+      })
+      .catch((err: any) => {
+        if (err && typeof err.status === "number" && (err.status === 400 || err.status === 409)) {
+          toast.error(err.message || "Could not create employee in backend.");
+          setEmployees((prev) => {
+            const next = prev.filter((e) => e.id !== newId);
+            storage.set(STORAGE_KEYS.EMPLOYEES, next);
+            return next;
+          });
+        }
+      });
+
     return newEmployee;
   }, [employees, salaryStructures, attendance, user, toast]);
 
@@ -429,7 +628,43 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     recordAuditLog("Employee Record Updated", "EMPLOYEE", `Employee ID ${id} profile details modified.`, user || undefined);
     toast.success("Employee profile updated successfully.");
+    void apiRequest(`/employees/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }).catch((err: any) => {
+      if (err && typeof err.status === "number" && (err.status === 400 || err.status === 403)) {
+        toast.error(err.message || "Update rejected by backend validation.");
+      }
+    });
   }, [employees, salaryStructures, user, toast]);
+
+  const updateEmployeeStatus = useCallback(async (id: string, status: Employee["status"], reason?: string): Promise<boolean> => {
+    try {
+      const saved = await apiRequest<Employee>(`/employees/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, reason }),
+      });
+      setEmployees((prev) => {
+        const next = prev.map((e) => (e.id === id ? { ...e, status: saved.status } : e));
+        storage.set(STORAGE_KEYS.EMPLOYEES, next);
+        return next;
+      });
+      toast.success(`Employee status updated to ${status}.`);
+      return true;
+    } catch (err: any) {
+      if (err && typeof err.status === "number" && (err.status === 400 || err.status === 403)) {
+        toast.error(err.message || "Failed to update employee status.");
+        return false;
+      }
+      setEmployees((prev) => {
+        const next = prev.map((e) => (e.id === id ? { ...e, status } : e));
+        storage.set(STORAGE_KEYS.EMPLOYEES, next);
+        return next;
+      });
+      toast.success(`Employee status updated to ${status}.`);
+      return true;
+    }
+  }, [toast]);
 
   const deleteEmployee = useCallback((id: string) => {
     const empToDelete = employees.find((e) => e.id === id);
@@ -445,6 +680,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       "WARNING"
     );
     toast.info(`Employee ${empToDelete?.firstName || id} removed from directory.`);
+    void apiRequest(`/employees/${id}`, {
+      method: "DELETE",
+    }).catch((err: any) => {
+      if (err && typeof err.status === "number" && err.status === 409) {
+        toast.error(err.message || "Cannot delete employee with active direct reports.");
+      }
+    });
   }, [employees, user, toast]);
 
   // --- DEPARTMENT CRUD ---
@@ -457,6 +699,20 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     recordAuditLog("Department Created", "DEPARTMENT", `New department ${newDept.name} added.`, user || undefined);
     toast.success(`Department "${newDept.name}" created.`);
+
+    void apiRequest<Department>("/organization/departments", {
+      method: "POST",
+      body: JSON.stringify(data),
+    })
+      .then((created) => {
+        setDepartments((prev) => {
+          const next = prev.map((d) => (d.id === newId ? created : d));
+          storage.set(STORAGE_KEYS.DEPARTMENTS, next);
+          return next;
+        });
+      })
+      .catch(() => {});
+
     return newDept;
   }, [departments, user, toast]);
 
@@ -465,6 +721,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     storage.set(STORAGE_KEYS.DEPARTMENTS, updated);
     setDepartments(updated);
     toast.success("Department details updated.");
+    void apiRequest(`/organization/departments/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }).catch(() => {});
   }, [departments, toast]);
 
   const deleteDepartment = useCallback((id: string) => {
@@ -473,6 +733,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     storage.set(STORAGE_KEYS.DEPARTMENTS, updated);
     setDepartments(updated);
     toast.info(`Department "${dept?.name || id}" removed.`);
+    void apiRequest(`/organization/departments/${id}`, {
+      method: "DELETE",
+    }).catch(() => {});
   }, [departments, toast]);
 
   // --- COMPANY & BRANCH CRUD ---
@@ -482,6 +745,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCompany(updated);
     recordAuditLog("Company Profile Updated", "SETTINGS", "Company details updated.", user || undefined);
     toast.success("Organization profile updated successfully.");
+    void apiRequest("/organization/company", {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }).catch(() => {});
   }, [company, user, toast]);
 
   const addBranch = useCallback((data: Omit<Branch, "id" | "headCount">): Branch => {
@@ -492,6 +759,18 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setBranches(updated);
     recordAuditLog("Branch Created", "SETTINGS", `Branch "${newBranch.name}" created (${newBranch.city}).`, user || undefined);
     toast.success(`Branch "${newBranch.name}" created successfully.`);
+    void apiRequest<Branch>("/organization/branches", {
+      method: "POST",
+      body: JSON.stringify(data),
+    })
+      .then((created) => {
+        setBranches((prev) => {
+          const next = prev.map((b) => (b.id === newId ? { ...created, headCount: 0 } : b));
+          storage.set(STORAGE_KEYS.BRANCHES, next);
+          return next;
+        });
+      })
+      .catch(() => {});
     return newBranch;
   }, [branches, user, toast]);
 
@@ -501,6 +780,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setBranches(updated);
     recordAuditLog("Branch Updated", "SETTINGS", `Branch details updated.`, user || undefined);
     toast.success("Branch details updated successfully.");
+    void apiRequest(`/organization/branches/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }).catch(() => {});
   }, [branches, user, toast]);
 
   const deleteBranch = useCallback((id: string): boolean => {
@@ -515,6 +798,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setBranches(updated);
     recordAuditLog("Branch Deleted", "SETTINGS", `Branch "${branch?.name || id}" removed.`, user || undefined, "WARNING");
     toast.info(`Branch "${branch?.name || id}" removed.`);
+    void apiRequest(`/organization/branches/${id}`, {
+      method: "DELETE",
+    }).catch(() => {});
     return true;
   }, [branches, employees, user, toast]);
 
@@ -535,6 +821,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user || undefined
     );
     toast.success(`Successfully shifted ${affected.length} employee(s) to ${toBranch?.name || toBranchId}.`);
+    void apiRequest(`/organization/branches/${fromBranchId}/transfer`, {
+      method: "POST",
+      body: JSON.stringify({ targetBranchId: toBranchId }),
+    }).catch(() => {});
   }, [branches, employees, user, toast]);
 
   // --- SHIFTS ---
@@ -545,6 +835,18 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     storage.set(STORAGE_KEYS.SHIFTS, updated);
     setShifts(updated);
     toast.success(`Shift "${newShift.name}" created.`);
+    void apiRequest<Shift>("/attendance/shifts", {
+      method: "POST",
+      body: JSON.stringify(data),
+    })
+      .then((created) => {
+        setShifts((prev) => {
+          const next = prev.map((s) => (s.id === newId ? created : s));
+          storage.set(STORAGE_KEYS.SHIFTS, next);
+          return next;
+        });
+      })
+      .catch(() => {});
     return newShift;
   }, [shifts, toast]);
 
@@ -553,6 +855,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     storage.set(STORAGE_KEYS.SHIFTS, updated);
     setShifts(updated);
     toast.success("Shift policy updated.");
+    void apiRequest(`/attendance/shifts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }).catch(() => {});
   }, [shifts, toast]);
 
   // --- LEAVE WORKFLOW ---
@@ -590,6 +896,27 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user || undefined
     );
     toast.success("Leave application submitted for approval!");
+    void apiRequest<LeaveRequest>("/leaves/requests", {
+      method: "POST",
+      body: JSON.stringify(requestData),
+    })
+      .then((created) => {
+        setLeaveRequests((prev) => {
+          const next = [created, ...prev.filter((r) => r.id !== newId && r.id !== created.id)];
+          storage.set(STORAGE_KEYS.LEAVE_REQUESTS, next);
+          return next;
+        });
+      })
+      .catch((err: any) => {
+        if (err && typeof err.status === "number" && err.status === 400) {
+          toast.error(err.message || "Leave application rejected by balance check.");
+          setLeaveRequests((prev) => {
+            const next = prev.filter((r) => r.id !== newId);
+            storage.set(STORAGE_KEYS.LEAVE_REQUESTS, next);
+            return next;
+          });
+        }
+      });
   }, [leaveRequests, employees, leaveTypes, notifications, user, toast]);
 
   const approveLeave = useCallback((id: string) => {
@@ -623,6 +950,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     recordAuditLog("Leave Request Approved", "LEAVE", `Leave request ${id} approved for employee ${req.employeeId}.`, user || undefined);
     toast.success("Leave request approved successfully.");
+    void apiRequest(`/leaves/requests/${id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: "APPROVED" }),
+    }).catch(() => {});
   }, [leaveRequests, attendance, user, toast]);
 
   const rejectLeave = useCallback((id: string, reason?: string) => {
@@ -642,6 +973,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     recordAuditLog("Leave Request Rejected", "LEAVE", `Leave request ${id} rejected. Reason: ${reason || "N/A"}`, user || undefined, "WARNING");
     toast.info("Leave request marked as rejected.");
+    void apiRequest(`/leaves/requests/${id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: "REJECTED", rejectionReason: reason }),
+    }).catch(() => {});
   }, [leaveRequests, user, toast]);
 
   // --- ATTENDANCE REGULARIZATION ---
@@ -659,6 +994,18 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRegularizations(updated);
 
       toast.success("Attendance regularization request submitted!");
+      void apiRequest<AttendanceRegularization>("/attendance/regularizations", {
+        method: "POST",
+        body: JSON.stringify(data),
+      })
+        .then((created) => {
+          setRegularizations((prev) => {
+            const next = [created, ...prev.filter((r) => r.id !== newId && r.id !== created.id)];
+            storage.set(STORAGE_KEYS.REGULARIZATIONS, next);
+            return next;
+          });
+        })
+        .catch(() => {});
     },
     [regularizations, toast]
   );
@@ -697,6 +1044,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAttendance(updatedAtt);
 
       toast.success("Attendance regularization approved.");
+      void apiRequest(`/attendance/regularizations/${id}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision: "APPROVED" }),
+      }).catch(() => {});
     },
     [regularizations, attendance, user, toast]
   );
@@ -718,6 +1069,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       storage.set(STORAGE_KEYS.REGULARIZATIONS, updated);
       setRegularizations(updated);
       toast.info("Regularization rejected.");
+      void apiRequest(`/attendance/regularizations/${id}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision: "REJECTED", comments: comment }),
+      }).catch(() => {});
     },
     [regularizations, user, toast]
   );
@@ -781,6 +1136,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       recordAuditLog("Web Punch Registered", "ATTENDANCE", `Punch-${type} recorded at ${timeStr} for ${employeeId}.`, user || undefined);
       toast.success(`Punch-${type} successful at ${timeStr}!`);
+      void apiRequest<AttendanceRecord>("/attendance/punch", {
+        method: "POST",
+        body: JSON.stringify({ employeeId, type, source: "WEB", date: todayStr, time: timeStr }),
+      }).catch(() => {});
     },
     [attendance, user, toast]
   );
@@ -843,6 +1202,27 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user || undefined
       );
       toast.success(`Payroll for ${monthName} processed successfully for ${employeeIds.length} employees!`);
+      void apiRequest<{ payrollRecords: PayrollRecord[]; payslips: Payslip[] }>("/payroll/run", {
+        method: "POST",
+        body: JSON.stringify({ month, employeeIds }),
+      })
+        .then((res) => {
+          if (res?.payrollRecords?.length) {
+            setPayroll((prev) => {
+              const next = [...res.payrollRecords, ...prev.filter((p) => p.month !== month)];
+              storage.set(STORAGE_KEYS.PAYROLL, next);
+              return next;
+            });
+          }
+          if (res?.payslips?.length) {
+            setPayslips((prev) => {
+              const next = [...res.payslips, ...prev.filter((ps) => ps.month !== month && ps.month !== monthName.split(" ")[0])];
+              storage.set(STORAGE_KEYS.PAYSLIPS, next);
+              return next;
+            });
+          }
+        })
+        .catch(() => {});
     },
     [employees, payroll, payslips, user, toast]
   );
@@ -862,6 +1242,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSettings(updated);
     recordAuditLog("Company Settings Modified", "SETTINGS", "Updated organizational parameters.", user || undefined);
     toast.success("Company settings updated successfully.");
+    void apiRequest("/organization/settings", {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }).catch(() => {});
   }, [settings, user, toast]);
 
   // --- NOTIFICATIONS ---
@@ -890,6 +1274,15 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       storage.set(STORAGE_KEYS.DOCUMENTS, updated);
       return updated;
     });
+    void apiRequest(`/employees/${doc.employeeId}/documents`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: doc.title,
+        category: doc.category,
+        fileSize: doc.fileSize,
+        fileType: doc.fileType,
+      }),
+    }).catch(() => {});
     if (!options?.silent) {
       toast.success(`Document "${newDoc.title}" uploaded.`);
     }
@@ -907,6 +1300,17 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const updated = [...newDocs, ...prevDocs];
       storage.set(STORAGE_KEYS.DOCUMENTS, updated);
       return updated;
+    });
+    docs.forEach((doc) => {
+      void apiRequest(`/employees/${doc.employeeId}/documents`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: doc.title,
+          category: doc.category,
+          fileSize: doc.fileSize,
+          fileType: doc.fileType,
+        }),
+      }).catch(() => {});
     });
   }, []);
 
@@ -1102,6 +1506,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
+        void apiRequest(`/onboarding/dossiers/${employeeId}/draft`, {
+          method: "PATCH",
+          body: JSON.stringify({ formData, currentSectionId }),
+        }).catch(() => {});
         return nextDossiers;
       });
     },
@@ -1150,6 +1558,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
+        const savedDossier = nextDossiers.find((d) => d.employeeId === employeeId);
+        if (savedDossier) {
+          void apiRequest(`/onboarding/dossiers/${employeeId}/draft`, {
+            method: "PATCH",
+            body: JSON.stringify({ uploadedDocuments: savedDossier.uploadedDocuments }),
+          }).catch(() => {});
+        }
         return nextDossiers;
       });
     },
@@ -1215,8 +1630,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return nextDossiers;
       });
 
-      // Update employee record with candidate submitted data so directory reflects it
-      updateEmployee(employeeId, {
+      // Update local employee state immediately while backend submit endpoint persists atomically
+      const empPatch: Partial<Employee> = {
         firstName: formData.firstName || undefined,
         middleName: formData.middleName || undefined,
         lastName: formData.lastName || undefined,
@@ -1248,6 +1663,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         aadhaar: formData.aadhaar,
         uan: formData.uan,
         onboardingStatus: "SUBMITTED",
+      };
+      setEmployees((prev) => {
+        const next = prev.map((e) => (e.id === employeeId ? { ...e, ...empPatch } : e));
+        storage.set(STORAGE_KEYS.EMPLOYEES, next);
+        return next;
       });
 
       // Batch upload documents to central documents repository
@@ -1265,6 +1685,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       recordAuditLog("Onboarding Dossier Submitted", "EMPLOYEE", `Employee ID: ${employeeId}`, user || undefined);
       toast.success("Onboarding submitted successfully for HR verification.");
+      void apiRequest(`/onboarding/dossiers/${employeeId}/submit`, {
+        method: "POST",
+        body: JSON.stringify({ formData, uploadedDocuments: uploadedDocs }),
+      }).catch(() => {});
     },
     [onboardingConfig, updateEmployee, uploadBatchDocuments, user, toast]
   );
@@ -1318,6 +1742,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         recordAuditLog("Onboarding Rejected", "EMPLOYEE", `Employee ID: ${employeeId}. Reason: ${notes || ""}`, user || undefined);
         toast.error("Candidate onboarding submission was rejected.");
       }
+
+      const decision =
+        action === "APPROVE" ? "APPROVED" : action === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "REJECTED";
+      void apiRequest(`/onboarding/dossiers/${employeeId}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision, reviewNotes: notes }),
+      }).catch(() => {});
     },
     [user, updateEmployee, toast]
   );
@@ -1327,6 +1758,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setOnboardingConfig((prev) => {
         const updated = { ...prev, ...updates };
         storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, updated);
+        void apiRequest("/onboarding/config", {
+          method: "PUT",
+          body: JSON.stringify(updated),
+        }).catch(() => {});
         return updated;
       });
       toast.info("Onboarding configuration draft updated.");
@@ -1345,6 +1780,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, published);
       recordAuditLog("Onboarding Config Published", "SETTINGS", `Version ${published.version}`, user || undefined);
       toast.success(`Onboarding Configuration v${published.version} published successfully!`);
+      void apiRequest("/onboarding/config/publish", { method: "POST" }).catch(() => {});
       return published;
     });
   }, [user, toast]);
@@ -1356,9 +1792,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id: `cycle-${Date.now()}`,
       createdAt: new Date().toISOString().split("T")[0],
     };
-    const updatedCycles = [newCycle, ...appraisalCycles];
-    setAppraisalCycles(updatedCycles);
-    storage.set("ga_hrms_appraisal_cycles", updatedCycles);
 
     const eligible = employees.filter((e) => {
       if (e.status !== "ACTIVE") return false;
@@ -1367,34 +1800,69 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return true;
     });
 
-    const newRecords: EmployeeAppraisalRecord[] = eligible.map((emp) => {
-      const steps = buildDynamicWorkflowSteps(emp, employees);
-      const desig = designations.find((d) => d.id === emp.designationId);
-      return {
-        id: `apr-${newCycle.id}-${emp.id}`,
-        cycleId: newCycle.id,
-        employeeId: emp.id,
-        employeeName: `${emp.firstName} ${emp.lastName}`,
-        departmentId: emp.departmentId,
-        designationTitle: desig?.title || "Team Member",
-        status: cycle.status === "ACTIVE" ? "SELF_ASSESSMENT_PENDING" : "NOT_STARTED",
-        workflowSteps: steps,
-        assessments: [],
-        auditLogs: [
-          {
-            id: `aud-${Date.now()}-${emp.id}`,
-            action: "Appraisal Record Initialized",
-            actorName: "System",
-            timestamp: new Date().toISOString(),
-          },
-        ],
-      };
-    });
+    const buildRecordsForCycle = (cycleId: string): EmployeeAppraisalRecord[] =>
+      eligible.map((emp) => {
+        const steps = buildDynamicWorkflowSteps(emp, employees);
+        const desig = designations.find((d) => d.id === emp.designationId);
+        return {
+          id: `apr-${cycleId}-${emp.id}`,
+          cycleId,
+          employeeId: emp.id,
+          employeeName: `${emp.firstName} ${emp.lastName}`,
+          departmentId: emp.departmentId,
+          designationTitle: desig?.title || "Team Member",
+          status: cycle.status === "ACTIVE" ? "SELF_ASSESSMENT_PENDING" : "NOT_STARTED",
+          workflowSteps: steps,
+          assessments: [],
+          auditLogs: [
+            {
+              id: `aud-${Date.now()}-${emp.id}`,
+              action: "Appraisal Record Initialized",
+              actorName: "System",
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        };
+      });
 
-    const updatedRecords = [...newRecords, ...employeeAppraisals];
+    const localRecords = buildRecordsForCycle(newCycle.id);
+    const updatedCycles = [newCycle, ...appraisalCycles];
+    const updatedRecords = [...localRecords, ...employeeAppraisals];
+    setAppraisalCycles(updatedCycles);
+    storage.set("ga_hrms_appraisal_cycles", updatedCycles);
     setEmployeeAppraisals(updatedRecords);
     storage.set("ga_hrms_employee_appraisals", updatedRecords);
-    toast?.success(`Appraisal cycle "${newCycle.name}" created with ${newRecords.length} employees.`);
+    toast?.success(`Appraisal cycle "${newCycle.name}" created with ${localRecords.length} employees.`);
+
+    void (async () => {
+      try {
+        const createdCycle = await apiRequest<AppraisalCycle>("/appraisals/cycles", {
+          method: "POST",
+          body: JSON.stringify(cycle),
+        });
+        const backendRecords = await Promise.all(
+          buildRecordsForCycle(createdCycle.id).map((rec) =>
+            apiRequest<EmployeeAppraisalRecord>("/appraisals/records", {
+              method: "POST",
+              body: JSON.stringify(rec),
+            })
+          )
+        );
+        setAppraisalCycles((prev) => {
+          const next = [createdCycle, ...prev.filter((c) => c.id !== newCycle.id && c.id !== createdCycle.id)];
+          storage.set("ga_hrms_appraisal_cycles", next);
+          return next;
+        });
+        setEmployeeAppraisals((prev) => {
+          const next = [...backendRecords, ...prev.filter((r) => r.cycleId !== newCycle.id && r.cycleId !== createdCycle.id)];
+          storage.set("ga_hrms_employee_appraisals", next);
+          return next;
+        });
+      } catch {
+        // Keep local fallback when backend is unavailable
+      }
+    })();
+
     return newCycle;
   }, [appraisalCycles, employees, designations, employeeAppraisals, toast]);
 
@@ -1403,6 +1871,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAppraisalCycles(updated);
     storage.set("ga_hrms_appraisal_cycles", updated);
     toast?.success(`Cycle status updated to ${status}`);
+    void apiRequest(`/appraisals/cycles/${cycleId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }).catch(() => {});
   }, [appraisalCycles, toast]);
 
   const assignEmployeeKra = useCallback((employeeId: string, cycleId: string, item: Omit<KraKpiItem, "id" | "assignedDate">) => {
@@ -1412,63 +1884,115 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       assignedDate: new Date().toISOString().split("T")[0],
     };
     const existing = kraAssignments.find((k) => k.employeeId === employeeId && k.cycleId === cycleId);
+    const nextItems = existing ? [...existing.items, newItem] : [newItem];
     const updated = existing
       ? kraAssignments.map((k) =>
-          k.id === existing.id ? { ...k, items: [...k.items, newItem] } : k
+          k.id === existing.id ? { ...k, items: nextItems } : k
         )
-      : [...kraAssignments, { id: `kra-assign-${Date.now()}`, employeeId, cycleId, items: [newItem] }];
+      : [...kraAssignments, { id: `kra-assign-${Date.now()}`, employeeId, cycleId, items: nextItems }];
     setKraAssignments(updated);
     storage.set("ga_hrms_kra_assignments", updated);
     toast?.success(`KRA "${item.kraTitle}" assigned.`);
+    void apiRequest("/appraisals/kra-assignments", {
+      method: "PUT",
+      body: JSON.stringify({ employeeId, cycleId, items: nextItems }),
+    }).catch(() => {});
   }, [kraAssignments, toast]);
 
-  const submitAppraisalStep = useCallback((recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">) => {
-    const now = new Date().toISOString();
-    const updated = employeeAppraisals.map((rec) => {
-      if (rec.id !== recordId) return rec;
-      const newAssessment: AppraisalAssessment = {
-        ...assessment,
-        id: `asmt-${Date.now()}`,
-        submittedAt: now,
-      };
-      const updatedSteps = rec.workflowSteps.map((s) => {
-        if (s.stepOrder === assessment.stepOrder) return { ...s, status: "SUBMITTED" as const, submittedAt: now };
-        if (s.stepOrder === assessment.stepOrder + 1) return { ...s, status: "ACTIVE" as const };
-        return s;
+  const submitAppraisalStep = useCallback(async (recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">): Promise<boolean> => {
+    try {
+      const saved = await apiRequest<EmployeeAppraisalRecord>(`/appraisals/records/${recordId}/submit-step`, {
+        method: "POST",
+        body: JSON.stringify(assessment),
       });
-      const nextActive = updatedSteps.find((s) => s.status === "ACTIVE");
-      return {
-        ...rec,
-        workflowSteps: updatedSteps,
-        assessments: [...rec.assessments, newAssessment],
-        status: getStatusForActiveStep(nextActive),
-        auditLogs: [
-          ...rec.auditLogs,
-          { id: `aud-${Date.now()}`, action: `${assessment.levelLabel} Submitted`, actorName: assessment.reviewerName, timestamp: now },
-        ],
-      };
-    });
-    setEmployeeAppraisals(updated);
-    storage.set("ga_hrms_employee_appraisals", updated);
-    toast?.success(`${assessment.levelLabel} submitted successfully.`);
+      setEmployeeAppraisals((prev) => {
+        const next = prev.map((r) => (r.id === recordId ? saved : r));
+        storage.set("ga_hrms_employee_appraisals", next);
+        return next;
+      });
+      toast?.success(`${assessment.levelLabel} submitted successfully.`);
+      return true;
+    } catch (err: any) {
+      if (err && typeof err.status === "number" && (err.status === 400 || err.status === 403 || err.status === 409)) {
+        toast?.error(err.message || "Submission blocked by workflow validation.");
+        return false;
+      }
+      // Local fallback only when backend is unreachable or record is seed-only (404)
+      const now = new Date().toISOString();
+      const target = employeeAppraisals.find((r) => r.id === recordId);
+      if (target) {
+        const isLvl1Mgr =
+          assessment.stageRole === "MANAGER" &&
+          (assessment.levelLabel === "Level 1 Manager" || assessment.stepOrder === 2);
+        const hasSelf = target.assessments.some((a) => a.stageRole === "EMPLOYEE");
+        if (assessment.stageRole === "MANAGER" && !hasSelf) {
+          toast?.error("Employee must submit self-assessment before manager evaluation.");
+          return false;
+        }
+        if (
+          isLvl1Mgr &&
+          (!target.meetingDetails?.report?.confirmed ||
+            (!target.meetingDetails.report.notesOrTranscript?.trim() && !target.meetingDetails.report.fileName))
+        ) {
+          toast?.error("Level 1 Manager must submit the discussion meeting report or Teams transcript first.");
+          return false;
+        }
+      }
+
+      const updated = employeeAppraisals.map((rec) => {
+        if (rec.id !== recordId) return rec;
+        const newAssessment: AppraisalAssessment = {
+          ...assessment,
+          id: `asmt-${Date.now()}`,
+          submittedAt: now,
+        };
+        const updatedSteps = rec.workflowSteps.map((s) => {
+          if (s.stepOrder === assessment.stepOrder) return { ...s, status: "SUBMITTED" as const, submittedAt: now };
+          if (s.stepOrder === assessment.stepOrder + 1) return { ...s, status: "ACTIVE" as const };
+          return s;
+        });
+        const nextActive = updatedSteps.find((s) => s.status === "ACTIVE");
+        return {
+          ...rec,
+          workflowSteps: updatedSteps,
+          assessments: [...rec.assessments, newAssessment],
+          status: getStatusForActiveStep(nextActive),
+          ...(assessment.stageRole === "EMPLOYEE" ? { selfAssessmentDraft: undefined } : {}),
+          auditLogs: [
+            ...rec.auditLogs,
+            { id: `aud-${Date.now()}`, action: `${assessment.levelLabel} Submitted`, actorName: assessment.reviewerName, timestamp: now },
+          ],
+        };
+      });
+      setEmployeeAppraisals(updated);
+      storage.set("ga_hrms_employee_appraisals", updated);
+      toast?.success(`${assessment.levelLabel} submitted successfully.`);
+      return true;
+    }
   }, [employeeAppraisals, toast]);
 
-  const saveSelfAssessmentDraft = useCallback((recordId: string, draft: SelfAssessmentFormResponse) => {
+  const saveSelfAssessmentDraft = useCallback(async (recordId: string, draft: SelfAssessmentFormResponse): Promise<void> => {
     const now = new Date().toISOString();
-    const updated = employeeAppraisals.map((rec) => {
-      if (rec.id !== recordId) return rec;
-      return {
-        ...rec,
-        selfAssessmentDraft: { ...draft, lastSavedAt: now },
-      };
-    });
+    const draftWithTs = { ...draft, lastSavedAt: now };
+    const updated = employeeAppraisals.map((rec) =>
+      rec.id === recordId ? { ...rec, selfAssessmentDraft: draftWithTs } : rec
+    );
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
+    try {
+      await apiRequest(`/appraisals/records/${recordId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ selfAssessmentDraft: draftWithTs }),
+      });
+    } catch {
+      // Local fallback persisted
+    }
     toast?.success("Self-assessment draft saved.");
   }, [employeeAppraisals, toast]);
 
-  const reopenSelfAssessment = useCallback((recordId: string, actorName: string) => {
+  const reopenSelfAssessment = useCallback(async (recordId: string, actorName: string): Promise<void> => {
     const now = new Date().toISOString();
+    let patchedPayload: Partial<EmployeeAppraisalRecord> | null = null;
     const updated = employeeAppraisals.map((rec) => {
       if (rec.id !== recordId) return rec;
       const existingSelf = rec.assessments.find((a) => a.stageRole === "EMPLOYEE");
@@ -1476,7 +2000,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (s.stepOrder === 1) return { ...s, status: "ACTIVE" as const, submittedAt: undefined };
         return { ...s, status: "PENDING" as const };
       });
-      return {
+      const nextRec: EmployeeAppraisalRecord = {
         ...rec,
         status: "SELF_ASSESSMENT_PENDING" as const,
         workflowSteps: updatedSteps,
@@ -1487,14 +2011,80 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           { id: `aud-${Date.now()}`, action: "Self-Assessment Reopened", actorName, timestamp: now },
         ],
       };
+      patchedPayload = {
+        status: nextRec.status,
+        workflowSteps: nextRec.workflowSteps,
+        assessments: nextRec.assessments,
+        selfAssessmentDraft: nextRec.selfAssessmentDraft,
+        auditLogs: nextRec.auditLogs,
+      };
+      return nextRec;
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
+    if (patchedPayload) {
+      await apiRequest(`/appraisals/records/${recordId}`, {
+        method: "PATCH",
+        body: JSON.stringify(patchedPayload),
+      }).catch(() => {});
+    }
     toast?.success("Self-assessment reopened for employee editing.");
+  }, [employeeAppraisals, toast]);
+
+  const saveMeetingDetails = useCallback(async (recordId: string, details: Partial<AppraisalMeetingDetails> & { actorName?: string }): Promise<boolean> => {
+    try {
+      const saved = await apiRequest<EmployeeAppraisalRecord>(`/appraisals/records/${recordId}/meeting`, {
+        method: "PATCH",
+        body: JSON.stringify(details),
+      });
+      setEmployeeAppraisals((prev) => {
+        const next = prev.map((r) => (r.id === recordId ? saved : r));
+        storage.set("ga_hrms_employee_appraisals", next);
+        return next;
+      });
+      toast?.success(details.report ? "Discussion meeting report saved." : "Meeting details updated.");
+      return true;
+    } catch (err: any) {
+      if (err && typeof err.status === "number" && (err.status === 400 || err.status === 403)) {
+        toast?.error(err.message || "Invalid meeting details.");
+        return false;
+      }
+      const now = new Date().toISOString();
+      const updated = employeeAppraisals.map((rec) => {
+        if (rec.id !== recordId) return rec;
+        const nextMeeting: AppraisalMeetingDetails = {
+          meetingStatus: details.report ? "REPORT_SUBMITTED" : details.meetingStatus || rec.meetingDetails?.meetingStatus || "NOT_SCHEDULED",
+          teamsMeetingUrl: details.teamsMeetingUrl ?? rec.meetingDetails?.teamsMeetingUrl,
+          scheduledAt: details.scheduledAt ?? rec.meetingDetails?.scheduledAt,
+          completedAt: details.completedAt ?? rec.meetingDetails?.completedAt,
+          report: details.report
+            ? { ...details.report, submittedBy: details.actorName || "Reporting Manager", submittedAt: now }
+            : rec.meetingDetails?.report,
+        };
+        return {
+          ...rec,
+          meetingDetails: nextMeeting,
+          auditLogs: [
+            ...rec.auditLogs,
+            {
+              id: `aud-${Date.now()}`,
+              action: details.report ? "Discussion Meeting Report Submitted" : "Discussion Meeting Updated",
+              actorName: details.actorName || "Reporting Manager",
+              timestamp: now,
+            },
+          ],
+        };
+      });
+      setEmployeeAppraisals(updated);
+      storage.set("ga_hrms_employee_appraisals", updated);
+      toast?.success(details.report ? "Discussion meeting report saved." : "Meeting details updated.");
+      return true;
+    }
   }, [employeeAppraisals, toast]);
 
   const submitHrEvaluation = useCallback((recordId: string, evaluation: Omit<AppraisalHrEvaluation, "evaluatedAt">) => {
     const now = new Date().toISOString();
+    let patchBody: Record<string, unknown> | null = null;
     const updated = employeeAppraisals.map((rec) => {
       if (rec.id !== recordId) return rec;
       const hrStep = rec.workflowSteps.find((s) => s.stageRole === "HR");
@@ -1504,7 +2094,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return s;
       });
       const nextActive = updatedSteps.find((s) => s.status === "ACTIVE");
-      return {
+      const nextRec = {
         ...rec,
         workflowSteps: updatedSteps,
         hrEvaluation: { ...evaluation, evaluatedAt: now },
@@ -1514,14 +2104,28 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           { id: `aud-${Date.now()}`, action: "HR Evaluation Completed", actorName: evaluation.evaluatedBy, timestamp: now },
         ],
       };
+      patchBody = {
+        workflowSteps: nextRec.workflowSteps,
+        hrEvaluation: nextRec.hrEvaluation,
+        status: nextRec.status,
+        auditLogs: nextRec.auditLogs,
+      };
+      return nextRec;
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
+    if (patchBody) {
+      void apiRequest(`/appraisals/records/${recordId}`, {
+        method: "PATCH",
+        body: JSON.stringify(patchBody),
+      }).catch(() => {});
+    }
     toast?.success("HR Evaluation saved and forwarded to Final Management.");
   }, [employeeAppraisals, toast]);
 
   const submitFinalDecision = useCallback((recordId: string, decision: Omit<AppraisalFinalDecision, "decidedAt">) => {
     const now = new Date().toISOString();
+    let patchBody: Record<string, unknown> | null = null;
     const updated = employeeAppraisals.map((rec) => {
       if (rec.id !== recordId) return rec;
       const updatedSteps = rec.workflowSteps.map((s) =>
@@ -1529,7 +2133,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ? { ...s, status: (decision.decision === "APPROVED" ? "SUBMITTED" : "RETURNED") as any, submittedAt: now }
           : s
       );
-      return {
+      const nextRec = {
         ...rec,
         workflowSteps: updatedSteps,
         finalDecision: { ...decision, decidedAt: now },
@@ -1539,17 +2143,31 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           { id: `aud-${Date.now()}`, action: `Management ${decision.decision}`, actorName: decision.decidedBy, timestamp: now },
         ],
       };
+      patchBody = {
+        workflowSteps: nextRec.workflowSteps,
+        finalDecision: nextRec.finalDecision,
+        status: nextRec.status,
+        auditLogs: nextRec.auditLogs,
+      };
+      return nextRec;
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
+    if (patchBody) {
+      void apiRequest(`/appraisals/records/${recordId}`, {
+        method: "PATCH",
+        body: JSON.stringify(patchBody),
+      }).catch(() => {});
+    }
     toast?.success(`Appraisal ${decision.decision.toLowerCase()} by Management.`);
   }, [employeeAppraisals, toast]);
 
   const publishAppraisal = useCallback((recordId: string, actorName: string) => {
     const now = new Date().toISOString();
+    let patchBody: Record<string, unknown> | null = null;
     const updated = employeeAppraisals.map((rec) => {
       if (rec.id !== recordId) return rec;
-      return {
+      const nextRec = {
         ...rec,
         status: "PUBLISHED" as const,
         publishedAt: now,
@@ -1558,9 +2176,21 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           { id: `aud-${Date.now()}`, action: "Final Appraisal Published to Employee", actorName, timestamp: now },
         ],
       };
+      patchBody = {
+        status: nextRec.status,
+        publishedAt: nextRec.publishedAt,
+        auditLogs: nextRec.auditLogs,
+      };
+      return nextRec;
     });
     setEmployeeAppraisals(updated);
     storage.set("ga_hrms_employee_appraisals", updated);
+    if (patchBody) {
+      void apiRequest(`/appraisals/records/${recordId}`, {
+        method: "PATCH",
+        body: JSON.stringify(patchBody),
+      }).catch(() => {});
+    }
     toast?.success("Appraisal published — now visible in Employee Portal.");
   }, [employeeAppraisals, toast]);
 
@@ -1604,6 +2234,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       submitAppraisalStep,
       saveSelfAssessmentDraft,
       reopenSelfAssessment,
+      saveMeetingDetails,
       submitHrEvaluation,
       submitFinalDecision,
       publishAppraisal,
@@ -1619,6 +2250,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removeCandidateDocument,
       addEmployee,
       updateEmployee,
+      updateEmployeeStatus,
       deleteEmployee,
       updateCompany,
       addBranch,
@@ -1689,6 +2321,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       submitAppraisalStep,
       saveSelfAssessmentDraft,
       reopenSelfAssessment,
+      saveMeetingDetails,
       submitHrEvaluation,
       submitFinalDecision,
       publishAppraisal,
@@ -1704,6 +2337,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removeCandidateDocument,
       addEmployee,
       updateEmployee,
+      updateEmployeeStatus,
       deleteEmployee,
       updateCompany,
       addBranch,

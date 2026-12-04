@@ -26,7 +26,9 @@ import {
   Sun,
   Moon,
   UserCheck,
+  KeyRound,
 } from "lucide-react";
+import { apiRequest } from "../../lib/apiClient";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
 import { Button } from "../../components/ui/Button";
@@ -51,6 +53,12 @@ export function EmployeeProfilePage() {
     document.documentElement.classList.toggle("dark", isDark);
     localStorage.setItem("ga_hrms_theme", isDark ? "dark" : "light");
   }, [isDark]);
+
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -70,6 +78,7 @@ export function EmployeeProfilePage() {
     documents,
     auditLogs,
     updateEmployee,
+    updateEmployeeStatus,
     uploadDocument,
   } = useHrms();
 
@@ -268,6 +277,40 @@ export function EmployeeProfilePage() {
             >
               {isDark ? "Light Mode" : "Dark Mode"}
             </Button>
+            {isSelf && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setCurrentPassword("");
+                  setNewPassword("");
+                  setConfirmPassword("");
+                  setIsPasswordModalOpen(true);
+                }}
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs px-3.5 border-[#DDE3EA] hover:border-[#111312] font-semibold text-[#1B2430]"
+                leftIcon={<KeyRound className="w-3.5 h-3.5 text-[#111312]" />}
+              >
+                Change Password
+              </Button>
+            )}
+            {isAdmin && (
+              <select
+                aria-label="Employee Lifecycle Status"
+                value={employee.status}
+                onChange={(e) => {
+                  const nextStatus = e.target.value as typeof employee.status;
+                  void updateEmployeeStatus(employee.id, nextStatus, "Updated from HR Profile");
+                }}
+                className="h-9 text-xs px-2.5 rounded-lg border border-[#DDE3EA] bg-white font-semibold text-[#1B2430]"
+              >
+                <option value="ACTIVE">Status: Active</option>
+                <option value="PROBATION">Status: Probation</option>
+                <option value="NOTICE_PERIOD">Status: Notice Period</option>
+                <option value="RESIGNED">Status: Resigned</option>
+                <option value="TERMINATED">Status: Terminated</option>
+              </select>
+            )}
             {canEdit && (
               <Button
                 onClick={() => {
@@ -944,6 +987,66 @@ export function EmployeeProfilePage() {
                 onClick={handleSaveProfile}
               >
                 Save Changes
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {isSelf && (
+        <Modal
+          isOpen={isPasswordModalOpen}
+          onClose={() => setIsPasswordModalOpen(false)}
+          title="Change Account Password"
+          description="Update your login password (minimum 8 characters)."
+        >
+          <div className="space-y-4">
+            <Input
+              label="Current Password"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+            <Input
+              label="New Password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+            <Input
+              label="Confirm New Password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+            <div className="pt-4 flex justify-end gap-2.5">
+              <Button variant="outline" onClick={() => setIsPasswordModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                disabled={isChangingPassword || !currentPassword || newPassword.length < 8 || newPassword !== confirmPassword}
+                onClick={async () => {
+                  if (newPassword !== confirmPassword) {
+                    toast.error("New passwords do not match.");
+                    return;
+                  }
+                  setIsChangingPassword(true);
+                  try {
+                    await apiRequest("/auth/change-password", {
+                      method: "POST",
+                      body: JSON.stringify({ currentPassword, newPassword }),
+                    });
+                    toast.success("Password updated successfully.");
+                    setIsPasswordModalOpen(false);
+                  } catch (err: any) {
+                    toast.error(err?.message || "Failed to update password.");
+                  } finally {
+                    setIsChangingPassword(false);
+                  }
+                }}
+              >
+                Update Password
               </Button>
             </div>
           </div>

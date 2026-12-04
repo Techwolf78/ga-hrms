@@ -110,8 +110,8 @@ export function DossierReviewDrawer({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/50 backdrop-blur-xs flex justify-end">
+  return createPortal(
+    <div className="fixed inset-0 z-[9000] overflow-hidden bg-black/50 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
         {/* Header */}
         <div className="p-5 border-b border-gray-200 flex items-start justify-between bg-gray-50/70">
@@ -500,6 +500,7 @@ export function DossierReviewDrawer({
             document.body
           )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

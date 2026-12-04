@@ -91,11 +91,11 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const [onboardingMode, setOnboardingMode] = useState<"QUICK_INVITE" | "FULL_ASSISTED">("QUICK_INVITE");
 
   // Quick Invite State
-  const [quickFirstName, setQuickFirstName] = useState("Ramesh");
-  const [quickLastName, setQuickLastName] = useState("Patil");
-  const [quickPersonalEmail, setQuickPersonalEmail] = useState("ramesh.patil.personal@gmail.com");
-  const [quickWorkEmail, setQuickWorkEmail] = useState("ramesh.patil@ga-hrms.io");
-  const [quickPhone, setQuickPhone] = useState("+91 98201 12345");
+  const [quickFirstName, setQuickFirstName] = useState("");
+  const [quickLastName, setQuickLastName] = useState("");
+  const [quickPersonalEmail, setQuickPersonalEmail] = useState("");
+  const [quickWorkEmail, setQuickWorkEmail] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
   const [quickGender, setQuickGender] = useState<Gender>("MALE");
   const [quickDeptId, setQuickDeptId] = useState(departments[0]?.id || "dept-eng");
   const [quickDesigId, setQuickDesigId] = useState(designations[0]?.id || "desig-sde-2");
@@ -162,6 +162,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
       annualCtc: annual,
       offerLetterAccepted: false,
       policiesAccepted: false,
+      temporaryPassword: tempPassword,
     });
 
     setInviteSuccessData({

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Award,
   Calendar,
@@ -356,17 +357,12 @@ export function AppraisalModuleView() {
                           Stage: {activeStep?.levelLabel} • Prior Assessments: {rec.assessments.length}
                         </div>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setActiveRecord(rec);
-                          setReviewRating(4);
-                          setReviewComments("");
-                        }}
+                      <Link
+                        to={`/performance/manager-review?recordId=${rec.id}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#111312] text-white hover:bg-[#1F8476] transition-colors"
                       >
-                        Review & Rate
-                      </Button>
+                        Review &amp; Rate
+                      </Link>
                     </div>
                   );
                 })}
@@ -634,6 +630,28 @@ export function AppraisalModuleView() {
                     <div className="text-[#4B5D6B] mt-1">{a.comments}</div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Discussion Meeting Report (for HR / Management visibility) */}
+            {activeRecord.meetingDetails?.report && (
+              <div className="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200 text-xs space-y-1">
+                <div className="flex justify-between font-bold text-emerald-900">
+                  <span>Discussion Meeting Report</span>
+                  <span>
+                    {activeRecord.meetingDetails.report.source === "TEAMS_TRANSCRIPT"
+                      ? "Teams Transcript"
+                      : "Manual Report"}
+                  </span>
+                </div>
+                {activeRecord.meetingDetails.report.fileName && (
+                  <div className="text-indigo-700 font-medium">
+                    File: {activeRecord.meetingDetails.report.fileName}
+                  </div>
+                )}
+                <div className="text-[#4B5D6B] whitespace-pre-wrap">
+                  {activeRecord.meetingDetails.report.notesOrTranscript}
+                </div>
               </div>
             )}
 

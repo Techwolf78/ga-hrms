@@ -784,6 +784,33 @@ export interface AppraisalFinalDecision {
   decidedAt: string;
 }
 
+export type AppraisalMeetingSource = "TEAMS_TRANSCRIPT" | "MANUAL_MEETING_REPORT";
+
+export type AppraisalMeetingStatus =
+  | "NOT_SCHEDULED"
+  | "SCHEDULED"
+  | "COMPLETED"
+  | "REPORT_SUBMITTED";
+
+export interface AppraisalMeetingReport {
+  source: AppraisalMeetingSource;
+  notesOrTranscript: string;
+  fileName?: string;
+  fileDataUrl?: string;
+  discussedAt: string;
+  confirmed: boolean;
+  submittedBy?: string;
+  submittedAt?: string;
+}
+
+export interface AppraisalMeetingDetails {
+  meetingStatus: AppraisalMeetingStatus;
+  teamsMeetingUrl?: string;
+  scheduledAt?: string;
+  completedAt?: string;
+  report?: AppraisalMeetingReport;
+}
+
 export interface EmployeeAppraisalRecord {
   id: string;
   cycleId: string;
@@ -795,6 +822,7 @@ export interface EmployeeAppraisalRecord {
   workflowSteps: AppraisalWorkflowStep[];
   assessments: AppraisalAssessment[];
   selfAssessmentDraft?: SelfAssessmentFormResponse;
+  meetingDetails?: AppraisalMeetingDetails;
   hrEvaluation?: AppraisalHrEvaluation;
   finalDecision?: AppraisalFinalDecision;
   publishedAt?: string;
