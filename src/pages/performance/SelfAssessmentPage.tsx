@@ -71,7 +71,7 @@ export function SelfAssessmentPage() {
             departments.find((d) => d.id === emp?.departmentId)?.name ||
             emp?.departmentId ||
             "—",
-          designation: emp?.designationTitle || record.designationTitle || "—",
+          designation: record.designationTitle || "—",
           reportingManager: mgr ? `${mgr.firstName} ${mgr.lastName}` : "—",
         }}
         initialData={

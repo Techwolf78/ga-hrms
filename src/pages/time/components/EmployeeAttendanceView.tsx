@@ -15,7 +15,6 @@ import { formatDate, formatTime } from "../../../lib/utils";
 import { AttendanceRegisterTable } from "./AttendanceRegisterTable";
 import { AttendanceSummaryStrip } from "./AttendanceSummaryStrip";
 import { AttendanceCalendarView } from "./AttendanceCalendarView";
-import { generate31DaysEmployeeAttendance } from "../../../lib/attendanceDemoData";
 
 export interface EmployeeAttendanceViewProps {
   employeeId?: string;
@@ -60,22 +59,17 @@ export function EmployeeAttendanceView({
     return () => clearInterval(timer);
   }, []);
 
-  const effectiveEmployeeId = employeeId || user?.employeeId || "EMP-1004";
+  const effectiveEmployeeId = employeeId || user?.employeeId || "";
   const currentEmp = employees.find((e) => e.id === effectiveEmployeeId || e.employeeCode === effectiveEmployeeId) || employees[0];
   const assignedShift: Shift = shifts.find((s) => s.id === currentEmp?.shiftId) || shifts[0];
   const desigTitle = designations.find((d) => d.id === currentEmp?.designationId)?.title || "Employee";
 
-  const todayStr = "2026-11-20";
+  const todayStr = new Date().toISOString().split("T")[0];
 
-  // Full 30-day attendance records for current employee (November 2026: Nov 01 to Nov 30)
+  // Attendance records for current employee from backend
   const myRecords = useMemo(() => {
     if (!currentEmp) return [];
-    const existing = attendance.filter((a) => a.employeeId === currentEmp.id);
-    // If the database has only partial or single-day data, generate/supplement full 31 days
-    if (existing.length < 28) {
-      return generate31DaysEmployeeAttendance(currentEmp.id, currentEmp.shiftId, existing);
-    }
-    return existing;
+    return attendance.filter((a) => a.employeeId === currentEmp.id);
   }, [attendance, currentEmp]);
 
   // Today's record (connects with active punch widget)

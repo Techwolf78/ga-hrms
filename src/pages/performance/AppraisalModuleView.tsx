@@ -34,7 +34,7 @@ export function AppraisalModuleView() {
     appraisalCycles,
     kraAssignments,
     employeeAppraisals,
-    attendanceRecords,
+    attendance: attendanceRecords,
     leaveRequests,
     createAppraisalCycle,
     updateCycleStatus,
@@ -70,7 +70,7 @@ export function AppraisalModuleView() {
   const [endDate, setEndDate] = useState("2026-12-31");
 
   const [isKraModalOpen, setIsKraModalOpen] = useState(false);
-  const [kraEmpId, setKraEmpId] = useState(employees[1]?.id || "EMP-1004");
+  const [kraEmpId, setKraEmpId] = useState(employees[1]?.id || employees[0]?.id || "");
   const [kraTitle, setKraTitle] = useState("");
   const [kraKpi, setKraKpi] = useState("");
   const [kraTarget, setKraTarget] = useState("");

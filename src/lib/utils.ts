@@ -177,7 +177,7 @@ export function recordAuditLog(
   const newLog: AuditLog = {
     id: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     timestamp: new Date().toISOString(),
-    userId: user?.id || 'EMP-1001',
+    userId: user?.id || 'SuperAdmin',
     userName: user?.name || 'Super Administrator',
     userRole: user?.role || 'SUPER_ADMIN',
     action,

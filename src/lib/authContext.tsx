@@ -21,44 +21,44 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const DEMO_USERS: Record<UserRole, CurrentUser> = {
   SUPER_ADMIN: {
-    id: "YWmP98G025VnFtifjgHUd3EpzPy1",
-    name: "Ajay Pawar",
-    email: "ajay.pawar@ga-hrms.io",
+    id: "SuperAdmin",
+    name: "Ummeaiman Ansari",
+    email: "hrmsadmin@gryphonacademy.co.in",
     role: "SUPER_ADMIN",
     avatar: "",
-    employeeId: "EMP-1001",
-    designation: "Head of Engineering",
-    department: "Engineering & Cloud Platforms",
+    employeeId: "SuperAdmin",
+    designation: "Management Trainee - Human Resources",
+    department: "Information Technology",
   },
   HR_ADMIN: {
-    id: "8pZyI0Yd3kMLoQypufAL32telJz1",
-    name: "Priya Sharma",
-    email: "priya.sharma@ga-hrms.io",
+    id: "GA137",
+    name: "Anvita Jitendra Pawar",
+    email: "hr@gryphonacademy.co.in",
     role: "HR_ADMIN",
-    avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80",
-    employeeId: "EMP-1002",
-    designation: "Senior HR Business Partner",
-    department: "Human Resources & People Ops",
+    avatar: "",
+    employeeId: "GA137",
+    designation: "Manager - Human Resources",
+    department: "Human Resources",
   },
   MANAGER: {
-    id: "BpVxx1XXsCcUjtCBIj1cTvMNyqv1",
-    name: "Rajesh Kulkarni",
-    email: "rajesh.kulkarni@ga-hrms.io",
+    id: "GA62",
+    name: "Ajay Govind Pawar",
+    email: "ajay@gryphonacademy.co.in",
     role: "MANAGER",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-    employeeId: "EMP-1003",
-    designation: "Lead Architect & People Manager",
-    department: "Engineering & Cloud Platforms",
+    avatar: "",
+    employeeId: "GA62",
+    designation: "Sr. Software Engineer",
+    department: "Information Technology",
   },
   EMPLOYEE: {
-    id: "Tk8Z2hT4wNReoURy2SM7LsemVNy2",
-    name: "Ananya Iyer",
-    email: "ananya.iyer@ga-hrms.io",
+    id: "GA70",
+    name: "Dipratna Ravindr Mahire",
+    email: "dipratna@gryphonacademy.co.in",
     role: "EMPLOYEE",
-    avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80",
-    employeeId: "EMP-1004",
-    designation: "Senior Software Engineer",
-    department: "Engineering & Cloud Platforms",
+    avatar: "",
+    employeeId: "GA70",
+    designation: "Software Engineer",
+    department: "Information Technology",
   },
 };
 
@@ -68,14 +68,14 @@ export const DEMO_PERSONAS: Record<string, CurrentUser> = {
   MANAGER: DEMO_USERS.MANAGER,
   EMPLOYEE: DEMO_USERS.EMPLOYEE,
   NEW_HIRE: {
-    id: "E8KfCV6asYO5MrSYBI32ejQXJgq2",
-    name: "Ramesh Patil",
-    email: "ramesh.patil@ga-hrms.io",
+    id: "GA144",
+    name: "Monika Barad",
+    email: "baradmonika29@gmail.com",
     role: "EMPLOYEE",
-    avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
-    employeeId: "EMP-1033",
-    designation: "Full Stack Developer",
-    department: "Engineering & Cloud Platforms",
+    avatar: "",
+    employeeId: "GA144",
+    designation: "MT - Learning & Development",
+    department: "Learning & Development",
   },
 };
 
@@ -148,8 +148,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let demoUser: CurrentUser;
     if (customUser) {
       demoUser = customUser;
-    } else if (email === "ramesh.patil@ga-hrms.io") {
-      demoUser = DEMO_PERSONAS.NEW_HIRE;
     } else {
       demoUser = DEMO_USERS[role] || {
         ...DEFAULT_USER,

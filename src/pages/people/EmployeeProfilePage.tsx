@@ -62,7 +62,8 @@ export function EmployeeProfilePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { success: toastSuccess } = useToast();
+  const toast = useToast();
+  const toastSuccess = toast.success;
 
   const {
     employees,

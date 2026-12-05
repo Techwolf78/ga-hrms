@@ -21,9 +21,11 @@ const REMEMBER_EMAIL_KEY = "ga_hrms_remember_email";
 export function LoginPage() {
   const [email, setEmail] = useState<string>(() => {
     try {
-      return localStorage.getItem(REMEMBER_EMAIL_KEY) || "ajay.pawar@ga-hrms.io";
+      const remembered = localStorage.getItem(REMEMBER_EMAIL_KEY);
+      if (remembered && !remembered.endsWith("@ga-hrms.io")) return remembered;
+      return "hrmsadmin@gryphonacademy.co.in";
     } catch {
-      return "ajay.pawar@ga-hrms.io";
+      return "hrmsadmin@gryphonacademy.co.in";
     }
   });
   const [password, setPassword] = useState("Password@123");
@@ -46,11 +48,7 @@ export function LoginPage() {
         localStorage.removeItem(REMEMBER_EMAIL_KEY);
       }
       await loginWithEmailPassword(email.trim(), password);
-      if (email.trim().toLowerCase() === "ramesh.patil@ga-hrms.io") {
-        navigate("/onboarding");
-      } else {
-        navigate("/dashboard");
-      }
+      navigate("/dashboard");
     } catch {
       // Error handled by AuthContext
     }
@@ -61,7 +59,7 @@ export function LoginPage() {
     clearError();
     setResetMessage(null);
 
-    let targetEmail = "ajay.pawar@ga-hrms.io";
+    let targetEmail = "hrmsadmin@gryphonacademy.co.in";
     if (personaKey === "NEW_HIRE") {
       targetEmail = DEMO_PERSONAS.NEW_HIRE.email;
     } else if (DEMO_USERS[personaKey as UserRole]) {
@@ -241,7 +239,7 @@ export function LoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@ga-hrms.io"
+                placeholder="name@gryphonacademy.co.in"
                 leftIcon={<Mail className="w-4 h-4 text-[#80B6A1]" />}
                 required
               />

@@ -105,10 +105,10 @@ export function PerformancePage() {
     emp?: (typeof employees)[number]
   ): AppraisalReview => {
     const cycle = appraisalCycles.find((c) => c.id === live.cycleId);
-    const selfAssessment = live.assessments.find((a) => a.stepType === "SELF");
+    const selfAssessment = live.assessments.find((a) => a.stageRole === "EMPLOYEE");
     const managerAssessment = [...live.assessments]
       .reverse()
-      .find((a) => a.stepType === "MANAGER_LEVEL");
+      .find((a) => a.stageRole === "MANAGER");
     const managerOrFinalRating =
       live.finalDecision?.finalRating ?? managerAssessment?.overallRating ?? 0;
     const dept = departments.find((d) => d.id === (emp?.departmentId || live.departmentId));
@@ -123,7 +123,7 @@ export function PerformancePage() {
       cycle: cycle?.name || "Active Appraisal Cycle",
       selfRating: selfAssessment?.overallRating ?? 0,
       managerRating: managerOrFinalRating,
-      reviewerId: managerAssessment?.reviewerId || emp?.managerId || "MGR",
+      reviewerId: managerAssessment?.reviewerEmployeeId || emp?.managerId || "MGR",
       reviewerName:
         live.finalDecision?.decidedBy ||
         managerAssessment?.reviewerName ||

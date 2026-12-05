@@ -43,18 +43,6 @@ import { apiRequest, getAuthToken } from "./apiClient";
 import { useAuth } from "./authContext";
 import { useToast } from "./toastContext";
 import { calculateSalaryComponents, recordAuditLog } from "./utils";
-import {
-  initialJobs,
-  initialCandidates,
-  initialAssets,
-  initialGoals,
-  initialAppraisals,
-  initialAppraisalCycles,
-  initialKraAssignments,
-  initialEmployeeAppraisals,
-  initialOnboardingConfig,
-  initialOnboardingDossiers,
-} from "./seedData";
 
 interface HrmsContextType {
   // State
@@ -191,41 +179,27 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => storage.get(STORAGE_KEYS.AUDIT_LOGS, []));
   const [settings, setSettings] = useState<CompanySettings>(() => storage.get(STORAGE_KEYS.SETTINGS, {} as CompanySettings));
-  const [jobs, setJobs] = useState<JobPosting[]>(() => {
-    const data = storage.get<JobPosting[]>(STORAGE_KEYS.JOBS, []);
-    return data && data.length > 0 ? data : initialJobs;
-  });
-  const [candidates, setCandidates] = useState<Candidate[]>(() => {
-    const data = storage.get<Candidate[]>(STORAGE_KEYS.CANDIDATES, []);
-    return data && data.length > 0 ? data : initialCandidates;
-  });
-  const [assets, setAssets] = useState<CompanyAsset[]>(() => {
-    const data = storage.get<CompanyAsset[]>(STORAGE_KEYS.ASSETS, []);
-    return data && data.length > 0 ? data : initialAssets;
-  });
-  const [performanceGoals, setPerformanceGoals] = useState<PerformanceGoal[]>(() => {
-    const data = storage.get<PerformanceGoal[]>(STORAGE_KEYS.GOALS, []);
-    return data && data.length > 0 ? data : initialGoals;
-  });
-  const [appraisalReviews, setAppraisalReviews] = useState<AppraisalReview[]>(() => {
-    const data = storage.get<AppraisalReview[]>(STORAGE_KEYS.APPRAISALS, []);
-    return data && data.length > 0 ? data : initialAppraisals;
-  });
+  const [jobs, setJobs] = useState<JobPosting[]>(() => storage.get<JobPosting[]>(STORAGE_KEYS.JOBS, []));
+  const [candidates, setCandidates] = useState<Candidate[]>(() => storage.get<Candidate[]>(STORAGE_KEYS.CANDIDATES, []));
+  const [assets, setAssets] = useState<CompanyAsset[]>(() => storage.get<CompanyAsset[]>(STORAGE_KEYS.ASSETS, []));
+  const [performanceGoals, setPerformanceGoals] = useState<PerformanceGoal[]>(() =>
+    storage.get<PerformanceGoal[]>(STORAGE_KEYS.GOALS, [])
+  );
+  const [appraisalReviews, setAppraisalReviews] = useState<AppraisalReview[]>(() =>
+    storage.get<AppraisalReview[]>(STORAGE_KEYS.APPRAISALS, [])
+  );
 
-  const [appraisalCycles, setAppraisalCycles] = useState<AppraisalCycle[]>(() => {
-    const data = storage.get<AppraisalCycle[]>("ga_hrms_appraisal_cycles", []);
-    return data && data.length > 0 ? data : initialAppraisalCycles;
-  });
+  const [appraisalCycles, setAppraisalCycles] = useState<AppraisalCycle[]>(() =>
+    storage.get<AppraisalCycle[]>("ga_hrms_appraisal_cycles", [])
+  );
 
-  const [kraAssignments, setKraAssignments] = useState<EmployeeKraAssignment[]>(() => {
-    const data = storage.get<EmployeeKraAssignment[]>("ga_hrms_kra_assignments", []);
-    return data && data.length > 0 ? data : initialKraAssignments;
-  });
+  const [kraAssignments, setKraAssignments] = useState<EmployeeKraAssignment[]>(() =>
+    storage.get<EmployeeKraAssignment[]>("ga_hrms_kra_assignments", [])
+  );
 
-  const [employeeAppraisals, setEmployeeAppraisals] = useState<EmployeeAppraisalRecord[]>(() => {
-    const data = storage.get<EmployeeAppraisalRecord[]>("ga_hrms_employee_appraisals", []);
-    return data && data.length > 0 ? data : initialEmployeeAppraisals;
-  });
+  const [employeeAppraisals, setEmployeeAppraisals] = useState<EmployeeAppraisalRecord[]>(() =>
+    storage.get<EmployeeAppraisalRecord[]>("ga_hrms_employee_appraisals", [])
+  );
 
   // Hydrate organization, employees, onboarding & appraisal state from backend API when authenticated
   useEffect(() => {
@@ -249,35 +223,36 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setSettings(org.settings);
             storage.set(STORAGE_KEYS.SETTINGS, org.settings);
           }
-          if (org.branches?.length > 0) {
-            setBranches((prev) =>
-              org.branches.map((b) => ({
-                ...b,
-                headCount: prev.find((p) => p.id === b.id)?.headCount ?? 0,
-              }))
-            );
+          if (org.branches) {
+            setBranches(org.branches);
+            storage.set(STORAGE_KEYS.BRANCHES, org.branches);
           }
-          if (org.departments?.length > 0) {
+          if (org.departments) {
             setDepartments(org.departments);
             storage.set(STORAGE_KEYS.DEPARTMENTS, org.departments);
           }
-          if (org.designations?.length > 0) {
+          if (org.designations) {
             setDesignations(org.designations);
             storage.set(STORAGE_KEYS.DESIGNATIONS, org.designations);
           }
         }
       } catch {
-        // Backend offline or unauthenticated; keep localStorage/seed fallback
+        // Backend offline or unauthenticated
       }
 
       try {
-        const emps = await apiRequest<Employee[]>("/employees");
-        if (!cancelled && emps.length > 0) {
-          setEmployees(emps);
-          storage.set(STORAGE_KEYS.EMPLOYEES, emps);
+        const [emps, docs] = await Promise.all([
+          apiRequest<Employee[]>("/employees"),
+          apiRequest<EmployeeDocument[]>("/employees/documents").catch(() => []),
+        ]);
+        if (!cancelled) {
+          setEmployees(emps || []);
+          storage.set(STORAGE_KEYS.EMPLOYEES, emps || []);
+          setDocuments(docs || []);
+          storage.set(STORAGE_KEYS.DOCUMENTS, docs || []);
         }
       } catch {
-        // Keep localStorage/seed fallback
+        // Backend offline or unauthenticated
       }
 
       try {
@@ -297,13 +272,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setOnboardingConfig(onbConfig);
             storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, onbConfig);
           }
-          if (onbDossiers && onbDossiers.length > 0) {
-            setOnboardingDossiers(onbDossiers);
-            storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, onbDossiers);
-          }
+          setOnboardingDossiers(onbDossiers || []);
+          storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, onbDossiers || []);
         }
       } catch {
-        // Keep localStorage/seed fallback
+        // Backend offline or unauthenticated
       }
 
       try {
@@ -315,43 +288,27 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }>("/attendance/bootstrap"),
           apiRequest<{
             leaveTypes: LeaveType[];
-            leaveBalances: LeaveBalance[];
+            leaveBalances: any[];
             leaveRequests: LeaveRequest[];
             holidays: Holiday[];
           }>("/leaves/bootstrap"),
         ]);
         if (!cancelled) {
-          if (attData.shifts?.length > 0) {
-            setShifts(attData.shifts);
-            storage.set(STORAGE_KEYS.SHIFTS, attData.shifts);
-          }
-          if (attData.attendanceRecords?.length > 0) {
-            setAttendance(attData.attendanceRecords);
-            storage.set(STORAGE_KEYS.ATTENDANCE, attData.attendanceRecords);
-          }
-          if (attData.regularizations) {
-            setRegularizations(attData.regularizations);
-            storage.set(STORAGE_KEYS.REGULARIZATIONS, attData.regularizations);
-          }
-          if (leaveData.leaveTypes?.length > 0) {
-            setLeaveTypes(leaveData.leaveTypes);
-            storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes);
-          }
-          if (leaveData.leaveBalances?.length > 0) {
-            setLeaveBalances(leaveData.leaveBalances);
-            storage.set(STORAGE_KEYS.LEAVE_BALANCES, leaveData.leaveBalances);
-          }
-          if (leaveData.leaveRequests) {
-            setLeaveRequests(leaveData.leaveRequests);
-            storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests);
-          }
-          if (leaveData.holidays?.length > 0) {
-            setHolidays(leaveData.holidays);
-            storage.set(STORAGE_KEYS.HOLIDAYS, leaveData.holidays);
-          }
+          setShifts(attData.shifts || []);
+          storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
+          setAttendance(attData.attendanceRecords || []);
+          storage.set(STORAGE_KEYS.ATTENDANCE, attData.attendanceRecords || []);
+          setRegularizations(attData.regularizations || []);
+          storage.set(STORAGE_KEYS.REGULARIZATIONS, attData.regularizations || []);
+          setLeaveTypes(leaveData.leaveTypes || []);
+          storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes || []);
+          setLeaveRequests(leaveData.leaveRequests || []);
+          storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests || []);
+          setHolidays(leaveData.holidays || []);
+          storage.set(STORAGE_KEYS.HOLIDAYS, leaveData.holidays || []);
         }
       } catch {
-        // Keep localStorage/seed fallback
+        // Backend offline or unauthenticated
       }
 
       try {
@@ -361,21 +318,15 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           payslips: Payslip[];
         }>("/payroll/bootstrap");
         if (!cancelled) {
-          if (payData.salaryStructures?.length > 0) {
-            setSalaryStructures(payData.salaryStructures);
-            storage.set(STORAGE_KEYS.SALARY_STRUCTURES, payData.salaryStructures);
-          }
-          if (payData.payrollRecords?.length > 0) {
-            setPayroll(payData.payrollRecords);
-            storage.set(STORAGE_KEYS.PAYROLL, payData.payrollRecords);
-          }
-          if (payData.payslips?.length > 0) {
-            setPayslips(payData.payslips);
-            storage.set(STORAGE_KEYS.PAYSLIPS, payData.payslips);
-          }
+          setSalaryStructures(payData.salaryStructures || []);
+          storage.set(STORAGE_KEYS.SALARY_STRUCTURES, payData.salaryStructures || []);
+          setPayroll(payData.payrollRecords || []);
+          storage.set(STORAGE_KEYS.PAYROLL, payData.payrollRecords || []);
+          setPayslips(payData.payslips || []);
+          storage.set(STORAGE_KEYS.PAYSLIPS, payData.payslips || []);
         }
       } catch {
-        // Keep localStorage/seed fallback
+        // Backend offline or unauthenticated
       }
 
       try {
@@ -385,17 +336,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isHrOrAdmin ? apiRequest<AuditLog[]>("/system/audit-logs").catch(() => []) : Promise.resolve([]),
         ]);
         if (!cancelled) {
-          if (notifs?.length > 0) {
-            setNotifications(notifs);
-            storage.set(STORAGE_KEYS.NOTIFICATIONS, notifs);
-          }
-          if (logs?.length > 0) {
-            setAuditLogs(logs);
-            storage.set(STORAGE_KEYS.AUDIT_LOGS, logs);
-          }
+          setNotifications(notifs || []);
+          storage.set(STORAGE_KEYS.NOTIFICATIONS, notifs || []);
+          setAuditLogs(logs || []);
+          storage.set(STORAGE_KEYS.AUDIT_LOGS, logs || []);
         }
       } catch {
-        // Keep localStorage/seed fallback
+        // Backend offline or unauthenticated
       }
 
       try {
@@ -405,18 +352,12 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           apiRequest<EmployeeAppraisalRecord[]>("/appraisals/records"),
         ]);
         if (cancelled) return;
-        if (cycles.length > 0) {
-          setAppraisalCycles(cycles);
-          storage.set("ga_hrms_appraisal_cycles", cycles);
-        }
-        if (kras.length > 0) {
-          setKraAssignments(kras);
-          storage.set("ga_hrms_kra_assignments", kras);
-        }
-        if (records.length > 0) {
-          setEmployeeAppraisals(records);
-          storage.set("ga_hrms_employee_appraisals", records);
-        }
+        setAppraisalCycles(cycles || []);
+        storage.set("ga_hrms_appraisal_cycles", cycles || []);
+        setKraAssignments(kras || []);
+        storage.set("ga_hrms_kra_assignments", kras || []);
+        setEmployeeAppraisals(records || []);
+        storage.set("ga_hrms_employee_appraisals", records || []);
       } catch {
         // Backend offline or not yet migrated; keep localStorage/seed fallback
       }
@@ -429,12 +370,22 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [onboardingConfig, setOnboardingConfig] = useState<OnboardingConfig>(() => {
     const data = storage.get<OnboardingConfig | null>(STORAGE_KEYS.ONBOARDING_CONFIG, null);
-    return data && data.sections ? data : initialOnboardingConfig;
+    return (
+      data && data.sections
+        ? data
+        : {
+            id: "onb-cfg-1",
+            tenantId: "comp-ga-01",
+            title: "Employee Onboarding",
+            version: 1,
+            isPublished: false,
+            sections: [],
+          }
+    );
   });
-  const [onboardingDossiers, setOnboardingDossiers] = useState<CandidateDossier[]>(() => {
-    const data = storage.get<CandidateDossier[]>(STORAGE_KEYS.ONBOARDING_DOSSIERS, []);
-    return data && data.length > 0 ? data : initialOnboardingDossiers;
-  });
+  const [onboardingDossiers, setOnboardingDossiers] = useState<CandidateDossier[]>(() =>
+    storage.get<CandidateDossier[]>(STORAGE_KEYS.ONBOARDING_DOSSIERS, [])
+  );
 
   // Ensure seed data is synced into storage if initially empty
   useEffect(() => {
@@ -534,7 +485,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSalaryStructures(updatedSalaries);
 
     // Initial attendance for today (Present)
-    const todayStr = "2026-11-20";
+    const todayStr = new Date().toISOString().split("T")[0];
     const newAtt: AttendanceRecord = {
       id: `att-${todayStr}-${newId}`,
       employeeId: newId,
@@ -868,7 +819,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...requestData,
       id: newId,
       status: "PENDING",
-      appliedDate: "2026-11-20",
+      appliedDate: new Date().toISOString().split("T")[0],
     };
     const updated = [newRequest, ...leaveRequests];
     storage.set(STORAGE_KEYS.LEAVE_REQUESTS, updated);
@@ -929,7 +880,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ...r,
             status: "APPROVED" as const,
             reviewedBy: user?.name || "HR Admin",
-            reviewedAt: "2026-11-20",
+            reviewedAt: new Date().toISOString().split("T")[0],
           }
         : r
     );
@@ -937,7 +888,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLeaveRequests(updated);
 
     // If leave covers today, update today's attendance to LEAVE
-    const todayStr = "2026-11-20";
+    const todayStr = new Date().toISOString().split("T")[0];
     if (req.fromDate <= todayStr && req.toDate >= todayStr) {
       const updatedAtt = attendance.map((a) =>
         a.employeeId === req.employeeId && a.date === todayStr
@@ -963,7 +914,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ...r,
             status: "REJECTED" as const,
             reviewedBy: user?.name || "HR Admin",
-            reviewedAt: "2026-11-20",
+            reviewedAt: new Date().toISOString().split("T")[0],
             rejectionReason: reason || "Operational requirement at current sprint.",
           }
         : r
@@ -987,7 +938,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...data,
         id: newId,
         status: "PENDING",
-        appliedDate: "2026-11-20",
+        appliedDate: new Date().toISOString().split("T")[0],
       };
       const updated = [newReg, ...regularizations];
       storage.set(STORAGE_KEYS.REGULARIZATIONS, updated);
@@ -1080,7 +1031,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // --- WEB PUNCH IN / OUT ---
   const punchAttendance = useCallback(
     (employeeId: string, type: "IN" | "OUT") => {
-      const todayStr = "2026-11-20";
+      const todayStr = new Date().toISOString().split("T")[0];
       const now = new Date();
       const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
