@@ -26,6 +26,9 @@ import {
   User,
   LayoutGrid,
   List,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -86,9 +89,10 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     if (!currentEmployee) return [];
     return employees.filter(
       (e) =>
-        e.managerId === currentEmployee.id ||
-        e.managerId === user?.employeeId ||
-        (currentEmployee && e.departmentId === currentEmployee.departmentId && e.id !== currentEmployee.id)
+        e.employeeCode?.toLowerCase() !== "superadmin" &&
+        (e.managerId === currentEmployee.id ||
+          e.managerId === user?.employeeId ||
+          (currentEmployee && e.departmentId === currentEmployee.departmentId && e.id !== currentEmployee.id))
     );
   }, [employees, currentEmployee, user?.employeeId]);
 
@@ -118,7 +122,8 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
   // Pagination & View Mode
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<"TABLE" | "GRID">("TABLE");
-  const pageSize = viewMode === "GRID" ? 9 : 8;
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [idSortOrder, setIdSortOrder] = useState<"none" | "asc" | "desc">("none");
 
   // Delete modal state (Admin only)
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
@@ -191,7 +196,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
   // Filtered employees
   const filteredEmployees = useMemo(() => {
-    return baseRoster.filter((emp) => {
+    const filtered = baseRoster.filter((emp) => {
       // Tab filter for admins
       if (isSuperAdmin || isHrAdmin) {
         const docStatus = getEmployeeDocStatus(emp);
@@ -215,6 +220,16 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
       return matchesSearch && matchesDept && matchesBranch && matchesStatus;
     });
+
+    if (idSortOrder === "none") return filtered;
+
+    return [...filtered].sort((a, b) => {
+      const cmp = a.employeeCode.localeCompare(b.employeeCode, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
+      return idSortOrder === "asc" ? cmp : -cmp;
+    });
   }, [
     baseRoster,
     isSuperAdmin,
@@ -225,6 +240,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     selectedBranch,
     selectedStatus,
     documents,
+    idSortOrder,
   ]);
 
   // Paginated records
@@ -875,16 +891,36 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
           {/* Grid Pagination Bar */}
           <div className="bg-white rounded-3xl border border-[#E6E8EC] px-5 py-3.5 flex items-center justify-between text-xs text-[#68707D]">
-            <div>
-              Showing{" "}
-              <span className="font-semibold text-[#111312]">
-                {filteredEmployees.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}
-              </span>{" "}
-              to{" "}
-              <span className="font-semibold text-[#111312]">
-                {Math.min(currentPage * pageSize, filteredEmployees.length)}
-              </span>{" "}
-              of <span className="font-semibold text-[#111312]">{filteredEmployees.length}</span> employees
+            <div className="flex items-center gap-3">
+              <span>
+                Showing{" "}
+                <span className="font-semibold text-[#111312]">
+                  {filteredEmployees.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+                </span>{" "}
+                to{" "}
+                <span className="font-semibold text-[#111312]">
+                  {Math.min(currentPage * pageSize, filteredEmployees.length)}
+                </span>{" "}
+                of <span className="font-semibold text-[#111312]">{filteredEmployees.length}</span> employees
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span>Rows:</span>
+                <select
+                  aria-label="Rows per page"
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="h-7 rounded-full border border-[#E6E8EC] bg-white px-2.5 text-xs font-semibold text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#111312]/10"
+                >
+                  {[5, 10, 20, 40, 80, 200].map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="flex items-center gap-1.5">
               <Button
@@ -920,7 +956,28 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
             <thead>
               <tr className="bg-[#F7F8FA] border-b border-[#F0F2F5] text-[11px] uppercase tracking-wider text-[#68707D] font-semibold">
                 <th className="py-3 px-4">Employee</th>
-                <th className="py-3 px-4">ID</th>
+                <th className="py-3 px-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIdSortOrder((prev) =>
+                        prev === "none" ? "asc" : prev === "asc" ? "desc" : "none"
+                      );
+                      setCurrentPage(1);
+                    }}
+                    className="inline-flex items-center gap-1 hover:text-[#111312] transition-colors cursor-pointer"
+                    title="Sort by Employee ID"
+                  >
+                    <span>ID</span>
+                    {idSortOrder === "asc" ? (
+                      <ArrowUp className="w-3.5 h-3.5 text-[#111312]" />
+                    ) : idSortOrder === "desc" ? (
+                      <ArrowDown className="w-3.5 h-3.5 text-[#111312]" />
+                    ) : (
+                      <ArrowUpDown className="w-3.5 h-3.5 opacity-60" />
+                    )}
+                  </button>
+                </th>
                 <th className="py-3 px-4">Department</th>
                 <th className="py-3 px-4">Designation</th>
                 {!isEmployee && <th className="py-3 px-4">Onboarding Docs</th>}
@@ -1130,20 +1187,40 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
         {/* Pagination Bar */}
         <div className="px-5 py-3.5 border-t border-[#F0F2F5] bg-[#F7F8FA] flex items-center justify-between text-xs text-[#68707D]">
-          <div>
-            Showing{" "}
-            <span className="font-semibold text-[#111312]">
-              {filteredEmployees.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}
-            </span>{" "}
-            to{" "}
-            <span className="font-semibold text-[#111312]">
-              {Math.min(currentPage * pageSize, filteredEmployees.length)}
-            </span>{" "}
-            of{" "}
-            <span className="font-semibold text-[#111312]">
-              {filteredEmployees.length}
-            </span>{" "}
-            employees
+          <div className="flex items-center gap-3">
+            <span>
+              Showing{" "}
+              <span className="font-semibold text-[#111312]">
+                {filteredEmployees.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+              </span>{" "}
+              to{" "}
+              <span className="font-semibold text-[#111312]">
+                {Math.min(currentPage * pageSize, filteredEmployees.length)}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-[#111312]">
+                {filteredEmployees.length}
+              </span>{" "}
+              employees
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span>Rows:</span>
+              <select
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="h-7 rounded-full border border-[#E6E8EC] bg-white px-2.5 text-xs font-semibold text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#111312]/10"
+              >
+                {[5, 10, 20, 40, 80, 200].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
