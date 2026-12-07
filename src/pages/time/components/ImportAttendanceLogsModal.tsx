@@ -3,7 +3,7 @@ import { Upload, FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react
 import { Modal } from "../../../components/ui/Modal";
 import { Button } from "../../../components/ui/Button";
 import { useHrms } from "../../../lib/hrmsContext";
-import { apiRequest } from "../../../lib/api";
+import { apiRequest } from "../../../lib/apiClient";
 
 export interface ImportAttendanceLogsModalProps {
   isOpen: boolean;
