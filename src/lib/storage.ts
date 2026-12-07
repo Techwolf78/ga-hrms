@@ -13,6 +13,7 @@ export const STORAGE_KEYS = {
   DESIGNATIONS: 'hrms_designations',
   BRANCHES: 'hrms_branches',
   ATTENDANCE: 'hrms_attendance',
+  GEO_SELFIE_PUNCHES: 'hrms_geo_selfie_punches',
   REGULARIZATIONS: 'hrms_regularizations',
   LEAVE_TYPES: 'hrms_leave_types',
   LEAVE_REQUESTS: 'hrms_leave_requests',

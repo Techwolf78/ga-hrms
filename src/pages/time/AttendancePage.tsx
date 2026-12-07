@@ -11,6 +11,8 @@ import {
   Sliders,
   AlertTriangle,
   MapPin,
+  Camera,
+  ExternalLink,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -23,6 +25,7 @@ import { AttendanceCorrectionModal } from "./AttendanceCorrectionModal";
 import { EmployeeAttendanceView } from "./components/EmployeeAttendanceView";
 import { ManagerAttendanceView } from "./components/ManagerAttendanceView";
 import { AdminAttendanceView } from "./components/AdminAttendanceView";
+import { GeoSelfieAttendanceView } from "./components/GeoSelfieAttendanceView";
 
 export function AttendancePage() {
   const { employees, regularizations } = useHrms();
@@ -96,6 +99,11 @@ export function AttendancePage() {
             icon: <Building2 className="w-3.5 h-3.5" />,
           },
           {
+            id: "GEO_SELFIE_LOGS",
+            label: "Geo-Selfie Logs",
+            icon: <Camera className="w-3.5 h-3.5" />,
+          },
+          {
             id: "ADMIN_REGULARIZATIONS",
             label: "Regularization Requests",
             icon: <ClockAlert className="w-3.5 h-3.5" />,
@@ -117,6 +125,11 @@ export function AttendancePage() {
             icon: <UserCheck className="w-3.5 h-3.5" />,
             badge: myPendingCount > 0 ? `${myPendingCount} req` : undefined,
             badgeVariant: "neutral" as const,
+          },
+          {
+            id: "LIVE_CHECKIN",
+            label: "Geo Selfie Punch",
+            icon: <Camera className="w-3.5 h-3.5" />,
           },
           {
             id: "ADMIN_OPERATIONS",
@@ -147,6 +160,11 @@ export function AttendancePage() {
             badgeVariant: "neutral" as const,
           },
           {
+            id: "LIVE_CHECKIN",
+            label: "Geo Selfie Punch",
+            icon: <Camera className="w-3.5 h-3.5" />,
+          },
+          {
             id: "MANAGER_TEAM",
             label: "My Team Attendance",
             icon: <Users className="w-3.5 h-3.5" />,
@@ -169,6 +187,11 @@ export function AttendancePage() {
             icon: <UserCheck className="w-3.5 h-3.5" />,
           },
           {
+            id: "LIVE_CHECKIN",
+            label: "Geo Selfie Punch",
+            icon: <Camera className="w-3.5 h-3.5" />,
+          },
+          {
             id: "EMPLOYEE_REQUESTS",
             label: "My Requests",
             icon: <ClockAlert className="w-3.5 h-3.5" />,
@@ -189,7 +212,8 @@ export function AttendancePage() {
   // Context Header Info
   const isPersonalView =
     (activeNavTab === "MY_ATTENDANCE" ||
-      activeNavTab === "EMPLOYEE_REQUESTS") &&
+      activeNavTab === "EMPLOYEE_REQUESTS" ||
+      activeNavTab === "LIVE_CHECKIN") &&
     hasEmployeeRecord;
 
   const handleOpenCorrection = (record?: AttendanceRecord, date?: string) => {
@@ -320,6 +344,21 @@ export function AttendancePage() {
           onOpenRegularizationModal={(date) =>
             handleOpenCorrection(undefined, date)
           }
+          onOpenTimelineModal={(rec) => setDetailRecord(rec)}
+        />
+      )}
+
+      {activeNavTab === "LIVE_CHECKIN" && (
+        <GeoSelfieAttendanceView
+          employeeId={currentUserEmployee?.id || user?.employeeId}
+          onOpenTimelineModal={(rec) => setDetailRecord(rec)}
+          onViewMyAttendance={() => setActiveNavTab("MY_ATTENDANCE")}
+        />
+      )}
+
+      {activeNavTab === "GEO_SELFIE_LOGS" && (
+        <GeoSelfieAttendanceView
+          readOnlyLogsMode={true}
           onOpenTimelineModal={(rec) => setDetailRecord(rec)}
         />
       )}
@@ -455,20 +494,62 @@ export function AttendancePage() {
                           p.type === "IN" ? "bg-emerald-500" : "bg-gray-800"
                         }`}
                       />
-                      <div className="flex-1 p-2.5 bg-surface-subtle/60 rounded-lg border border-surface-border flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-text-primary">
-                            Punch {p.type} ·{" "}
-                            <span className="font-mono tabular-nums">
-                              {formatTime(p.time)}
-                            </span>
-                          </p>
-                          <p className="text-[11px] text-text-muted flex items-center gap-1 mt-0.5">
-                            <MapPin className="w-3 h-3" />
-                            {p.location || "Biometric Terminal"}
-                          </p>
+                      <div className="flex-1 p-2.5 bg-surface-subtle/60 rounded-lg border border-surface-border flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          {p.photoDataUrl && (
+                            <img
+                              src={p.photoDataUrl}
+                              alt={`Punch ${p.type} selfie`}
+                              className="w-12 h-12 rounded-lg object-cover border border-surface-border shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-medium text-text-primary">
+                              Punch {p.type} ·{" "}
+                              <span className="font-mono tabular-nums">
+                                {formatTime(p.time)}
+                              </span>
+                              {p.workMode && (
+                                <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-surface-border text-text-secondary">
+                                  {p.workMode}
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-text-muted flex items-start gap-1 mt-0.5">
+                              <MapPin className="w-3 h-3 shrink-0 mt-0.5" />
+                              <span className="break-words">
+                                {p.address || p.location || "Biometric Terminal"}
+                              </span>
+                            </p>
+                            {p.latitude !== undefined && p.longitude !== undefined && (
+                              <p className="text-[10px] font-mono text-text-muted mt-0.5 flex items-center gap-2 flex-wrap">
+                                <span>
+                                  {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}
+                                  {p.accuracyMeters !== undefined ? ` (±${p.accuracyMeters}m)` : ""}
+                                </span>
+                                <a
+                                  href={`https://maps.google.com/?q=${p.latitude},${p.longitude}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="font-sans font-semibold text-[#1F8476] hover:underline inline-flex items-center gap-0.5"
+                                >
+                                  Map <ExternalLink className="w-2.5 h-2.5" />
+                                </a>
+                              </p>
+                            )}
+                            {p.deviceInfo && (
+                              <p className="text-[10px] text-text-muted mt-0.5">
+                                Device: {p.deviceInfo}
+                              </p>
+                            )}
+                            {p.remarks && (
+                              <p className="text-[10px] text-text-secondary italic mt-0.5">
+                                "{p.remarks}"
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <Badge variant="neutral" size="sm">
+                        <Badge variant="neutral" size="sm" className="shrink-0">
                           {p.source.replace("_", " ")}
                         </Badge>
                       </div>

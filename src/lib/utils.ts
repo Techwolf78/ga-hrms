@@ -72,6 +72,23 @@ export function formatTime(timeStr: string | null | undefined): string {
 }
 
 /**
+ * Local calendar date in YYYY-MM-DD format (avoids UTC day shift).
+ */
+export function getLocalDateStr(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Local 24-hour time in HH:mm format.
+ */
+export function getLocalTimeStr(date: Date = new Date()): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/**
  * Calculate working hours between two times (e.g. "09:30" and "18:45" -> 9.25 hrs)
  */
 export function calculateHours(inTime: string | null, outTime: string | null): number {

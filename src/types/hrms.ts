@@ -194,6 +194,30 @@ export interface PunchLog {
   type: 'IN' | 'OUT';
   source: 'WEB' | 'BIOMETRIC_DEVICE' | 'MOBILE_GPS';
   location?: string;
+  date?: string; // YYYY-MM-DD
+  timestampIso?: string;
+  photoDataUrl?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracyMeters?: number;
+  address?: string;
+  deviceInfo?: string;
+  workMode?: 'OFFICE' | 'REMOTE' | 'FIELD';
+  remarks?: string;
+}
+
+export interface GeoSelfiePunchInput {
+  employeeId: string;
+  type: 'IN' | 'OUT';
+  photoDataUrl: string;
+  latitude: number;
+  longitude: number;
+  accuracyMeters?: number;
+  address?: string;
+  deviceInfo?: string;
+  workMode?: 'OFFICE' | 'REMOTE' | 'FIELD';
+  remarks?: string;
+  capturedAtIso?: string;
 }
 
 export interface AttendanceRecord {

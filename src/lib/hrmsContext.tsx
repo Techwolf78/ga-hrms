@@ -7,6 +7,9 @@ import {
   Company,
   AttendanceRecord,
   AttendanceRegularization,
+  AttendanceStatus,
+  GeoSelfiePunchInput,
+  PunchLog,
   LeaveType,
   LeaveRequest,
   Holiday,
@@ -42,7 +45,105 @@ import { buildDynamicWorkflowSteps, getStatusForActiveStep } from "./appraisalEn
 import { apiRequest, getAuthToken } from "./apiClient";
 import { useAuth } from "./authContext";
 import { useToast } from "./toastContext";
-import { calculateSalaryComponents, recordAuditLog } from "./utils";
+import { calculateHours, calculateSalaryComponents, getLocalDateStr, getLocalTimeStr, recordAuditLog } from "./utils";
+
+interface StoredGeoSelfiePunch {
+  employeeId: string;
+  date: string;
+  shiftId: string;
+  punch: PunchLog;
+}
+
+function timeStrToMinutes(timeStr: string): number {
+  const [h, m] = timeStr.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function applyGeoSelfieEntry(
+  records: AttendanceRecord[],
+  employees: Employee[],
+  shifts: Shift[],
+  entry: StoredGeoSelfiePunch
+): AttendanceRecord[] {
+  const emp = employees.find(
+    (e) => e.id === entry.employeeId || e.employeeCode === entry.employeeId
+  );
+  const resolvedEmpId = emp?.id || entry.employeeId;
+  const shift = shifts.find((s) => s.id === (emp?.shiftId || entry.shiftId)) || shifts[0];
+  const shiftStart = shift?.startTime || "09:30";
+  const graceMinutes = shift?.graceMinutes ?? 15;
+  const halfDayThreshold = shift?.halfDayThresholdHours ?? 4.5;
+
+  const existing = records.find(
+    (a) => a.employeeId === resolvedEmpId && a.date === entry.date
+  );
+  const punchList = existing ? [...existing.punches] : [];
+  if (!punchList.some((p) => p.id === entry.punch.id)) {
+    punchList.push(entry.punch);
+  }
+
+  const inPunches = punchList.filter((p) => p.type === "IN").map((p) => p.time).sort();
+  const outPunches = punchList.filter((p) => p.type === "OUT").map((p) => p.time).sort();
+  const firstIn = inPunches[0] ?? existing?.firstIn ?? (entry.punch.type === "IN" ? entry.punch.time : null);
+  const lastOut = outPunches[outPunches.length - 1] ?? existing?.lastOut ?? (entry.punch.type === "OUT" ? entry.punch.time : null);
+
+  const workingHours = firstIn && lastOut ? calculateHours(firstIn, lastOut) : existing?.workingHours || 0;
+
+  let lateMinutes = existing?.lateMinutes || 0;
+  if (firstIn) {
+    const diff = timeStrToMinutes(firstIn) - timeStrToMinutes(shiftStart);
+    lateMinutes = diff > graceMinutes ? diff : 0;
+  }
+
+  let status: AttendanceStatus = "PRESENT";
+  if (firstIn && lastOut && workingHours > 0 && workingHours < halfDayThreshold) {
+    status = "HALF_DAY";
+  } else if (lateMinutes > 0) {
+    status = "LATE";
+  }
+
+  const updatedRecord: AttendanceRecord = existing
+    ? {
+        ...existing,
+        shiftId: shift?.id || existing.shiftId || entry.shiftId,
+        firstIn,
+        lastOut,
+        workingHours,
+        lateMinutes,
+        status,
+        punches: punchList,
+      }
+    : {
+        id: `att-${entry.date}-${resolvedEmpId}`,
+        employeeId: resolvedEmpId,
+        date: entry.date,
+        shiftId: shift?.id || entry.shiftId || "shift-gen",
+        firstIn,
+        lastOut,
+        workingHours,
+        lateMinutes,
+        status,
+        punches: punchList,
+      };
+
+  return existing
+    ? records.map((a) =>
+        a.employeeId === resolvedEmpId && a.date === entry.date ? updatedRecord : a
+      )
+    : [updatedRecord, ...records];
+}
+
+function mergeGeoSelfieEntries(
+  baseRecords: AttendanceRecord[],
+  employees: Employee[],
+  shifts: Shift[],
+  entries: StoredGeoSelfiePunch[]
+): AttendanceRecord[] {
+  return entries.reduce(
+    (acc, entry) => applyGeoSelfieEntry(acc, employees, shifts, entry),
+    baseRecords
+  );
+}
 
 interface HrmsContextType {
   // State
@@ -113,6 +214,7 @@ interface HrmsContextType {
   rejectRegularization: (id: string, comment?: string) => void;
 
   punchAttendance: (employeeId: string, type: "IN" | "OUT") => void;
+  punchGeoSelfieAttendance: (input: GeoSelfiePunchInput) => PunchLog;
   processPayrollRun: (month: string, employeeIds: string[]) => void;
 
   updateLeavePolicy: (id: string, updates: Partial<LeaveType>) => void;
@@ -160,7 +262,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [departments, setDepartments] = useState<Department[]>(() => storage.get(STORAGE_KEYS.DEPARTMENTS, []));
   const [designations, setDesignations] = useState<Designation[]>(() => storage.get(STORAGE_KEYS.DESIGNATIONS, []));
   const [branches, setBranches] = useState<Branch[]>(() => storage.get(STORAGE_KEYS.BRANCHES, []));
-  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => storage.get(STORAGE_KEYS.ATTENDANCE, []));
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => {
+    const base = storage.get<AttendanceRecord[]>(STORAGE_KEYS.ATTENDANCE, []);
+    const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
+    const cachedEmployees = storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []);
+    const cachedShifts = storage.get<Shift[]>(STORAGE_KEYS.SHIFTS, []);
+    return geoEntries.length > 0 ? mergeGeoSelfieEntries(base, cachedEmployees, cachedShifts, geoEntries) : base;
+  });
   const [regularizations, setRegularizations] = useState<AttendanceRegularization[]>(() =>
     storage.get(STORAGE_KEYS.REGULARIZATIONS, [])
   );
@@ -294,10 +402,14 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }>("/leaves/bootstrap"),
         ]);
         if (!cancelled) {
+          const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
+          const mergedAttendance = geoEntries.length > 0
+            ? mergeGeoSelfieEntries(attData.attendanceRecords || [], storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []), attData.shifts || [], geoEntries)
+            : (attData.attendanceRecords || []);
           setShifts(attData.shifts || []);
           storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
-          setAttendance(attData.attendanceRecords || []);
-          storage.set(STORAGE_KEYS.ATTENDANCE, attData.attendanceRecords || []);
+          setAttendance(mergedAttendance);
+          storage.set(STORAGE_KEYS.ATTENDANCE, mergedAttendance);
           setRegularizations(attData.regularizations || []);
           storage.set(STORAGE_KEYS.REGULARIZATIONS, attData.regularizations || []);
           setLeaveTypes(leaveData.leaveTypes || []);
@@ -1093,6 +1205,66 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }).catch(() => {});
     },
     [attendance, user, toast]
+  );
+
+  // --- UI-ONLY GEO LOCATION + SELFIE PUNCH ---
+  const punchGeoSelfieAttendance = useCallback(
+    (input: GeoSelfiePunchInput): PunchLog => {
+      const capturedAt = input.capturedAtIso ? new Date(input.capturedAtIso) : new Date();
+      const dateStr = getLocalDateStr(capturedAt);
+      const timeStr = getLocalTimeStr(capturedAt);
+      const emp = employees.find(
+        (e) => e.id === input.employeeId || e.employeeCode === input.employeeId
+      );
+      const resolvedEmpId = emp?.id || input.employeeId;
+      const shiftId = emp?.shiftId || shifts[0]?.id || "shift-gen";
+      const coordLabel = `${input.latitude.toFixed(5)}, ${input.longitude.toFixed(5)}`;
+      const locationLabel = input.address?.trim() || `GPS (${coordLabel})`;
+
+      const punch: PunchLog = {
+        id: `geo-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        time: timeStr,
+        date: dateStr,
+        timestampIso: capturedAt.toISOString(),
+        type: input.type,
+        source: "MOBILE_GPS",
+        location: locationLabel,
+        photoDataUrl: input.photoDataUrl,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        accuracyMeters: input.accuracyMeters,
+        address: input.address,
+        deviceInfo: input.deviceInfo,
+        workMode: input.workMode || "OFFICE",
+        remarks: input.remarks?.trim() || undefined,
+      };
+
+      const entry: StoredGeoSelfiePunch = {
+        employeeId: resolvedEmpId,
+        date: dateStr,
+        shiftId,
+        punch,
+      };
+
+      const existingGeoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
+      const updatedGeoEntries = [entry, ...existingGeoEntries];
+      storage.set(STORAGE_KEYS.GEO_SELFIE_PUNCHES, updatedGeoEntries);
+
+      const updatedAttendance = applyGeoSelfieEntry(attendance, employees, shifts, entry);
+      storage.set(STORAGE_KEYS.ATTENDANCE, updatedAttendance);
+      setAttendance(updatedAttendance);
+
+      recordAuditLog(
+        `Geo-Selfie Punch ${input.type}`,
+        "ATTENDANCE",
+        `Selfie & GPS punch-${input.type} on ${dateStr} at ${timeStr} (${locationLabel}) for ${resolvedEmpId}.`,
+        user || undefined
+      );
+      toast.success(`Punch-${input.type} recorded with live location & photo at ${timeStr}!`);
+
+      return punch;
+    },
+    [attendance, employees, shifts, user, toast]
   );
 
   // --- PAYROLL RUN WORKFLOW ---
@@ -2220,6 +2392,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       approveRegularization,
       rejectRegularization,
       punchAttendance,
+      punchGeoSelfieAttendance,
       processPayrollRun,
       updateLeavePolicy,
       updateSettings,
@@ -2307,6 +2480,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       approveRegularization,
       rejectRegularization,
       punchAttendance,
+      punchGeoSelfieAttendance,
       processPayrollRun,
       updateLeavePolicy,
       updateSettings,

@@ -35,9 +35,18 @@ export function AttendanceCalendarView({
   isCheckedOut = false,
   onPunch,
 }: AttendanceCalendarViewProps) {
-  // Calendar Navigation: defaulting to November 2026
-  const [selectedYear, setSelectedYear] = useState(2026);
-  const [selectedMonth, setSelectedMonth] = useState(10); // 0-indexed: 10 = November
+  // Calendar Navigation: default to currentDate's month/year
+  const initialDateParts = useMemo(() => {
+    const parsed = new Date(`${currentDate}T00:00:00`);
+    if (!isNaN(parsed.getTime())) {
+      return { year: parsed.getFullYear(), month: parsed.getMonth() };
+    }
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  }, [currentDate]);
+
+  const [selectedYear, setSelectedYear] = useState(initialDateParts.year);
+  const [selectedMonth, setSelectedMonth] = useState(initialDateParts.month);
   const [selectedDateStr, setSelectedDateStr] = useState<string>(currentDate);
 
   // Compute records map by YYYY-MM-DD
@@ -88,8 +97,8 @@ export function AttendanceCalendarView({
   };
 
   const handleJumpToToday = () => {
-    setSelectedYear(2026);
-    setSelectedMonth(9);
+    setSelectedYear(initialDateParts.year);
+    setSelectedMonth(initialDateParts.month);
     setSelectedDateStr(currentDate);
   };
 

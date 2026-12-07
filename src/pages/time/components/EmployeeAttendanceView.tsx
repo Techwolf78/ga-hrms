@@ -11,7 +11,7 @@ import { useToast } from "../../../lib/toastContext";
 import { AttendanceRecord, Shift } from "../../../types/hrms";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
-import { formatDate, formatTime } from "../../../lib/utils";
+import { formatDate, formatTime, getLocalDateStr } from "../../../lib/utils";
 import { AttendanceRegisterTable } from "./AttendanceRegisterTable";
 import { AttendanceSummaryStrip } from "./AttendanceSummaryStrip";
 import { AttendanceCalendarView } from "./AttendanceCalendarView";
@@ -64,7 +64,7 @@ export function EmployeeAttendanceView({
   const assignedShift: Shift = shifts.find((s) => s.id === currentEmp?.shiftId) || shifts[0];
   const desigTitle = designations.find((d) => d.id === currentEmp?.designationId)?.title || "Employee";
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getLocalDateStr();
 
   // Attendance records for current employee from backend
   const myRecords = useMemo(() => {
