@@ -51,7 +51,9 @@ export function AttendancePage() {
   const [activeNavTab, setActiveNavTab] = useState<string>(() => {
     return role === "SUPER_ADMIN" ? "ADMIN_MANAGEMENT" : "MY_ATTENDANCE";
   });
-  const [currentDate, setCurrentDate] = useState("2026-11-20");
+  const [currentDate, setCurrentDate] = useState(() =>
+    new Date().toLocaleDateString("en-CA"),
+  );
 
   // Sensor punch timeline detail modal
   const [detailRecord, setDetailRecord] = useState<AttendanceRecord | null>(null);

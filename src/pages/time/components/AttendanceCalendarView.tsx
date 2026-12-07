@@ -25,7 +25,7 @@ export interface AttendanceCalendarViewProps {
 
 export function AttendanceCalendarView({
   records,
-  currentDate = "2026-11-20",
+  currentDate = new Date().toLocaleDateString("en-CA"),
   assignedShift,
   holidays = [],
   regularizations = [],

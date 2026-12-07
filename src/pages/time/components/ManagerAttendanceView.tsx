@@ -63,7 +63,10 @@ export function ManagerAttendanceView({
       (e) =>
         e.id !== manager?.id &&
         (e.managerId === managerEmpId ||
-          (manager && e.departmentId === manager.departmentId)),
+          (manager &&
+            (e.managerId === manager.id ||
+              e.managerId === manager.employeeCode ||
+              e.departmentId === manager.departmentId))),
     );
   }, [employees, managerEmpId]);
 
