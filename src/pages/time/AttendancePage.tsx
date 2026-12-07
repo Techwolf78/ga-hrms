@@ -13,6 +13,7 @@ import {
   MapPin,
   Camera,
   ExternalLink,
+  Upload,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -26,6 +27,7 @@ import { EmployeeAttendanceView } from "./components/EmployeeAttendanceView";
 import { ManagerAttendanceView } from "./components/ManagerAttendanceView";
 import { AdminAttendanceView } from "./components/AdminAttendanceView";
 import { GeoSelfieAttendanceView } from "./components/GeoSelfieAttendanceView";
+import { ImportAttendanceLogsModal } from "./components/ImportAttendanceLogsModal";
 
 export function AttendancePage() {
   const { employees, regularizations } = useHrms();
@@ -60,6 +62,7 @@ export function AttendancePage() {
 
   // Correction / Regularization modal
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [correctionRecord, setCorrectionRecord] = useState<AttendanceRecord | null>(null);
   const [prefillDate, setPrefillDate] = useState<string | undefined>(undefined);
   const [prefillEmployeeId, setPrefillEmployeeId] = useState<string | undefined>(undefined);
@@ -294,6 +297,16 @@ export function AttendancePage() {
           )}
 
           {/* Primary Action Button */}
+          {(role === "SUPER_ADMIN" || role === "HR_ADMIN") && (
+            <Button
+              onClick={() => setIsImportOpen(true)}
+              variant="outline"
+              size="md"
+              leftIcon={<Upload className="w-3.5 h-3.5" />}
+            >
+              Import Logs
+            </Button>
+          )}
           <Button
             onClick={() => handleOpenCorrection()}
             variant={isPersonalView ? "primary" : "outline"}
@@ -584,6 +597,11 @@ export function AttendancePage() {
                 ? "MISSING_IN"
                 : "INCORRECT_PUNCH"
         }
+      />
+      <ImportAttendanceLogsModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImported={() => window.location.reload()}
       />
     </div>
   );
