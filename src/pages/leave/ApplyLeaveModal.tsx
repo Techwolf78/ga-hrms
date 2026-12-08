@@ -4,6 +4,7 @@ import { Modal } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { useHrms } from "../../lib/hrmsContext";
+import { calculateWorkingDays } from "../../lib/holidayUtils";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { cn } from "../../lib/utils";
@@ -21,7 +22,7 @@ interface UploadedFile {
 }
 
 export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
-  const { leaveTypes, employees, applyLeave, leaveRequests, uploadDocument } = useHrms();
+  const { leaveTypes, employees, holidays, applyLeave, leaveRequests, uploadDocument } = useHrms();
   const { user } = useAuth();
   const { error: toastError } = useToast();
 
@@ -74,25 +75,17 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     return { availableQuota: Math.max(0, selectedPolicy.annualQuota - used) };
   }, [leaveRequests, employeeId, selectedPolicy]);
 
-  // Working days calculation
+  const selectedEmployee = useMemo(
+    () => employees.find((e) => e.id === employeeId) ?? null,
+    [employees, employeeId]
+  );
+
+  // Working days calculation (excludes weekends and applicable published public holidays)
   const requestedDays = useMemo(() => {
     if (duration !== "FULL_DAY") return 0.5;
-    try {
-      const d1 = new Date(fromDate);
-      const d2 = new Date(toDate);
-      if (isNaN(d1.getTime()) || isNaN(d2.getTime()) || d2 < d1) return 0;
-      let count = 0;
-      const cur = new Date(d1);
-      while (cur <= d2) {
-        const day = cur.getDay();
-        if (day !== 0 && day !== 6) count++;
-        cur.setDate(cur.getDate() + 1);
-      }
-      return count > 0 ? count : 1;
-    } catch {
-      return 1;
-    }
-  }, [duration, fromDate, toDate]);
+    const { workingDays } = calculateWorkingDays(fromDate, toDate, holidays, selectedEmployee);
+    return workingDays;
+  }, [duration, fromDate, toDate, holidays, selectedEmployee]);
 
   const projectedBalance = availableQuota - requestedDays;
 

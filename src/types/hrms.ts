@@ -299,13 +299,21 @@ export interface LeaveRequest {
   rejectionReason?: string;
 }
 
+export type HolidayStatus = 'DRAFT' | 'PUBLISHED';
+
 export interface Holiday {
   id: string;
   name: string;
   date: string;
   day: string;
+  year?: number;
   isOptional: boolean;
+  status?: HolidayStatus;
   applicableBranchIds: string[];
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface SalaryStructure {

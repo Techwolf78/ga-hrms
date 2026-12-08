@@ -1,64 +1,682 @@
-import React from "react";
-import { CalendarDays, MapPin } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import {
+  CalendarDays,
+  MapPin,
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  ArrowUpDown,
+  CheckCircle2,
+  FileEdit,
+  AlertCircle,
+} from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { useAuth } from "../../lib/authContext";
 import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Modal } from "../../components/ui/Modal";
 import { formatDate } from "../../lib/utils";
+import { Holiday, HolidayStatus } from "../../types/hrms";
+import {
+  getDayOfWeek,
+  getHolidayYear,
+  isHolidayApplicableToEmployee,
+  isHolidayPublished,
+} from "../../lib/holidayUtils";
+
+type SortField = "date" | "name";
+type SortOrder = "asc" | "desc";
 
 export function HolidaysPage() {
-  const { holidays, branches } = useHrms();
+  const { holidays, branches, employees, addHoliday, updateHoliday, deleteHoliday } = useHrms();
+  const { user } = useAuth();
+
+  const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
+
+  const currentEmployee = useMemo(
+    () =>
+      employees.find(
+        (e) => e.id === user?.employeeId || (user?.email && e.email === user.email)
+      ) ?? null,
+    [employees, user]
+  );
+
+  // Filters & sorting
+  const availableYears = useMemo(() => {
+    const years = new Set<number>([2025, 2026, 2027]);
+    holidays.forEach((h) => years.add(getHolidayYear(h)));
+    return Array.from(years).sort((a, b) => a - b);
+  }, [holidays]);
+
+  const [selectedYear, setSelectedYear] = useState<number>(2026);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [classificationFilter, setClassificationFilter] = useState<"ALL" | "PUBLIC" | "OPTIONAL">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | HolidayStatus>("ALL");
+  const [locationFilter, setLocationFilter] = useState<string>("ALL");
+  const [sortField, setSortField] = useState<SortField>("date");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
+
+  // Modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<"SINGLE" | "BULK">("SINGLE");
+  const [bulkJson, setBulkJson] = useState("");
+  const [bulkError, setBulkError] = useState("");
+  const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formDate, setFormDate] = useState("");
+  const [formIsOptional, setFormIsOptional] = useState(false);
+  const [formStatus, setFormStatus] = useState<HolidayStatus>("PUBLISHED");
+  const [formBranchIds, setFormBranchIds] = useState<string[]>([]);
+
+  const visibleHolidays = useMemo(() => {
+    return holidays
+      .filter((h) => {
+        if (getHolidayYear(h) !== selectedYear) return false;
+
+        // Role & location visibility
+        if (!isAdmin) {
+          if (!isHolidayApplicableToEmployee(h, currentEmployee)) return false;
+        } else {
+          if (statusFilter !== "ALL") {
+            const st: HolidayStatus = h.status ?? "PUBLISHED";
+            if (st !== statusFilter) return false;
+          }
+          if (locationFilter !== "ALL" && !h.applicableBranchIds.includes(locationFilter)) {
+            return false;
+          }
+        }
+
+        if (classificationFilter === "PUBLIC" && h.isOptional) return false;
+        if (classificationFilter === "OPTIONAL" && !h.isOptional) return false;
+
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          if (!h.name.toLowerCase().includes(q) && !h.day.toLowerCase().includes(q)) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const cmp =
+          sortField === "date"
+            ? a.date.localeCompare(b.date)
+            : a.name.localeCompare(b.name);
+        return sortOrder === "asc" ? cmp : -cmp;
+      });
+  }, [
+    holidays,
+    selectedYear,
+    isAdmin,
+    currentEmployee,
+    statusFilter,
+    locationFilter,
+    classificationFilter,
+    searchQuery,
+    sortField,
+    sortOrder,
+  ]);
+
+  const openCreateModal = () => {
+    setEditingHoliday(null);
+    setModalMode("SINGLE");
+    setBulkJson("");
+    setBulkError("");
+    setFormName("");
+    setFormDate(`${selectedYear}-01-01`);
+    setFormIsOptional(false);
+    setFormStatus("PUBLISHED");
+    setFormBranchIds(branches.map((b) => b.id));
+    setIsModalOpen(true);
+  };
+
+  const handleBulkFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setBulkJson(String(ev.target?.result || ""));
+      setBulkError("");
+    };
+    reader.readAsText(file);
+  };
+
+  const handleBulkSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setBulkError("");
+    try {
+      const parsed = JSON.parse(bulkJson);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        setBulkError("JSON must be a non-empty array of holiday objects.");
+        return;
+      }
+      const allBranchIds = branches.map((b) => b.id);
+      let createdCount = 0;
+      for (const item of parsed) {
+        if (!item?.name || !item?.date) continue;
+        const branchIds =
+          Array.isArray(item.applicableBranchIds) && item.applicableBranchIds.length > 0
+            ? item.applicableBranchIds
+            : allBranchIds;
+        const res = addHoliday({
+          name: String(item.name),
+          date: String(item.date),
+          isOptional: Boolean(item.isOptional),
+          status: item.status === "DRAFT" ? "DRAFT" : "PUBLISHED",
+          applicableBranchIds: branchIds,
+        });
+        if (res) createdCount++;
+      }
+      if (createdCount > 0) {
+        setIsModalOpen(false);
+      } else {
+        setBulkError("No holidays were created. Check for missing fields or duplicate dates.");
+      }
+    } catch {
+      setBulkError("Invalid JSON format. Please check your syntax.");
+    }
+  };
+
+  const openEditModal = (h: Holiday) => {
+    setEditingHoliday(h);
+    setFormName(h.name);
+    setFormDate(h.date);
+    setFormIsOptional(h.isOptional);
+    setFormStatus(h.status ?? "PUBLISHED");
+    setFormBranchIds(h.applicableBranchIds);
+    setIsModalOpen(true);
+  };
+
+  const handleToggleBranch = (branchId: string) => {
+    setFormBranchIds((prev) =>
+      prev.includes(branchId) ? prev.filter((id) => id !== branchId) : [...prev, branchId]
+    );
+  };
+
+  const handleSelectAllBranches = () => {
+    if (formBranchIds.length === branches.length) {
+      setFormBranchIds([]);
+    } else {
+      setFormBranchIds(branches.map((b) => b.id));
+    }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingHoliday) {
+      const ok = updateHoliday(editingHoliday.id, {
+        name: formName,
+        date: formDate,
+        isOptional: formIsOptional,
+        status: formStatus,
+        applicableBranchIds: formBranchIds,
+      });
+      if (ok) setIsModalOpen(false);
+    } else {
+      const created = addHoliday({
+        name: formName,
+        date: formDate,
+        isOptional: formIsOptional,
+        status: formStatus,
+        applicableBranchIds: formBranchIds,
+      });
+      if (created) setIsModalOpen(false);
+    }
+  };
+
+  const handleTogglePublish = (h: Holiday) => {
+    const nextStatus: HolidayStatus = isHolidayPublished(h) ? "DRAFT" : "PUBLISHED";
+    updateHoliday(h.id, { status: nextStatus });
+  };
+
+  const handleDelete = (h: Holiday) => {
+    if (window.confirm(`Delete holiday "${h.name}" (${formatDate(h.date)})?`)) {
+      deleteHoliday(h.id);
+    }
+  };
+
+  const toggleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortOrder("asc");
+    }
+  };
+
+  const derivedDay = formDate ? getDayOfWeek(formDate) : "";
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4">
-        <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
-          Annual Holiday Calendar
-        </h1>
-        <p className="text-xs text-[#4B5D6B] mt-0.5">
-          Declared public holidays and optional cultural festival leaves for Calendar Year 2026.
-        </p>
+      {/* Header */}
+      <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
+            Annual Holiday Calendar
+          </h1>
+          <p className="text-xs text-[#4B5D6B] mt-0.5">
+            {isAdmin
+              ? `Manage public and optional holidays across locations for Calendar Year ${selectedYear}.`
+              : `Declared public holidays and optional leaves for Calendar Year ${selectedYear}.`}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Calendar Year"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            className="h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs font-semibold text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+          >
+            {availableYears.map((yr) => (
+              <option key={yr} value={yr}>
+                CY {yr}
+              </option>
+            ))}
+          </select>
+
+          {isAdmin && (
+            <Button onClick={openCreateModal} size="sm" className="gap-1.5">
+              <Plus className="w-4 h-4" />
+              Add Holiday
+            </Button>
+          )}
+        </div>
       </div>
 
+      {/* Warning if non-admin employee has no assigned branch */}
+      {!isAdmin && !currentEmployee?.branchId && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center gap-2.5 text-xs text-amber-800">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>
+            Your profile does not have an assigned office location yet. Contact HR to assign your
+            branch so applicable holidays appear here.
+          </span>
+        </div>
+      )}
+
+      {/* Filters & Search Bar */}
+      <div className="bg-white rounded-2xl border border-[#DDE3EA] p-3 flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-4 h-4 text-[#697586] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search holiday name or day..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-[#DDE3EA] text-xs text-[#111312] placeholder:text-[#8E9AA7] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+          />
+        </div>
+
+        <select
+          aria-label="Classification Filter"
+          value={classificationFilter}
+          onChange={(e) => setClassificationFilter(e.target.value as "ALL" | "PUBLIC" | "OPTIONAL")}
+          className="h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312] focus:outline-none"
+        >
+          <option value="ALL">All Classifications</option>
+          <option value="PUBLIC">Public Holidays</option>
+          <option value="OPTIONAL">Optional Holidays</option>
+        </select>
+
+        {isAdmin && (
+          <>
+            <select
+              aria-label="Status Filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "ALL" | HolidayStatus)}
+              className="h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312] focus:outline-none"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="DRAFT">Draft</option>
+            </select>
+
+            <select
+              aria-label="Location Filter"
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              className="h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312] focus:outline-none"
+            >
+              <option value="ALL">All Locations</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.city})
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+      </div>
+
+      {/* Table */}
       <div className="bg-white rounded-3xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
               <tr className="bg-[#F7F9FB] border-b border-[#EDF1F6] text-[11px] uppercase tracking-wider text-[#697586] font-semibold">
-                <th className="py-3.5 px-5">Holiday Name</th>
-                <th className="py-3.5 px-5">Date</th>
+                <th className="py-3.5 px-5">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("name")}
+                    className="inline-flex items-center gap-1 hover:text-[#111312]"
+                  >
+                    Holiday Name
+                    <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-3.5 px-5">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("date")}
+                    className="inline-flex items-center gap-1 hover:text-[#111312]"
+                  >
+                    Date
+                    <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
                 <th className="py-3.5 px-5">Day of Week</th>
                 <th className="py-3.5 px-5">Classification</th>
                 <th className="py-3.5 px-5">Applicable Locations</th>
+                {isAdmin && <th className="py-3.5 px-5">Status</th>}
+                {isAdmin && <th className="py-3.5 px-5 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDF1F6]">
-              {holidays.map((h) => (
-                <tr key={h.id} className="group hover:bg-[#F7F9FB] transition-colors">
-                  <td className="py-3.5 px-5 font-semibold text-[#111312] group-hover:text-[#111312] flex items-center gap-3 transition-colors">
-                    <div className="w-9 h-9 rounded-2xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0 group-hover:bg-[#111312] group-hover:text-[#62D84E] transition-colors">
-                      <CalendarDays className="w-4 h-4" />
-                    </div>
-                    <span>{h.name}</span>
-                  </td>
-                  <td className="py-3.5 px-5 font-medium text-xs text-[#111312]">
-                    {formatDate(h.date)}
-                  </td>
-                  <td className="py-3.5 px-5 text-xs text-[#4B5D6B]">{h.day}</td>
-                  <td className="py-3.5 px-5">
-                    <Badge variant={h.isOptional ? "warning" : "success"} size="sm">
-                      {h.isOptional ? "Optional Leave" : "Mandatory Public Holiday"}
-                    </Badge>
-                  </td>
-                  <td className="py-3.5 px-5 text-xs text-[#697586]">
-                    {h.applicableBranchIds.length === branches.length
-                      ? "All Pan-India Branches"
-                      : `${h.applicableBranchIds.length} Regional Branches`}
+              {visibleHolidays.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={isAdmin ? 7 : 5}
+                    className="py-10 px-5 text-center text-xs text-[#697586]"
+                  >
+                    No holidays found for Calendar Year {selectedYear}.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                visibleHolidays.map((h) => {
+                  const published = isHolidayPublished(h);
+                  const branchNames = h.applicableBranchIds
+                    .map((id) => branches.find((b) => b.id === id)?.city || id)
+                    .join(", ");
+
+                  return (
+                    <tr key={h.id} className="group hover:bg-[#F7F9FB] transition-colors">
+                      <td className="py-3.5 px-5 font-semibold text-[#111312] flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-2xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0 group-hover:bg-[#111312] group-hover:text-[#62D84E] transition-colors">
+                          <CalendarDays className="w-4 h-4" />
+                        </div>
+                        <span>{h.name}</span>
+                      </td>
+                      <td className="py-3.5 px-5 font-medium text-xs text-[#111312]">
+                        {formatDate(h.date)}
+                      </td>
+                      <td className="py-3.5 px-5 text-xs text-[#4B5D6B]">
+                        {h.day || getDayOfWeek(h.date)}
+                      </td>
+                      <td className="py-3.5 px-5">
+                        <Badge variant={h.isOptional ? "warning" : "success"} size="sm">
+                          {h.isOptional ? "Optional Holiday" : "Public Holiday"}
+                        </Badge>
+                      </td>
+                      <td className="py-3.5 px-5 text-xs text-[#697586]">
+                        <span className="inline-flex items-center gap-1" title={branchNames}>
+                          <MapPin className="w-3.5 h-3.5 shrink-0 text-[#8E9AA7]" />
+                          {h.applicableBranchIds.length === branches.length && branches.length > 0
+                            ? "All Pan-India Branches"
+                            : branchNames || `${h.applicableBranchIds.length} Branch(es)`}
+                        </span>
+                      </td>
+                      {isAdmin && (
+                        <td className="py-3.5 px-5">
+                          <Badge variant={published ? "success" : "neutral"} size="sm">
+                            {published ? "Published" : "Draft"}
+                          </Badge>
+                        </td>
+                      )}
+                      {isAdmin && (
+                        <td className="py-3.5 px-5 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePublish(h)}
+                              title={published ? "Unpublish (set to Draft)" : "Publish Holiday"}
+                              className="p-1.5 rounded-lg text-[#4B5D6B] hover:bg-[#EDF1F6] hover:text-[#111312]"
+                            >
+                              {published ? (
+                                <FileEdit className="w-3.5 h-3.5" />
+                              ) : (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#1F8476]" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(h)}
+                              title="Edit Holiday"
+                              className="p-1.5 rounded-lg text-[#4B5D6B] hover:bg-[#EDF1F6] hover:text-[#111312]"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(h)}
+                              title="Delete Holiday"
+                              className="p-1.5 rounded-lg text-[#E11D48] hover:bg-rose-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Create / Edit Modal */}
+      {isAdmin && (
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title={editingHoliday ? "Edit Holiday" : "Add Holiday"}
+        >
+          {!editingHoliday && (
+            <div className="flex gap-1.5 p-1 bg-[#F7F9FB] rounded-xl border border-[#EDF1F6] mb-4">
+              <button
+                type="button"
+                onClick={() => setModalMode("SINGLE")}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                  modalMode === "SINGLE"
+                    ? "bg-white text-[#111312] shadow-sm"
+                    : "text-[#697586] hover:text-[#111312]"
+                }`}
+              >
+                Single Holiday
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalMode("BULK")}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                  modalMode === "BULK"
+                    ? "bg-white text-[#111312] shadow-sm"
+                    : "text-[#697586] hover:text-[#111312]"
+                }`}
+              >
+                Bulk JSON Upload
+              </button>
+            </div>
+          )}
+
+          {!editingHoliday && modalMode === "BULK" ? (
+            <form onSubmit={handleBulkSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Upload JSON File
+                </label>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleBulkFileUpload}
+                  className="w-full text-xs text-[#4B5D6B] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#DDE3EA] file:text-xs file:font-semibold file:bg-[#F7F9FB] file:text-[#111312] hover:file:bg-[#EDF1F6]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Or Paste Bulk JSON *
+                </label>
+                <textarea
+                  rows={7}
+                  required
+                  value={bulkJson}
+                  onChange={(e) => {
+                    setBulkJson(e.target.value);
+                    setBulkError("");
+                  }}
+                  placeholder={`[\n  {\n    "name": "Republic Day",\n    "date": "2026-01-26",\n    "isOptional": false,\n    "status": "PUBLISHED"\n  }\n]`}
+                  className="w-full p-3 rounded-xl border border-[#DDE3EA] font-mono text-[11px] text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+                />
+                <p className="text-[11px] text-[#697586] mt-1">
+                  If <code>applicableBranchIds</code> is omitted, all locations are selected by default.
+                </p>
+              </div>
+
+              {bulkError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                  {bulkError}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm">
+                  Upload Holidays
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSave} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">
+                Holiday Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder="e.g., Independence Day"
+                className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] text-xs text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={formDate}
+                  onChange={(e) => setFormDate(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] text-xs text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Day of Week
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={derivedDay}
+                  placeholder="Auto-derived"
+                  className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB] text-xs text-[#4B5D6B]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Classification
+                </label>
+                <select
+                  value={formIsOptional ? "OPTIONAL" : "PUBLIC"}
+                  onChange={(e) => setFormIsOptional(e.target.value === "OPTIONAL")}
+                  className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                >
+                  <option value="PUBLIC">Public Holiday</option>
+                  <option value="OPTIONAL">Optional Holiday</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Publication Status
+                </label>
+                <select
+                  value={formStatus}
+                  onChange={(e) => setFormStatus(e.target.value as HolidayStatus)}
+                  className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                >
+                  <option value="PUBLISHED">Published</option>
+                  <option value="DRAFT">Draft</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-[#111312]">
+                  Applicable Locations *
+                </label>
+                <button
+                  type="button"
+                  onClick={handleSelectAllBranches}
+                  className="text-[11px] font-medium text-[#1F8476] hover:underline"
+                >
+                  {formBranchIds.length === branches.length ? "Deselect All" : "Select All"}
+                </button>
+              </div>
+              <div className="max-h-40 overflow-y-auto border border-[#DDE3EA] rounded-xl p-2.5 space-y-1.5">
+                {branches.map((b) => (
+                  <label
+                    key={b.id}
+                    className="flex items-center gap-2 text-xs text-[#111312] cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={formBranchIds.includes(b.id)}
+                      onChange={() => handleToggleBranch(b.id)}
+                      className="rounded border-[#DDE3EA] text-[#1F8476]"
+                    />
+                    <span>
+                      {b.name} ({b.city})
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm">
+                {editingHoliday ? "Save Changes" : "Create Holiday"}
+              </Button>
+            </div>
+          </form>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { getDayOfWeek } from "./holidayUtils";
 import {
   Employee,
   Department,
@@ -253,6 +254,12 @@ interface HrmsContextType {
 
   addShift: (shift: Omit<Shift, "id">) => Shift;
   updateShift: (id: string, updates: Partial<Shift>) => void;
+
+  addHoliday: (
+    holiday: Omit<Holiday, "id" | "day" | "year" | "createdBy" | "updatedBy" | "createdAt" | "updatedAt">
+  ) => Holiday | null;
+  updateHoliday: (id: string, updates: Partial<Holiday>) => boolean;
+  deleteHoliday: (id: string) => boolean;
 
   applyLeave: (request: Omit<LeaveRequest, "id" | "appliedDate" | "status">) => void;
   approveLeave: (id: string) => void;
@@ -952,6 +959,167 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       body: JSON.stringify({ targetBranchId: toBranchId }),
     }).catch(() => {});
   }, [branches, employees, user, toast]);
+
+  // --- HOLIDAYS ---
+  const canManageHolidays = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
+
+  const addHoliday = useCallback(
+    (
+      data: Omit<Holiday, "id" | "day" | "year" | "createdBy" | "updatedBy" | "createdAt" | "updatedAt">
+    ): Holiday | null => {
+      if (!canManageHolidays) {
+        toast.error("You do not have permission to create holidays.");
+        return null;
+      }
+      const trimmedName = data.name.trim();
+      if (!trimmedName || !data.date || data.applicableBranchIds.length === 0) {
+        toast.error("Holiday name, date, and at least one applicable location are required.");
+        return null;
+      }
+      const duplicate = holidays.find(
+        (h) =>
+          h.date === data.date &&
+          h.applicableBranchIds.some((bId) => data.applicableBranchIds.includes(bId))
+      );
+      if (duplicate) {
+        toast.error(
+          `A holiday ("${duplicate.name}") already exists on ${data.date} for one or more selected locations.`
+        );
+        return null;
+      }
+
+      const now = new Date().toISOString();
+      const actor = user?.name || user?.email || "System";
+      const newHoliday: Holiday = {
+        ...data,
+        name: trimmedName,
+        id: `hol-${Date.now()}`,
+        day: getDayOfWeek(data.date),
+        year: Number(data.date.slice(0, 4)) || new Date().getFullYear(),
+        status: data.status ?? "PUBLISHED",
+        createdBy: actor,
+        updatedBy: actor,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const updated = [...holidays, newHoliday].sort((a, b) => a.date.localeCompare(b.date));
+      storage.set(STORAGE_KEYS.HOLIDAYS, updated);
+      setHolidays(updated);
+      recordAuditLog(
+        "Holiday Created",
+        "SETTINGS",
+        `Holiday "${newHoliday.name}" (${newHoliday.date}, ${newHoliday.status}) created for ${newHoliday.applicableBranchIds.length} location(s).`,
+        user || undefined
+      );
+      toast.success(`Holiday "${newHoliday.name}" created.`);
+      void apiRequest<Holiday>("/leaves/holidays", {
+        method: "POST",
+        body: JSON.stringify(newHoliday),
+      })
+        .then((saved) => {
+          if (saved && saved.id) {
+            setHolidays((prev) => {
+              const next = prev.map((h) => (h.id === newHoliday.id ? saved : h));
+              storage.set(STORAGE_KEYS.HOLIDAYS, next);
+              return next;
+            });
+          }
+        })
+        .catch(() => {});
+      return newHoliday;
+    },
+    [holidays, canManageHolidays, user, toast]
+  );
+
+  const updateHoliday = useCallback(
+    (id: string, updates: Partial<Holiday>): boolean => {
+      if (!canManageHolidays) {
+        toast.error("You do not have permission to update holidays.");
+        return false;
+      }
+      const existing = holidays.find((h) => h.id === id);
+      if (!existing) return false;
+
+      const nextDate = updates.date ?? existing.date;
+      const nextBranchIds = updates.applicableBranchIds ?? existing.applicableBranchIds;
+      const nextName = (updates.name ?? existing.name).trim();
+
+      if (!nextName || !nextDate || nextBranchIds.length === 0) {
+        toast.error("Holiday name, date, and at least one applicable location are required.");
+        return false;
+      }
+
+      const duplicate = holidays.find(
+        (h) =>
+          h.id !== id &&
+          h.date === nextDate &&
+          h.applicableBranchIds.some((bId) => nextBranchIds.includes(bId))
+      );
+      if (duplicate) {
+        toast.error(
+          `A holiday ("${duplicate.name}") already exists on ${nextDate} for one or more selected locations.`
+        );
+        return false;
+      }
+
+      const now = new Date().toISOString();
+      const actor = user?.name || user?.email || "System";
+      const updatedHoliday: Holiday = {
+        ...existing,
+        ...updates,
+        name: nextName,
+        date: nextDate,
+        day: getDayOfWeek(nextDate),
+        year: Number(nextDate.slice(0, 4)) || existing.year,
+        updatedBy: actor,
+        updatedAt: now,
+      };
+      const updated = holidays
+        .map((h) => (h.id === id ? updatedHoliday : h))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      storage.set(STORAGE_KEYS.HOLIDAYS, updated);
+      setHolidays(updated);
+      recordAuditLog(
+        "Holiday Updated",
+        "SETTINGS",
+        `Holiday "${updatedHoliday.name}" (${updatedHoliday.date}, ${updatedHoliday.status ?? "PUBLISHED"}) updated.`,
+        user || undefined
+      );
+      toast.success(`Holiday "${updatedHoliday.name}" updated.`);
+      void apiRequest(`/leaves/holidays/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(updatedHoliday),
+      }).catch(() => {});
+      return true;
+    },
+    [holidays, canManageHolidays, user, toast]
+  );
+
+  const deleteHoliday = useCallback(
+    (id: string): boolean => {
+      if (!canManageHolidays) {
+        toast.error("You do not have permission to delete holidays.");
+        return false;
+      }
+      const existing = holidays.find((h) => h.id === id);
+      if (!existing) return false;
+      const updated = holidays.filter((h) => h.id !== id);
+      storage.set(STORAGE_KEYS.HOLIDAYS, updated);
+      setHolidays(updated);
+      recordAuditLog(
+        "Holiday Deleted",
+        "SETTINGS",
+        `Holiday "${existing.name}" (${existing.date}) deleted.`,
+        user || undefined
+      );
+      toast.info(`Holiday "${existing.name}" deleted.`);
+      void apiRequest(`/leaves/holidays/${id}`, {
+        method: "DELETE",
+      }).catch(() => {});
+      return true;
+    },
+    [holidays, canManageHolidays, user, toast]
+  );
 
   // --- SHIFTS ---
   const addShift = useCallback((data: Omit<Shift, "id">): Shift => {
@@ -2551,6 +2719,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       deleteDepartment,
       addShift,
       updateShift,
+      addHoliday,
+      updateHoliday,
+      deleteHoliday,
       applyLeave,
       approveLeave,
       rejectLeave,
@@ -2640,6 +2811,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       deleteDepartment,
       addShift,
       updateShift,
+      addHoliday,
+      updateHoliday,
+      deleteHoliday,
       applyLeave,
       approveLeave,
       rejectLeave,

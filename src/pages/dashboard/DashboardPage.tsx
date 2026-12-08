@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
@@ -33,6 +33,7 @@ import {
 } from "recharts";
 import { useAuth } from "../../lib/authContext";
 import { useHrms } from "../../lib/hrmsContext";
+import { getApplicableHolidaysForEmployee, getUpcomingHolidays } from "../../lib/holidayUtils";
 import { Button } from "../../components/ui/Button";
 import {
   Card,
@@ -328,7 +329,12 @@ export function DashboardPage({
     employees: employees.filter((e) => e.departmentId === d.id).length,
   }));
 
-  const upcomingHolidays = holidays.slice(0, 3);
+  const upcomingHolidays = useMemo(() => {
+    const source = isSuperOrHr
+      ? holidays
+      : getApplicableHolidaysForEmployee(holidays, currentUserEmployee);
+    return getUpcomingHolidays(source, todayStr, 3);
+  }, [holidays, isSuperOrHr, currentUserEmployee, todayStr]);
 
   // Combined pending queue (org or team)
   const queueLeaves = isManager ? teamPendingLeaves : pendingLeaves;
