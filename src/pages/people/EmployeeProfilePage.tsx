@@ -87,9 +87,17 @@ export function EmployeeProfilePage() {
   const [isEditOpen, setIsEditOpen] = useState(false);
 
   // Edit form state
+  const [editSalutation, setEditSalutation] = useState<string>(employee?.salutation || "");
+  const [editFirstName, setEditFirstName] = useState(employee?.firstName || "");
+  const [editLastName, setEditLastName] = useState(employee?.lastName || "");
+  const [editGender, setEditGender] = useState<string>(employee?.gender || "");
   const [editPhone, setEditPhone] = useState(employee?.phone || "");
   const [editEmail, setEditEmail] = useState(employee?.email || "");
   const [editCtc, setEditCtc] = useState(employee?.monthlyCtc || 100000);
+  const [editDeptId, setEditDeptId] = useState(employee?.departmentId || "");
+  const [editDesigId, setEditDesigId] = useState(employee?.designationId || "");
+  const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
+  const [editManagerId, setEditManagerId] = useState(employee?.managerId || "");
 
   if (!employee) {
     return (
@@ -163,9 +171,22 @@ export function EmployeeProfilePage() {
 
   const handleSaveProfile = () => {
     updateEmployee(employee.id, {
+      salutation: editSalutation as any,
+      firstName: editFirstName.trim() || employee.firstName,
+      lastName: editLastName.trim() || employee.lastName,
+      gender: editGender,
       phone: editPhone,
       email: editEmail,
-      ...(isAdmin ? { monthlyCtc: Number(editCtc), annualCtc: Number(editCtc) * 12 } : {}),
+      ...(isAdmin
+        ? {
+            monthlyCtc: Number(editCtc),
+            annualCtc: Number(editCtc) * 12,
+            departmentId: editDeptId,
+            designationId: editDesigId,
+            branchId: editBranchId,
+            managerId: editManagerId || undefined,
+          }
+        : {}),
     });
     toastSuccess("Employee profile updated successfully.");
     setIsEditOpen(false);
@@ -315,9 +336,17 @@ export function EmployeeProfilePage() {
             {canEdit && (
               <Button
                 onClick={() => {
+                  setEditSalutation(employee.salutation || "");
+                  setEditFirstName(employee.firstName);
+                  setEditLastName(employee.lastName);
+                  setEditGender(employee.gender || "");
                   setEditPhone(employee.phone);
                   setEditEmail(employee.email);
                   setEditCtc(employee.monthlyCtc);
+                  setEditDeptId(employee.departmentId);
+                  setEditDesigId(employee.designationId);
+                  setEditBranchId(employee.branchId);
+                  setEditManagerId(employee.managerId || "");
                   setIsEditOpen(true);
                 }}
                 variant="outline"
@@ -959,24 +988,159 @@ export function EmployeeProfilePage() {
           }
         >
           <div className="space-y-4">
-            <Input
-              label="Work Email"
-              value={editEmail}
-              onChange={(e) => setEditEmail(e.target.value)}
-              disabled={!isAdmin}
-            />
-            <Input
-              label="Phone Number"
-              value={editPhone}
-              onChange={(e) => setEditPhone(e.target.value)}
-            />
-            {isAdmin && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Salutation
+                </label>
+                <select
+                  value={editSalutation}
+                  onChange={(e) => setEditSalutation(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                >
+                  <option value="">Select (Optional)</option>
+                  <option value="Mr.">Mr.</option>
+                  <option value="Mrs.">Mrs.</option>
+                  <option value="Ms.">Ms.</option>
+                  <option value="Mx.">Mx.</option>
+                  <option value="Dr.">Dr.</option>
+                  <option value="Prof.">Prof.</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+              </div>
               <Input
-                label="Monthly CTC (INR)"
-                type="number"
-                value={editCtc}
-                onChange={(e) => setEditCtc(Number(e.target.value))}
+                label="First Name"
+                value={editFirstName}
+                onChange={(e) => setEditFirstName(e.target.value)}
+                disabled={!isAdmin}
               />
+              <Input
+                label="Last Name"
+                value={editLastName}
+                onChange={(e) => setEditLastName(e.target.value)}
+                disabled={!isAdmin}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Work Email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                disabled={!isAdmin}
+              />
+              <Input
+                label="Phone Number"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">
+                Gender
+              </label>
+              <select
+                value={editGender}
+                onChange={(e) => setEditGender(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+              >
+                <option value="">Select (Optional)</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Non-binary">Non-binary</option>
+                <option value="Prefer not to say">Prefer not to say</option>
+                <option value="Self-describe">Self-describe</option>
+              </select>
+            </div>
+
+            {isAdmin && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111312] mb-1">
+                      Department
+                    </label>
+                    <select
+                      value={editDeptId}
+                      onChange={(e) => setEditDeptId(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                    >
+                      {departments.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111312] mb-1">
+                      Designation
+                    </label>
+                    <select
+                      value={editDesigId}
+                      onChange={(e) => setEditDesigId(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                    >
+                      {designations.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111312] mb-1">
+                      Branch / Office
+                    </label>
+                    <select
+                      value={editBranchId}
+                      onChange={(e) => setEditBranchId(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.city})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111312] mb-1">
+                      Reporting Manager
+                    </label>
+                    <select
+                      value={editManagerId}
+                      onChange={(e) => setEditManagerId(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                    >
+                      <option value="">None</option>
+                      {employees
+                        .filter((e) => e.status === "ACTIVE" && e.id !== employee.id)
+                        .sort((a, b) =>
+                          `${a.firstName} ${a.lastName}`.localeCompare(
+                            `${b.firstName} ${b.lastName}`
+                          )
+                        )
+                        .map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.firstName} {e.lastName}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <Input
+                  label="Monthly CTC (INR)"
+                  type="number"
+                  value={editCtc}
+                  onChange={(e) => setEditCtc(Number(e.target.value))}
+                />
+              </>
             )}
             <div className="pt-4 flex justify-end gap-2.5">
               <Button variant="outline" onClick={() => setIsEditOpen(false)}>

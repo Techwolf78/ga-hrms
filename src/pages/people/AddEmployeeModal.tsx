@@ -987,10 +987,17 @@ HR Operations`;
                         label="Reporting Manager"
                         value={quickManagerId}
                         onChange={(e) => setQuickManagerId(e.target.value)}
-                        options={employees.slice(0, 15).map((e) => ({
-                          value: e.id,
-                          label: `${e.firstName} ${e.lastName}`,
-                        }))}
+                        options={employees
+                          .filter((e) => e.status === "ACTIVE")
+                          .sort((a, b) =>
+                            `${a.firstName} ${a.lastName}`.localeCompare(
+                              `${b.firstName} ${b.lastName}`
+                            )
+                          )
+                          .map((e) => ({
+                            value: e.id,
+                            label: `${e.firstName} ${e.lastName}`,
+                          }))}
                       />
                     </div>
 

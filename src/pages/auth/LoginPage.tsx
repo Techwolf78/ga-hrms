@@ -29,6 +29,7 @@ export function LoginPage() {
     }
   });
   const [password, setPassword] = useState("Password@123");
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<string>("SUPER_ADMIN");
   const [rememberMe, setRememberMe] = useState(true);
@@ -249,6 +250,8 @@ export function LoginPage() {
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onKeyUp={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
+                onKeyDown={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
                 placeholder="••••••••••••"
                 leftIcon={<Lock className="w-4 h-4 text-[#80B6A1]" />}
                 rightIcon={
@@ -267,6 +270,11 @@ export function LoginPage() {
                 }
                 required
               />
+              {capsLockOn && (
+                <p className="text-[11px] font-medium text-amber-600 -mt-2">
+                  Caps Lock is on
+                </p>
+              )}
 
               <div className="flex items-center justify-between text-xs pt-0.5">
                 <label className="flex items-center gap-2 cursor-pointer text-[#697586] select-none">

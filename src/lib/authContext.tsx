@@ -123,13 +123,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearError = () => setError(null);
 
-  const loginWithEmailPassword = async (emailInput: string, pass: string): Promise<CurrentUser> => {
+  const loginWithEmailPassword = async (
+    emailInput: string,
+    pass: string,
+    rememberMe = true
+  ): Promise<CurrentUser> => {
     setIsLoading(true);
     setError(null);
     try {
       const result = await apiRequest<{ token: string; user: CurrentUser }>("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: emailInput.trim(), password: pass }),
+        body: JSON.stringify({
+          email: emailInput.trim().toLowerCase(),
+          password: pass,
+          rememberMe,
+        }),
       });
       setAuthToken(result.token);
       storage.set(STORAGE_KEYS.USER, result.user);
