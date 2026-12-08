@@ -49,6 +49,57 @@ export function ApprovalDetailsModal({
     (a) => a.employeeId === request.employeeId && a.date === request.date
   );
 
+  const timeParts = request.requestedTime.includes("-")
+    ? request.requestedTime.split("-").map((s) => s.trim())
+    : [request.requestedTime.trim()];
+  const reqIn = timeParts[0] || request.requestedTime;
+  const reqOut = timeParts[1] || timeParts[0] || request.requestedTime;
+
+  const { originalFirstIn, originalLastOut, originalStatus } = (() => {
+    if (request.originalStatus !== undefined) {
+      return {
+        originalFirstIn: request.originalFirstIn ?? null,
+        originalLastOut: request.originalLastOut ?? null,
+        originalStatus: request.originalStatus,
+      };
+    }
+
+    if (request.status === "APPROVED" && existingRecord) {
+      const rawIns = existingRecord.punches.filter((p) => p.type === "IN");
+      const rawOuts = existingRecord.punches.filter((p) => p.type === "OUT");
+
+      let origIn: string | null = existingRecord.firstIn;
+      let origOut: string | null = existingRecord.lastOut;
+
+      if (request.missingPunchType === "IN" || request.missingPunchType === "BOTH") {
+        const preIn = rawIns.find((p) => p.time !== reqIn);
+        origIn = preIn ? preIn.time : (existingRecord.firstIn === reqIn || request.missingPunchType === "BOTH" ? null : existingRecord.firstIn);
+      }
+      if (request.missingPunchType === "OUT" || request.missingPunchType === "BOTH") {
+        const preOut = [...rawOuts].reverse().find((p) => p.time !== reqOut);
+        origOut = preOut ? preOut.time : (existingRecord.lastOut === reqOut || request.missingPunchType === "BOTH" ? null : existingRecord.lastOut);
+      }
+
+      const origStatus = !origIn || !origOut ? "ABSENT" : existingRecord.status;
+      return {
+        originalFirstIn: origIn,
+        originalLastOut: origOut,
+        originalStatus: origStatus,
+      };
+    }
+
+    return {
+      originalFirstIn: existingRecord?.firstIn ?? null,
+      originalLastOut: existingRecord?.lastOut ?? null,
+      originalStatus: existingRecord?.status || "ABSENT",
+    };
+  })();
+
+  const isInChanged = request.missingPunchType === "IN" || request.missingPunchType === "BOTH";
+  const isOutChanged = request.missingPunchType === "OUT" || request.missingPunchType === "BOTH";
+  const adjustedFirstIn = isInChanged ? reqIn : originalFirstIn;
+  const adjustedLastOut = isOutChanged ? reqOut : originalLastOut;
+
   // Self-approval guard: Managers/Approvers cannot approve their own requests
   const isSelfRequest = requester?.id === user?.employeeId || requester?.employeeCode === user?.employeeId;
 
@@ -162,29 +213,33 @@ export function ApprovalDetailsModal({
               <div className="flex justify-between">
                 <span className="text-gray-500">First In:</span>
                 <span className="font-mono font-semibold text-gray-900">
-                  {existingRecord?.firstIn ? formatTime(existingRecord.firstIn) : "--:-- (Missing)"}
+                  {originalFirstIn ? formatTime(originalFirstIn) : "--:-- (Missing)"}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Last Out:</span>
                 <span className="font-mono font-semibold text-gray-900">
-                  {existingRecord?.lastOut ? formatTime(existingRecord.lastOut) : "--:-- (Missing)"}
+                  {originalLastOut ? formatTime(originalLastOut) : "--:-- (Missing)"}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Status:</span>
-                <span className="font-semibold text-gray-700">{existingRecord?.status || "ABSENT"}</span>
+                <span className="font-semibold text-gray-700">
+                  {originalStatus}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Proposed Correction */}
+          {/* Proposed / Applied Correction */}
           <div className="p-3.5 bg-emerald-50/40 rounded-xl border border-emerald-200/80 shadow-xs space-y-2">
             <div className="flex items-center justify-between border-b border-emerald-200/50 pb-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                Requested Adjustment
+                {request.status === "APPROVED" ? "Applied Adjustment" : "Requested Adjustment"}
               </span>
-              <Badge variant="success" size="sm">Correction</Badge>
+              <Badge variant={request.status === "REJECTED" ? "danger" : "success"} size="sm">
+                {request.status === "APPROVED" ? "Changed" : request.status === "REJECTED" ? "Rejected" : "Correction"}
+              </Badge>
             </div>
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between">
@@ -198,14 +253,26 @@ export function ApprovalDetailsModal({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600">Requested Time:</span>
-                <span className="font-mono font-bold text-emerald-700">
-                  {formatTime(request.requestedTime)}
+                <span className="text-gray-600">First In:</span>
+                <span className={`font-mono ${isInChanged ? "font-bold text-emerald-700" : "font-medium text-gray-700"}`}>
+                  {adjustedFirstIn ? formatTime(adjustedFirstIn) : "--:--"}
+                  {isInChanged ? " (Updated)" : ""}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600">Calculated Status:</span>
-                <span className="font-semibold text-emerald-800">PRESENT (Regularized)</span>
+                <span className="text-gray-600">Last Out:</span>
+                <span className={`font-mono ${isOutChanged ? "font-bold text-emerald-700" : "font-medium text-gray-700"}`}>
+                  {adjustedLastOut ? formatTime(adjustedLastOut) : "--:--"}
+                  {isOutChanged ? " (Updated)" : ""}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-600">
+                  {request.status === "APPROVED" ? "Updated Status:" : "Calculated Status:"}
+                </span>
+                <span className={`font-semibold ${request.status === "REJECTED" ? "text-rose-700" : "text-emerald-800"}`}>
+                  {request.status === "REJECTED" ? `${originalStatus} (Unchanged)` : "PRESENT (Regularized)"}
+                </span>
               </div>
             </div>
           </div>

@@ -245,6 +245,9 @@ export interface AttendanceRegularization {
   approvedBy?: string;
   appliedDate: string;
   comments?: string;
+  originalFirstIn?: string | null;
+  originalLastOut?: string | null;
+  originalStatus?: AttendanceStatus;
 }
 
 export interface Shift {

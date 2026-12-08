@@ -54,6 +54,54 @@ interface StoredGeoSelfiePunch {
   punch: PunchLog;
 }
 
+interface RegularizationSnapshot {
+  originalFirstIn: string | null;
+  originalLastOut: string | null;
+  originalStatus: AttendanceStatus;
+}
+
+function getRegSnapshotMap(): Record<string, RegularizationSnapshot> {
+  return storage.get<Record<string, RegularizationSnapshot>>(
+    STORAGE_KEYS.REGULARIZATION_SNAPSHOTS,
+    {}
+  );
+}
+
+function saveRegSnapshot(
+  regId: string,
+  employeeId: string,
+  date: string,
+  snapshot: RegularizationSnapshot
+): void {
+  const map = getRegSnapshotMap();
+  const next = {
+    ...map,
+    [regId]: snapshot,
+  };
+  const dateKey = `${employeeId}::${date}`;
+  if (!next[dateKey]) {
+    next[dateKey] = snapshot;
+  }
+  storage.set(STORAGE_KEYS.REGULARIZATION_SNAPSHOTS, next);
+}
+
+function mergeRegSnapshots(
+  regs: AttendanceRegularization[]
+): AttendanceRegularization[] {
+  const map = getRegSnapshotMap();
+  return regs.map((reg) => {
+    if (reg.originalStatus !== undefined) return reg;
+    const snap = map[reg.id] || map[`${reg.employeeId}::${reg.date}`];
+    if (!snap) return reg;
+    return {
+      ...reg,
+      originalFirstIn: snap.originalFirstIn,
+      originalLastOut: snap.originalLastOut,
+      originalStatus: snap.originalStatus,
+    };
+  });
+}
+
 function timeStrToMinutes(timeStr: string): number {
   const [h, m] = timeStr.split(":").map(Number);
   return (h || 0) * 60 + (m || 0);
@@ -270,7 +318,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return geoEntries.length > 0 ? mergeGeoSelfieEntries(base, cachedEmployees, cachedShifts, geoEntries) : base;
   });
   const [regularizations, setRegularizations] = useState<AttendanceRegularization[]>(() =>
-    storage.get(STORAGE_KEYS.REGULARIZATIONS, [])
+    mergeRegSnapshots(storage.get(STORAGE_KEYS.REGULARIZATIONS, []))
   );
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>(() => storage.get(STORAGE_KEYS.LEAVE_TYPES, []));
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(() => storage.get(STORAGE_KEYS.LEAVE_REQUESTS, []));
@@ -410,8 +458,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
           setAttendance(mergedAttendance);
           storage.set(STORAGE_KEYS.ATTENDANCE, mergedAttendance);
-          setRegularizations(attData.regularizations || []);
-          storage.set(STORAGE_KEYS.REGULARIZATIONS, attData.regularizations || []);
+          const mergedRegs = mergeRegSnapshots(attData.regularizations || []);
+          setRegularizations(mergedRegs);
+          storage.set(STORAGE_KEYS.REGULARIZATIONS, mergedRegs);
           setLeaveTypes(leaveData.leaveTypes || []);
           storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes || []);
           setLeaveRequests(leaveData.leaveRequests || []);
@@ -1045,9 +1094,27 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // --- ATTENDANCE REGULARIZATION ---
   const applyRegularization = useCallback(
     (data: Omit<AttendanceRegularization, "id" | "appliedDate" | "status">) => {
+      const existingAtt = attendance.find(
+        (a) => a.employeeId === data.employeeId && a.date === data.date
+      );
+      const snapshot: RegularizationSnapshot = {
+        originalFirstIn:
+          data.originalFirstIn !== undefined
+            ? data.originalFirstIn
+            : (existingAtt?.firstIn ?? null),
+        originalLastOut:
+          data.originalLastOut !== undefined
+            ? data.originalLastOut
+            : (existingAtt?.lastOut ?? null),
+        originalStatus: data.originalStatus ?? existingAtt?.status ?? "ABSENT",
+      };
+
       const newId = `reg-${Date.now()}`;
+      saveRegSnapshot(newId, data.employeeId, data.date, snapshot);
+
       const newReg: AttendanceRegularization = {
         ...data,
+        ...snapshot,
         id: newId,
         status: "PENDING",
         appliedDate: new Date().toISOString().split("T")[0],
@@ -1059,18 +1126,32 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       toast.success("Attendance regularization request submitted!");
       void apiRequest<AttendanceRegularization>("/attendance/regularizations", {
         method: "POST",
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          employeeId: data.employeeId,
+          date: data.date,
+          missingPunchType: data.missingPunchType,
+          requestedTime: data.requestedTime,
+          reason: data.reason,
+        }),
       })
         .then((created) => {
+          saveRegSnapshot(created.id, created.employeeId, created.date, snapshot);
+          const createdWithSnapshot: AttendanceRegularization = {
+            ...created,
+            ...snapshot,
+          };
           setRegularizations((prev) => {
-            const next = [created, ...prev.filter((r) => r.id !== newId && r.id !== created.id)];
+            const next = [
+              createdWithSnapshot,
+              ...prev.filter((r) => r.id !== newId && r.id !== created.id),
+            ];
             storage.set(STORAGE_KEYS.REGULARIZATIONS, next);
             return next;
           });
         })
         .catch(() => {});
     },
-    [regularizations, toast]
+    [attendance, regularizations, toast]
   );
 
   const approveRegularization = useCallback(
@@ -1084,25 +1165,95 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      const existingAtt = attendance.find(
+        (a) => a.employeeId === reg.employeeId && a.date === reg.date
+      );
+      const snapshot: RegularizationSnapshot =
+        reg.originalStatus !== undefined
+          ? {
+              originalFirstIn: reg.originalFirstIn ?? null,
+              originalLastOut: reg.originalLastOut ?? null,
+              originalStatus: reg.originalStatus,
+            }
+          : {
+              originalFirstIn: existingAtt?.firstIn ?? null,
+              originalLastOut: existingAtt?.lastOut ?? null,
+              originalStatus: existingAtt?.status ?? "ABSENT",
+            };
+      saveRegSnapshot(reg.id, reg.employeeId, reg.date, snapshot);
+
       const updatedRegs = regularizations.map((r) =>
-        r.id === id ? { ...r, status: "APPROVED" as const, approvedBy: user?.name || "Manager" } : r
+        r.id === id
+          ? {
+              ...r,
+              ...snapshot,
+              status: "APPROVED" as const,
+              approvedBy: user?.name || "Manager",
+            }
+          : r
       );
       storage.set(STORAGE_KEYS.REGULARIZATIONS, updatedRegs);
       setRegularizations(updatedRegs);
 
-      // Update the attendance record
-      const updatedAtt = attendance.map((a) => {
-        if (a.employeeId === reg.employeeId && a.date === reg.date) {
-          return {
-            ...a,
-            status: "PRESENT" as const,
-            lateMinutes: 0,
-            firstIn: reg.missingPunchType === "IN" || reg.missingPunchType === "BOTH" ? reg.requestedTime : a.firstIn,
-            lastOut: reg.missingPunchType === "OUT" ? reg.requestedTime : a.lastOut,
-          };
-        }
-        return a;
-      });
+      // Parse requested time (supports single "HH:mm" or range "HH:mm - HH:mm" for BOTH)
+      const timeParts = reg.requestedTime.includes("-")
+        ? reg.requestedTime.split("-").map((s) => s.trim())
+        : [reg.requestedTime.trim()];
+      const reqIn = timeParts[0] || reg.requestedTime;
+      const reqOut = timeParts[1] || timeParts[0] || reg.requestedTime;
+
+      const computeUpdatedTimes = (a?: AttendanceRecord) => {
+        const nextFirstIn =
+          reg.missingPunchType === "IN" || reg.missingPunchType === "BOTH"
+            ? reqIn
+            : (a?.firstIn ?? null);
+        const nextLastOut =
+          reg.missingPunchType === "OUT" || reg.missingPunchType === "BOTH"
+            ? reqOut
+            : (a?.lastOut ?? null);
+        const nextWorkingHours =
+          nextFirstIn && nextLastOut
+            ? calculateHours(nextFirstIn, nextLastOut)
+            : (a?.workingHours ?? 0);
+        return { nextFirstIn, nextLastOut, nextWorkingHours };
+      };
+
+      // Update existing attendance record or create one if the day was missing
+      const updatedAtt = existingAtt
+        ? attendance.map((a) => {
+            if (a.employeeId === reg.employeeId && a.date === reg.date) {
+              const { nextFirstIn, nextLastOut, nextWorkingHours } = computeUpdatedTimes(a);
+              return {
+                ...a,
+                status: "PRESENT" as const,
+                lateMinutes: 0,
+                firstIn: nextFirstIn,
+                lastOut: nextLastOut,
+                workingHours: nextWorkingHours,
+                regularizationId: reg.id,
+              };
+            }
+            return a;
+          })
+        : [
+            (() => {
+              const { nextFirstIn, nextLastOut, nextWorkingHours } = computeUpdatedTimes();
+              return {
+                id: `att-${reg.date}-${reg.employeeId}`,
+                employeeId: reg.employeeId,
+                date: reg.date,
+                shiftId: shifts[0]?.id || "shift-gen",
+                firstIn: nextFirstIn,
+                lastOut: nextLastOut,
+                workingHours: nextWorkingHours,
+                lateMinutes: 0,
+                status: "PRESENT" as const,
+                punches: [],
+                regularizationId: reg.id,
+              };
+            })(),
+            ...attendance,
+          ];
       storage.set(STORAGE_KEYS.ATTENDANCE, updatedAtt);
       setAttendance(updatedAtt);
 
@@ -1112,7 +1263,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         body: JSON.stringify({ decision: "APPROVED" }),
       }).catch(() => {});
     },
-    [regularizations, attendance, user, toast]
+    [regularizations, attendance, shifts, user, toast]
   );
 
   const rejectRegularization = useCallback(

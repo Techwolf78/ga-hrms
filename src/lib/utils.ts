@@ -59,8 +59,15 @@ export function formatDate(dateString: string | undefined): string {
 export function formatTime(timeStr: string | null | undefined): string {
   if (!timeStr) return "--:--";
   try {
+    if (timeStr.includes("-") && timeStr.includes(":")) {
+      const parts = timeStr.split("-").map((part) => part.trim());
+      if (parts.length === 2 && parts[0].includes(":") && parts[1].includes(":")) {
+        return `${formatTime(parts[0])} – ${formatTime(parts[1])}`;
+      }
+    }
     if (timeStr.includes(":")) {
       const [h, m] = timeStr.split(":").map(Number);
+      if (isNaN(h) || isNaN(m)) return timeStr;
       const period = h >= 12 ? "PM" : "AM";
       const displayHours = h % 12 || 12;
       return `${String(displayHours).padStart(2, "0")}:${String(m).padStart(2, "0")} ${period}`;

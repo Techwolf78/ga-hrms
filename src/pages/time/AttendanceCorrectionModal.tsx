@@ -250,6 +250,9 @@ export function AttendanceCorrectionModal({
         missingPunchType: missingType,
         requestedTime: timeValue,
         reason: reason.trim(),
+        originalFirstIn: currentRecord?.firstIn ?? null,
+        originalLastOut: currentRecord?.lastOut ?? null,
+        originalStatus: currentRecord?.status ?? "ABSENT",
       });
 
       if (attachment) {
