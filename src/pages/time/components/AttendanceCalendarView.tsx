@@ -378,9 +378,7 @@ export function AttendanceCalendarView({
                 cellBg = "bg-purple-50/25";
                 if (approvedLeave) {
                   statusLabel = approvedLeave.isHalfDay
-                    ? status === "PRESENT" || status === "LATE"
-                      ? `PR | ${approvedLeave.code}`
-                      : `${approvedLeave.code} | AB`
+                    ? `${approvedLeave.code} | AB`
                     : `${approvedLeave.code} | ${approvedLeave.code}`;
                 } else {
                   statusLabel = "On Leave";
