@@ -96,6 +96,59 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
 
   const projectedBalance = availableQuota - requestedDays;
 
+  const dateAvailability = useMemo(() => {
+    const effectiveTo = duration === "FULL_DAY" ? toDate : fromDate;
+    const overlapping = leaveRequests.filter(
+      (l) =>
+        l.employeeId === employeeId &&
+        l.status !== "REJECTED" &&
+        l.fromDate <= effectiveTo &&
+        l.toDate >= fromDate
+    );
+
+    const hasFullDay = overlapping.some((l) => !l.isHalfDay);
+    const hasFirstHalf = overlapping.some((l) => l.isHalfDay && l.halfDaySession === "MORNING");
+    const hasSecondHalf = overlapping.some((l) => l.isHalfDay && l.halfDaySession === "AFTERNOON");
+
+    const canApplyFullDay = !hasFullDay && !hasFirstHalf && !hasSecondHalf;
+    const canApplyFirstHalf = !hasFullDay && !hasFirstHalf;
+    const canApplySecondHalf = !hasFullDay && !hasSecondHalf;
+    const isFullyBlocked = !canApplyFullDay && !canApplyFirstHalf && !canApplySecondHalf;
+
+    let notice = "";
+    if (isFullyBlocked) {
+      notice = "Leave already applied for this date (Pending/Approved).";
+    } else if (hasFirstHalf && !hasSecondHalf) {
+      notice = "First Half already applied — only Second Half is available.";
+    } else if (hasSecondHalf && !hasFirstHalf) {
+      notice = "Second Half already applied — only First Half is available.";
+    }
+
+    return {
+      canApplyFullDay,
+      canApplyFirstHalf,
+      canApplySecondHalf,
+      isFullyBlocked,
+      notice,
+    };
+  }, [leaveRequests, employeeId, fromDate, toDate, duration]);
+
+  useEffect(() => {
+    if (duration === "FULL_DAY" && !dateAvailability.canApplyFullDay) {
+      if (dateAvailability.canApplySecondHalf) {
+        setDuration("SECOND_HALF");
+        setToDate(fromDate);
+      } else if (dateAvailability.canApplyFirstHalf) {
+        setDuration("FIRST_HALF");
+        setToDate(fromDate);
+      }
+    } else if (duration === "FIRST_HALF" && !dateAvailability.canApplyFirstHalf && dateAvailability.canApplySecondHalf) {
+      setDuration("SECOND_HALF");
+    } else if (duration === "SECOND_HALF" && !dateAvailability.canApplySecondHalf && dateAvailability.canApplyFirstHalf) {
+      setDuration("FIRST_HALF");
+    }
+  }, [dateAvailability, duration, fromDate]);
+
   const isDirty = useMemo(() => {
     return reason.trim().length > 0 || attachment !== null || fromDate !== todayStr || duration !== "FULL_DAY";
   }, [reason, attachment, fromDate, duration, todayStr]);
@@ -164,6 +217,20 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (dateAvailability.isFullyBlocked) {
+      setErrorMessage("Leave already applied for this date.");
+      return;
+    }
+
+    if (
+      (duration === "FULL_DAY" && !dateAvailability.canApplyFullDay) ||
+      (duration === "FIRST_HALF" && !dateAvailability.canApplyFirstHalf) ||
+      (duration === "SECOND_HALF" && !dateAvailability.canApplySecondHalf)
+    ) {
+      setErrorMessage(dateAvailability.notice || "Selected leave duration is not available for this date.");
+      return;
+    }
 
     if (!reason.trim()) {
       setErrorMessage("Please enter a brief reason for your leave.");
@@ -299,41 +366,55 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             <div className="grid grid-cols-3 p-1 bg-[#F0F4F8] rounded-xl gap-1 text-xs">
               <button
                 type="button"
+                disabled={!dateAvailability.canApplyFullDay}
                 onClick={() => handleDurationChange("FULL_DAY")}
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
-                  duration === "FULL_DAY"
-                    ? "bg-white text-[#111312] shadow-xs font-bold"
-                    : "text-[#697586] hover:text-[#1B2430]"
+                  !dateAvailability.canApplyFullDay
+                    ? "opacity-40 cursor-not-allowed text-[#697586]"
+                    : duration === "FULL_DAY"
+                      ? "bg-white text-[#111312] shadow-xs font-bold"
+                      : "text-[#697586] hover:text-[#1B2430]"
                 )}
               >
                 Full Day
               </button>
               <button
                 type="button"
+                disabled={!dateAvailability.canApplyFirstHalf}
                 onClick={() => handleDurationChange("FIRST_HALF")}
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
-                  duration === "FIRST_HALF"
-                    ? "bg-white text-[#111312] shadow-xs font-bold"
-                    : "text-[#697586] hover:text-[#1B2430]"
+                  !dateAvailability.canApplyFirstHalf
+                    ? "opacity-40 cursor-not-allowed text-[#697586]"
+                    : duration === "FIRST_HALF"
+                      ? "bg-white text-[#111312] shadow-xs font-bold"
+                      : "text-[#697586] hover:text-[#1B2430]"
                 )}
               >
                 First Half
               </button>
               <button
                 type="button"
+                disabled={!dateAvailability.canApplySecondHalf}
                 onClick={() => handleDurationChange("SECOND_HALF")}
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
-                  duration === "SECOND_HALF"
-                    ? "bg-white text-[#111312] shadow-xs font-bold"
-                    : "text-[#697586] hover:text-[#1B2430]"
+                  !dateAvailability.canApplySecondHalf
+                    ? "opacity-40 cursor-not-allowed text-[#697586]"
+                    : duration === "SECOND_HALF"
+                      ? "bg-white text-[#111312] shadow-xs font-bold"
+                      : "text-[#697586] hover:text-[#1B2430]"
                 )}
               >
                 Second Half
               </button>
             </div>
+            {dateAvailability.notice && (
+              <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                {dateAvailability.notice}
+              </p>
+            )}
           </div>
 
           {/* Dates */}
