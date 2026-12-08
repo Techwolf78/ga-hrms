@@ -32,7 +32,7 @@ import { ImportAttendanceLogsModal } from "./components/ImportAttendanceLogsModa
 import { apiRequest } from "../../lib/apiClient";
 
 export function AttendancePage() {
-  const { employees, regularizations } = useHrms();
+  const { employees, regularizations, attendance, isAttendanceLoading } = useHrms();
   const { user } = useAuth();
 
   const role = user?.role || "SUPER_ADMIN";
@@ -375,6 +375,14 @@ export function AttendancePage() {
       </div>
 
       {/* View Switcher based on active navigation tab */}
+      {isAttendanceLoading && attendance.length === 0 ? (
+        <div className="bg-white rounded-card border border-surface-border p-12 flex flex-col items-center justify-center gap-3 text-center">
+          <div className="w-7 h-7 rounded-full border-2 border-[#111312] border-t-transparent animate-spin" />
+          <p className="text-sm font-medium text-text-primary">Loading attendance records...</p>
+          <p className="text-xs text-text-muted">Fetching latest punches and shift data from the server.</p>
+        </div>
+      ) : (
+        <>
       {/* 1. Personal Attendance Experience (Available to HR Admin, Manager, and Employee) */}
       {activeNavTab === "MY_ATTENDANCE" && (
         <EmployeeAttendanceView
@@ -602,6 +610,9 @@ export function AttendancePage() {
       </Modal>
 
       {/* Attendance Correction Modal (USD-06 / USD-07) */}
+        </>
+      )}
+
       <AttendanceCorrectionModal
         isOpen={isCorrectionOpen}
         onClose={() => {

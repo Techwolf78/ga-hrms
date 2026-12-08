@@ -201,6 +201,7 @@ interface HrmsContextType {
   designations: Designation[];
   branches: Branch[];
   attendance: AttendanceRecord[];
+  isAttendanceLoading: boolean;
   regularizations: AttendanceRegularization[];
   leaveTypes: LeaveType[];
   leaveRequests: LeaveRequest[];
@@ -322,6 +323,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>(() => storage.get(STORAGE_KEYS.LEAVE_TYPES, []));
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(() => storage.get(STORAGE_KEYS.LEAVE_REQUESTS, []));
+  const [isAttendanceLoading, setIsAttendanceLoading] = useState<boolean>(true);
   const [holidays, setHolidays] = useState<Holiday[]>(() => storage.get(STORAGE_KEYS.HOLIDAYS, []));
   const [shifts, setShifts] = useState<Shift[]>(() => storage.get(STORAGE_KEYS.SHIFTS, []));
   const [salaryStructures, setSalaryStructures] = useState<SalaryStructure[]>(() =>
@@ -394,6 +396,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch {
         // Backend offline or unauthenticated
+      } finally {
+        if (!cancelled) setIsAttendanceLoading(false);
       }
 
       try {
@@ -409,6 +413,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch {
         // Backend offline or unauthenticated
+      } finally {
+        if (!cancelled) setIsAttendanceLoading(false);
       }
 
       try {
@@ -433,6 +439,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch {
         // Backend offline or unauthenticated
+      } finally {
+        if (!cancelled) setIsAttendanceLoading(false);
       }
 
       try {
@@ -470,6 +478,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch {
         // Backend offline or unauthenticated
+      } finally {
+        if (!cancelled) setIsAttendanceLoading(false);
       }
 
       try {
@@ -488,6 +498,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch {
         // Backend offline or unauthenticated
+      } finally {
+        if (!cancelled) setIsAttendanceLoading(false);
       }
 
       try {
@@ -504,6 +516,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch {
         // Backend offline or unauthenticated
+      } finally {
+        if (!cancelled) setIsAttendanceLoading(false);
       }
 
       try {
@@ -2482,6 +2496,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       designations,
       branches,
       attendance,
+      isAttendanceLoading,
       regularizations,
       leaveTypes,
       leaveRequests,
@@ -2570,6 +2585,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       designations,
       branches,
       attendance,
+      isAttendanceLoading,
       regularizations,
       leaveTypes,
       leaveRequests,
