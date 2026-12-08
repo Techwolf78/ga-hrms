@@ -345,6 +345,10 @@ export function AttendanceCalendarView({
                 cellBg = "bg-rose-50/20";
                 statusLabel = "Absent";
                 statusBadgeClass = "text-rose-700 bg-rose-50 border border-rose-200";
+              } else if (status === "LEAVE") {
+                cellBg = "bg-purple-50/25";
+                statusLabel = "On Leave";
+                statusBadgeClass = "text-purple-700 bg-purple-50 border border-purple-200 font-medium";
               } else if (status === "WEEK_OFF") {
                 cellBg = "bg-surface-subtle/35";
                 statusLabel = "Week Off";

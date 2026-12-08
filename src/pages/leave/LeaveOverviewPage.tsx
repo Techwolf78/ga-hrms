@@ -219,7 +219,10 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {myBalances.slice(0, 4).map((policy) => {
-                const percentAvailable = Math.round((policy.available / policy.allocated) * 100);
+                const percentAvailable =
+                  policy.allocated > 0
+                    ? Math.round((policy.available / policy.allocated) * 100)
+                    : 0;
                 return (
                   <div
                     key={policy.id}
