@@ -14,6 +14,7 @@ import {
   Camera,
   ExternalLink,
   Upload,
+  RefreshCw,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -28,6 +29,7 @@ import { ManagerAttendanceView } from "./components/ManagerAttendanceView";
 import { AdminAttendanceView } from "./components/AdminAttendanceView";
 import { GeoSelfieAttendanceView } from "./components/GeoSelfieAttendanceView";
 import { ImportAttendanceLogsModal } from "./components/ImportAttendanceLogsModal";
+import { apiRequest } from "../../lib/apiClient";
 
 export function AttendancePage() {
   const { employees, regularizations } = useHrms();
@@ -63,6 +65,17 @@ export function AttendancePage() {
   // Correction / Regularization modal
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isRecalculating, setIsRecalculating] = useState(false);
+
+  const handleRecalculate = async () => {
+    setIsRecalculating(true);
+    try {
+      await apiRequest("/attendance/recalculate", { method: "POST" });
+      window.location.reload();
+    } finally {
+      setIsRecalculating(false);
+    }
+  };
   const [correctionRecord, setCorrectionRecord] = useState<AttendanceRecord | null>(null);
   const [prefillDate, setPrefillDate] = useState<string | undefined>(undefined);
   const [prefillEmployeeId, setPrefillEmployeeId] = useState<string | undefined>(undefined);
@@ -298,14 +311,25 @@ export function AttendancePage() {
 
           {/* Primary Action Button */}
           {(role === "SUPER_ADMIN" || role === "HR_ADMIN") && (
-            <Button
-              onClick={() => setIsImportOpen(true)}
-              variant="outline"
-              size="md"
-              leftIcon={<Upload className="w-3.5 h-3.5" />}
-            >
-              Import Logs
-            </Button>
+            <>
+              <Button
+                onClick={handleRecalculate}
+                variant="outline"
+                size="md"
+                disabled={isRecalculating}
+                leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isRecalculating ? "animate-spin" : ""}`} />}
+              >
+                {isRecalculating ? "Recalculating..." : "Recalculate Status"}
+              </Button>
+              <Button
+                onClick={() => setIsImportOpen(true)}
+                variant="outline"
+                size="md"
+                leftIcon={<Upload className="w-3.5 h-3.5" />}
+              >
+                Import Logs
+              </Button>
+            </>
           )}
           <Button
             onClick={() => handleOpenCorrection()}
