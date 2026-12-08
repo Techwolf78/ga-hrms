@@ -6,6 +6,8 @@ import {
   ClockAlert,
 } from "lucide-react";
 import { AttendanceRecord, Shift, Holiday, AttendanceRegularization } from "../../../types/hrms";
+import { useHrms } from "../../../lib/hrmsContext";
+import { useAuth } from "../../../lib/authContext";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { formatDate, formatTime } from "../../../lib/utils";
@@ -35,6 +37,32 @@ export function AttendanceCalendarView({
   isCheckedOut = false,
   onPunch,
 }: AttendanceCalendarViewProps) {
+  const { leaveRequests, leaveTypes, employees } = useHrms();
+  const { user } = useAuth();
+
+  const approvedLeaveMap = useMemo(() => {
+    const map = new Map<string, { code: string; isHalfDay: boolean }>();
+    const emp = employees.find(
+      (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId
+    );
+    const myIds = new Set(
+      [user?.employeeId, emp?.id, emp?.employeeCode].filter(Boolean) as string[]
+    );
+    const typeCodeById = new Map(leaveTypes.map((lt) => [lt.id, lt.code]));
+
+    for (const lr of leaveRequests) {
+      if (lr.status !== "APPROVED" || !myIds.has(lr.employeeId)) continue;
+      const code = (typeCodeById.get(lr.leaveTypeId) || "LV").toUpperCase();
+      const isHalfDay = lr.days === 0.5;
+      const cur = new Date(lr.fromDate);
+      const end = new Date(lr.toDate);
+      while (cur <= end) {
+        map.set(cur.toISOString().slice(0, 10), { code, isHalfDay });
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+    return map;
+  }, [leaveRequests, leaveTypes, employees, user?.employeeId]);
   // Calendar Navigation: default to currentDate's month/year
   const initialDateParts = useMemo(() => {
     const parsed = new Date(`${currentDate}T00:00:00`);
@@ -321,6 +349,7 @@ export function AttendanceCalendarView({
               let statusLabel = "";
               let statusBadgeClass = "text-text-muted";
 
+              const approvedLeave = approvedLeaveMap.get(cell.dateStr);
               if (cell.holiday) {
                 cellBg = "bg-blue-50/20";
                 statusLabel = cell.holiday.name;
@@ -345,9 +374,17 @@ export function AttendanceCalendarView({
                 cellBg = "bg-rose-50/20";
                 statusLabel = "Absent";
                 statusBadgeClass = "text-rose-700 bg-rose-50 border border-rose-200";
-              } else if (status === "LEAVE") {
+              } else if (status === "LEAVE" || approvedLeave) {
                 cellBg = "bg-purple-50/25";
-                statusLabel = "On Leave";
+                if (approvedLeave) {
+                  statusLabel = approvedLeave.isHalfDay
+                    ? status === "PRESENT" || status === "LATE"
+                      ? `PR | ${approvedLeave.code}`
+                      : `${approvedLeave.code} | AB`
+                    : `${approvedLeave.code} | ${approvedLeave.code}`;
+                } else {
+                  statusLabel = "On Leave";
+                }
                 statusBadgeClass = "text-purple-700 bg-purple-50 border border-purple-200 font-medium";
               } else if (status === "WEEK_OFF") {
                 cellBg = "bg-surface-subtle/35";
