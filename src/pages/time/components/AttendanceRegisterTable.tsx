@@ -61,7 +61,7 @@ export function AttendanceRegisterTable({
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 12;
+  const [pageSize, setPageSize] = useState(20);
 
   // Filter records
   const filteredRecords = useMemo(() => {
@@ -514,7 +514,24 @@ export function AttendanceRegisterTable({
             Showing {(currentPage - 1) * pageSize + 1}–
             {Math.min(currentPage * pageSize, sortedRecords.length)} of {sortedRecords.length}
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-text-muted">Rows:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="text-[11px] bg-white border border-surface-border rounded px-1.5 py-0.5 text-text-primary focus:outline-none"
+              >
+                <option value={12}>12</option>
+                <option value={20}>20</option>
+                <option value={40}>40</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-1">
             <button
               disabled={currentPage === 1}
               onClick={() => setCurrentPage(currentPage - 1)}
@@ -534,6 +551,7 @@ export function AttendanceRegisterTable({
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
+            </div>
           </div>
         </div>
       )}
