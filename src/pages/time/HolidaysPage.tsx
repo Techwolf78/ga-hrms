@@ -151,14 +151,15 @@ export function HolidaysPage() {
         setBulkError("JSON must be a non-empty array of holiday objects.");
         return;
       }
-      const allBranchIds = branches.map((b) => b.id);
+      const fallbackBranchIds =
+        formBranchIds.length > 0 ? formBranchIds : branches.map((b) => b.id);
       let createdCount = 0;
       for (const item of parsed) {
         if (!item?.name || !item?.date) continue;
         const branchIds =
           Array.isArray(item.applicableBranchIds) && item.applicableBranchIds.length > 0
             ? item.applicableBranchIds
-            : allBranchIds;
+            : fallbackBranchIds;
         const res = addHoliday({
           name: String(item.name),
           date: String(item.date),
@@ -541,8 +542,41 @@ export function HolidaysPage() {
                   className="w-full p-3 rounded-xl border border-[#DDE3EA] font-mono text-[11px] text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
                 />
                 <p className="text-[11px] text-[#697586] mt-1">
-                  If <code>applicableBranchIds</code> is omitted, all locations are selected by default.
+                  If <code>applicableBranchIds</code> is omitted in JSON, the selected locations below will be used.
                 </p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[#111312]">
+                    Applicable Locations *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSelectAllBranches}
+                    className="text-[11px] font-medium text-[#1F8476] hover:underline"
+                  >
+                    {formBranchIds.length === branches.length ? "Deselect All" : "Select All"}
+                  </button>
+                </div>
+                <div className="max-h-36 overflow-y-auto border border-[#DDE3EA] rounded-xl p-2.5 space-y-1.5">
+                  {branches.map((b) => (
+                    <label
+                      key={b.id}
+                      className="flex items-center gap-2 text-xs text-[#111312] cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={formBranchIds.includes(b.id)}
+                        onChange={() => handleToggleBranch(b.id)}
+                        className="rounded border-[#DDE3EA] text-[#1F8476]"
+                      />
+                      <span>
+                        {b.name} ({b.city})
+                      </span>
+                    </label>
+                  ))}
+                </div>
               </div>
 
               {bulkError && (

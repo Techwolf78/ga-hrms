@@ -45,7 +45,11 @@ export function isHolidayApplicableToEmployee(
 ): boolean {
   if (!isHolidayPublished(holiday)) return false;
   if (!employee?.branchId) return false;
-  return holiday.applicableBranchIds.includes(employee.branchId);
+  const branchIds =
+    holiday.applicableBranchIds ??
+    (holiday as { applicableBranches?: string[] }).applicableBranches ??
+    [];
+  return branchIds.includes(employee.branchId);
 }
 
 export function getApplicableHolidaysForEmployee(
