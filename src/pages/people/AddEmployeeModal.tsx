@@ -91,12 +91,14 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const [onboardingMode, setOnboardingMode] = useState<"QUICK_INVITE" | "FULL_ASSISTED">("QUICK_INVITE");
 
   // Quick Invite State
+  const [quickSalutation, setQuickSalutation] = useState<string>("");
   const [quickFirstName, setQuickFirstName] = useState("");
   const [quickLastName, setQuickLastName] = useState("");
   const [quickPersonalEmail, setQuickPersonalEmail] = useState("");
   const [quickWorkEmail, setQuickWorkEmail] = useState("");
   const [quickPhone, setQuickPhone] = useState("");
-  const [quickGender, setQuickGender] = useState<Gender>("MALE");
+  const [quickGender, setQuickGender] = useState<string>("");
+  const [quickGenderCustom, setQuickGenderCustom] = useState<string>("");
   const [quickDeptId, setQuickDeptId] = useState(departments[0]?.id || "dept-eng");
   const [quickDesigId, setQuickDesigId] = useState(designations[0]?.id || "desig-sde-2");
   const [quickBranchId, setQuickBranchId] = useState(branches[0]?.id || "branch-pune");
@@ -130,12 +132,13 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
 
     const newEmp = addEmployee({
       employeeCode: "",
+      salutation: quickSalutation as any,
       firstName: quickFirstName.trim(),
       lastName: quickLastName.trim(),
       email: generatedWorkEmail,
       personalEmail: quickPersonalEmail.trim(),
       phone: quickPhone.trim() || "+91 98200 11223",
-      gender: quickGender,
+      gender: quickGender === "Self-describe" ? (quickGenderCustom.trim() || "Self-describe") : quickGender,
       dob: "1998-05-15",
       avatar: quickGender === "FEMALE"
         ? "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80"
@@ -199,11 +202,13 @@ HR Operations`;
   const [offerDeclined, setOfferDeclined] = useState<boolean>(false);
 
   // --- STEP 2: PERSONAL & STATUTORY DETAILS ---
+  const [salutation, setSalutation] = useState<string>("");
   const [firstName, setFirstName] = useState("");
   const [middleName, setMiddleName] = useState("");
   const [lastName, setLastName] = useState("");
   const [dob, setDob] = useState("1996-05-15");
-  const [gender, setGender] = useState<Gender>("MALE");
+  const [gender, setGender] = useState<string>("");
+  const [genderCustom, setGenderCustom] = useState<string>("");
   const [maritalStatus, setMaritalStatus] = useState("Single");
   const [personalMobile, setPersonalMobile] = useState("+91 98201 12345");
   const [personalEmail, setPersonalEmail] = useState("ramesh.patil.personal@gmail.com");
@@ -867,7 +872,22 @@ HR Operations`;
                       <span>Candidate Information</span>
                     </h4>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <Select
+                        label="Salutation"
+                        value={quickSalutation}
+                        onChange={(e) => setQuickSalutation(e.target.value)}
+                        options={[
+                          { value: "", label: "Select (Optional)" },
+                          { value: "Mr.", label: "Mr." },
+                          { value: "Mrs.", label: "Mrs." },
+                          { value: "Ms.", label: "Ms." },
+                          { value: "Mx.", label: "Mx." },
+                          { value: "Dr.", label: "Dr." },
+                          { value: "Prof.", label: "Prof." },
+                          { value: "Prefer not to say", label: "Prefer not to say" },
+                        ]}
+                      />
                       <Input
                         label="First Name"
                         value={quickFirstName}
@@ -913,13 +933,24 @@ HR Operations`;
                       <Select
                         label="Gender"
                         value={quickGender}
-                        onChange={(e) => setQuickGender(e.target.value as Gender)}
+                        onChange={(e) => setQuickGender(e.target.value)}
                         options={[
-                          { value: "MALE", label: "Male" },
-                          { value: "FEMALE", label: "Female" },
-                          { value: "OTHER", label: "Other" },
+                          { value: "", label: "Select (Optional)" },
+                          { value: "Male", label: "Male" },
+                          { value: "Female", label: "Female" },
+                          { value: "Non-binary", label: "Non-binary" },
+                          { value: "Prefer not to say", label: "Prefer not to say" },
+                          { value: "Self-describe", label: "Self-describe" },
                         ]}
                       />
+                      {quickGender === "Self-describe" && (
+                        <Input
+                          label="Please specify (Optional)"
+                          value={quickGenderCustom}
+                          onChange={(e) => setQuickGenderCustom(e.target.value)}
+                          placeholder="Self-describe"
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -1241,7 +1272,22 @@ HR Operations`;
                   <Badge variant="neutral" size="sm">Mandatory Step</Badge>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  <Select
+                    label="Salutation"
+                    value={salutation}
+                    onChange={(e) => setSalutation(e.target.value)}
+                    options={[
+                      { value: "", label: "Select (Optional)" },
+                      { value: "Mr.", label: "Mr." },
+                      { value: "Mrs.", label: "Mrs." },
+                      { value: "Ms.", label: "Ms." },
+                      { value: "Mx.", label: "Mx." },
+                      { value: "Dr.", label: "Dr." },
+                      { value: "Prof.", label: "Prof." },
+                      { value: "Prefer not to say", label: "Prefer not to say" },
+                    ]}
+                  />
                   <Input
                     label="First Name *"
                     value={firstName}
@@ -1273,15 +1319,26 @@ HR Operations`;
                   />
 
                   <Select
-                    label="Gender *"
+                    label="Gender"
                     value={gender}
-                    onChange={(e) => setGender(e.target.value as Gender)}
+                    onChange={(e) => setGender(e.target.value)}
                     options={[
-                      { label: "Male", value: "MALE" },
-                      { label: "Female", value: "FEMALE" },
-                      { label: "Other", value: "OTHER" },
+                      { label: "Select (Optional)", value: "" },
+                      { label: "Male", value: "Male" },
+                      { label: "Female", value: "Female" },
+                      { label: "Non-binary", value: "Non-binary" },
+                      { label: "Prefer not to say", value: "Prefer not to say" },
+                      { label: "Self-describe", value: "Self-describe" },
                     ]}
                   />
+                  {gender === "Self-describe" && (
+                    <Input
+                      label="Please specify (Optional)"
+                      value={genderCustom}
+                      onChange={(e) => setGenderCustom(e.target.value)}
+                      placeholder="Self-describe"
+                    />
+                  )}
 
                   <Select
                     label="Marital Status *"

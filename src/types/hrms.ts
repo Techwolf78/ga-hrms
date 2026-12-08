@@ -58,16 +58,33 @@ export interface Designation {
 
 export type EmploymentStatus = 'ACTIVE' | 'PROBATION' | 'NOTICE_PERIOD' | 'RESIGNED' | 'TERMINATED';
 export type EmploymentType = 'FULL_TIME' | 'CONTRACT' | 'INTERN';
+export type SalutationOption =
+  | 'Mr.'
+  | 'Mrs.'
+  | 'Ms.'
+  | 'Mx.'
+  | 'Dr.'
+  | 'Prof.'
+  | 'Prefer not to say';
+
+export type GenderOption =
+  | 'Male'
+  | 'Female'
+  | 'Non-binary'
+  | 'Prefer not to say'
+  | 'Self-describe';
+
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 
 export interface Employee {
   id: string;
   employeeCode: string;
+  salutation?: SalutationOption | '';
   firstName: string;
   lastName: string;
   email: string;
   phone: string;
-  gender: Gender;
+  gender?: Gender | GenderOption | string;
   dob: string;
   avatar: string;
   
