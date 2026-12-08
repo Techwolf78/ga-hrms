@@ -177,7 +177,7 @@ export function DashboardPage({
     (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId,
   );
 
-  const todayStr = "2026-11-20";
+  const todayStr = new Date().toLocaleDateString("en-CA");
   const userTodayAttendance = attendance.find(
     (a) =>
       a.employeeId === (user?.employeeId || currentUserEmployee?.id) &&
@@ -370,7 +370,14 @@ export function DashboardPage({
       >
         <div>
           <p className="text-xs font-medium text-[#68707D] flex items-center gap-2">
-            <span>Friday, 20 November 2026</span>
+            <span>
+              {new Date().toLocaleDateString("en-US", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
             <span className="w-1 h-1 rounded-full bg-[#9AA2AF]" />
             <span className="inline-flex items-center gap-1.5 text-[#3F6212] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#A3E635]" />

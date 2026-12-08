@@ -88,7 +88,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       (l) =>
         directReports.some((dr) => dr.id === l.employeeId || dr.employeeCode === l.employeeId) &&
         l.status === "APPROVED" &&
-        l.fromDate >= "2026-11-20"
+        l.fromDate >= new Date().toLocaleDateString("en-CA")
     );
   }, [leaveRequests, directReports]);
 
@@ -118,7 +118,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   });
 
   const upcomingLeavesCorporate = leaveRequests.filter(
-    (l) => l.status === "APPROVED" && l.fromDate >= "2026-11-20"
+    (l) => l.status === "APPROVED" && l.fromDate >= new Date().toLocaleDateString("en-CA")
   );
 
   // Compute personal balance quota
