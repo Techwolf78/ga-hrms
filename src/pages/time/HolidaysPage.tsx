@@ -82,8 +82,12 @@ export function HolidaysPage() {
             const st: HolidayStatus = h.status ?? "PUBLISHED";
             if (st !== statusFilter) return false;
           }
-          if (locationFilter !== "ALL" && !h.applicableBranchIds.includes(locationFilter)) {
-            return false;
+          if (locationFilter !== "ALL") {
+            const hBranches =
+              h.applicableBranchIds ??
+              (h as { applicableBranches?: string[] }).applicableBranches ??
+              [];
+            if (!hBranches.includes(locationFilter)) return false;
           }
         }
 
@@ -185,7 +189,11 @@ export function HolidaysPage() {
     setFormDate(h.date);
     setFormIsOptional(h.isOptional);
     setFormStatus(h.status ?? "PUBLISHED");
-    setFormBranchIds(h.applicableBranchIds);
+    setFormBranchIds(
+      h.applicableBranchIds ??
+        (h as { applicableBranches?: string[] }).applicableBranches ??
+        []
+    );
     setIsModalOpen(true);
   };
 
@@ -397,7 +405,11 @@ export function HolidaysPage() {
               ) : (
                 visibleHolidays.map((h) => {
                   const published = isHolidayPublished(h);
-                  const branchNames = h.applicableBranchIds
+                  const hBranches =
+                    h.applicableBranchIds ??
+                    (h as { applicableBranches?: string[] }).applicableBranches ??
+                    [];
+                  const branchNames = hBranches
                     .map((id) => branches.find((b) => b.id === id)?.city || id)
                     .join(", ");
 
@@ -423,9 +435,9 @@ export function HolidaysPage() {
                       <td className="py-3.5 px-5 text-xs text-[#697586]">
                         <span className="inline-flex items-center gap-1" title={branchNames}>
                           <MapPin className="w-3.5 h-3.5 shrink-0 text-[#8E9AA7]" />
-                          {h.applicableBranchIds.length === branches.length && branches.length > 0
+                          {hBranches.length === branches.length && branches.length > 0
                             ? "All Pan-India Branches"
-                            : branchNames || `${h.applicableBranchIds.length} Branch(es)`}
+                            : branchNames || `${hBranches.length} Branch(es)`}
                         </span>
                       </td>
                       {isAdmin && (
