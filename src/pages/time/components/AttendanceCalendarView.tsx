@@ -400,7 +400,7 @@ export function AttendanceCalendarView({
                     !cell.isCurrentMonth ? "opacity-30 bg-surface-subtle/20" : ""
                   } ${
                     isSelected
-                      ? "ring-2 ring-[#111312] z-10 shadow-sm bg-white"
+                      ? "ring-2 ring-inset ring-[#111312] z-10 shadow-sm bg-white"
                       : "hover:bg-surface-subtle/60"
                   }`}
                 >
