@@ -20,6 +20,7 @@ import {
   Edit,
   CheckCircle2,
   Lock,
+  Eye,
   EyeOff,
   AlertTriangle,
   Info,
@@ -27,6 +28,8 @@ import {
   Moon,
   UserCheck,
   KeyRound,
+  RefreshCw,
+  Copy,
 } from "lucide-react";
 import { apiRequest } from "../../lib/apiClient";
 import { useHrms } from "../../lib/hrmsContext";
@@ -55,10 +58,50 @@ export function EmployeeProfilePage() {
   }, [isDark]);
 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isAdminResetModalOpen, setIsAdminResetModalOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const renderEyeToggle = (visible: boolean, onToggle: () => void, label: string) => (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={visible ? `Hide ${label}` : `Show ${label}`}
+      className="text-[#697586] hover:text-[#1B2430] transition-colors focus:outline-none"
+    >
+      {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+    </button>
+  );
+
+  const getPasswordStrength = (pw: string) => {
+    if (!pw) return null;
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+    if (/\d/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+    if (pw.length < 8) return { label: "Too short (min 8 chars)", color: "bg-[#C62828]", text: "text-[#C62828]", width: "w-1/4" };
+    if (score <= 2) return { label: "Fair", color: "bg-amber-500", text: "text-amber-600", width: "w-2/4" };
+    if (score === 3) return { label: "Good", color: "bg-[#1F8476]", text: "text-[#1F8476]", width: "w-3/4" };
+    return { label: "Strong", color: "bg-emerald-600", text: "text-emerald-600", width: "w-full" };
+  };
+
+  const generateTempPassword = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
+    let pwd = "";
+    for (let i = 0; i < 12; i++) {
+      pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setNewPassword(pwd);
+    setConfirmPassword(pwd);
+    setShowNewPassword(true);
+    setShowConfirmPassword(true);
+  };
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -306,6 +349,9 @@ export function EmployeeProfilePage() {
                   setCurrentPassword("");
                   setNewPassword("");
                   setConfirmPassword("");
+                  setShowCurrentPassword(false);
+                  setShowNewPassword(false);
+                  setShowConfirmPassword(false);
                   setIsPasswordModalOpen(true);
                 }}
                 variant="outline"
@@ -314,6 +360,24 @@ export function EmployeeProfilePage() {
                 leftIcon={<KeyRound className="w-3.5 h-3.5 text-[#111312]" />}
               >
                 Change Password
+              </Button>
+            )}
+            {isAdmin && !isSelf && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setNewPassword("");
+                  setConfirmPassword("");
+                  setShowNewPassword(false);
+                  setShowConfirmPassword(false);
+                  setIsAdminResetModalOpen(true);
+                }}
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs px-3.5 border-[#DDE3EA] hover:border-[#111312] font-semibold text-[#1B2430]"
+                leftIcon={<KeyRound className="w-3.5 h-3.5 text-[#111312]" />}
+              >
+                Reset Password
               </Button>
             )}
             {isAdmin && (
@@ -1168,21 +1232,39 @@ export function EmployeeProfilePage() {
           <div className="space-y-4">
             <Input
               label="Current Password"
-              type="password"
+              type={showCurrentPassword ? "text" : "password"}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
+              rightIcon={renderEyeToggle(showCurrentPassword, () => setShowCurrentPassword((v) => !v), "current password")}
             />
-            <Input
-              label="New Password"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-            />
+            <div>
+              <Input
+                label="New Password"
+                type={showNewPassword ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                rightIcon={renderEyeToggle(showNewPassword, () => setShowNewPassword((v) => !v), "new password")}
+              />
+              {(() => {
+                const strength = getPasswordStrength(newPassword);
+                if (!strength) return null;
+                return (
+                  <div className="mt-1.5 space-y-1">
+                    <div className="h-1.5 w-full bg-[#E6EAF0] rounded-full overflow-hidden">
+                      <div className={`h-full ${strength.color} ${strength.width} transition-all duration-200`} />
+                    </div>
+                    <p className={`text-[11px] font-medium ${strength.text}`}>Strength: {strength.label}</p>
+                  </div>
+                );
+              })()}
+            </div>
             <Input
               label="Confirm New Password"
-              type="password"
+              type={showConfirmPassword ? "text" : "password"}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              error={confirmPassword && newPassword !== confirmPassword ? "Passwords do not match" : undefined}
+              rightIcon={renderEyeToggle(showConfirmPassword, () => setShowConfirmPassword((v) => !v), "confirm password")}
             />
             <div className="pt-4 flex justify-end gap-2.5">
               <Button variant="outline" onClick={() => setIsPasswordModalOpen(false)}>
@@ -1211,7 +1293,106 @@ export function EmployeeProfilePage() {
                   }
                 }}
               >
-                Update Password
+                {isChangingPassword ? "Updating..." : "Update Password"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {isAdmin && !isSelf && (
+        <Modal
+          isOpen={isAdminResetModalOpen}
+          onClose={() => setIsAdminResetModalOpen(false)}
+          title={`Reset Password — ${employee.firstName} ${employee.lastName}`}
+          description={`Set a new login password for ${employee.email} (minimum 8 characters).`}
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                onClick={generateTempPassword}
+              >
+                Generate Strong Password
+              </Button>
+              {newPassword && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  leftIcon={<Copy className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(newPassword);
+                    toast.success("Password copied to clipboard.");
+                  }}
+                >
+                  Copy
+                </Button>
+              )}
+            </div>
+            <div>
+              <Input
+                label="New Password"
+                type={showNewPassword ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                rightIcon={renderEyeToggle(showNewPassword, () => setShowNewPassword((v) => !v), "new password")}
+              />
+              {(() => {
+                const strength = getPasswordStrength(newPassword);
+                if (!strength) return null;
+                return (
+                  <div className="mt-1.5 space-y-1">
+                    <div className="h-1.5 w-full bg-[#E6EAF0] rounded-full overflow-hidden">
+                      <div className={`h-full ${strength.color} ${strength.width} transition-all duration-200`} />
+                    </div>
+                    <p className={`text-[11px] font-medium ${strength.text}`}>Strength: {strength.label}</p>
+                  </div>
+                );
+              })()}
+            </div>
+            <Input
+              label="Confirm New Password"
+              type={showConfirmPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              error={confirmPassword && newPassword !== confirmPassword ? "Passwords do not match" : undefined}
+              rightIcon={renderEyeToggle(showConfirmPassword, () => setShowConfirmPassword((v) => !v), "confirm password")}
+            />
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E6EAF0]">
+              <Button variant="outline" onClick={() => setIsAdminResetModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                disabled={isChangingPassword || newPassword.length < 8 || newPassword !== confirmPassword}
+                onClick={async () => {
+                  if (newPassword !== confirmPassword) {
+                    toast.error("New passwords do not match.");
+                    return;
+                  }
+                  setIsChangingPassword(true);
+                  try {
+                    await apiRequest("/auth/admin/reset-password", {
+                      method: "POST",
+                      body: JSON.stringify({ employeeId: employee.id, newPassword }),
+                    });
+                    toast.success(`Password reset for ${employee.firstName} ${employee.lastName}.`);
+                    setIsAdminResetModalOpen(false);
+                  } catch (err: any) {
+                    toast.error(err?.message || "Failed to reset password.");
+                  } finally {
+                    setIsChangingPassword(false);
+                  }
+                }}
+              >
+                {isChangingPassword ? "Resetting..." : "Reset Password"}
               </Button>
             </div>
           </div>

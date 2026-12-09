@@ -80,11 +80,12 @@ export function SelfOnboardingPage() {
 
   // 1. Identify Candidate Employee Record
   const currentEmployee = useMemo(() => {
-    if (!user) return employees.find((e) => e.id === "EMP-1033") || employees[0];
-    return (
-      employees.find((e) => e.id === user.employeeId || e.email === user.email) ||
-      employees.find((e) => e.id === "EMP-1033") ||
-      employees[0]
+    if (!user) return undefined;
+    return employees.find(
+      (e) =>
+        e.id === user.employeeId ||
+        e.employeeCode === user.employeeId ||
+        e.email.toLowerCase() === user.email.toLowerCase()
     );
   }, [user, employees]);
 
@@ -96,24 +97,23 @@ export function SelfOnboardingPage() {
     return designations.find((d) => d.id === currentEmployee?.designationId);
   }, [designations, currentEmployee]);
 
-  const employeeId = currentEmployee?.id || "EMP-1033";
+  const employeeId = currentEmployee?.id || "";
 
   // 2. Load Dossier from HRMS Context
   const dossier: CandidateDossier | undefined = useMemo(() => {
-    return getCandidateDossier(employeeId);
+    return employeeId ? getCandidateDossier(employeeId) : undefined;
   }, [getCandidateDossier, employeeId]);
 
-  // Form State
-  const [formData, setFormData] = useState<Record<string, any>>(() => {
-    const existing = dossier?.formData || {};
-    const desigTitle = designation?.title || "Software Engineer II";
-    const deptName = department?.name || "Engineering";
+  // Form State seeded strictly from real employee + dossier data
+  const buildRealDefaults = () => {
+    const desigTitle = designation?.title || "";
+    const deptName = department?.name || "";
     const ctcFormatted = currentEmployee?.annualCtc
-      ? `₹${(currentEmployee.annualCtc / 100000).toFixed(1)} LPA (₹${currentEmployee.annualCtc.toLocaleString("en-IN")})`
-      : "₹18,50,000 (₹18.5 LPA)";
-    const joiningDateStr = currentEmployee?.joiningDate || "2026-11-01";
+      ? `₹${(currentEmployee.annualCtc / 100000).toFixed(2)} LPA (₹${currentEmployee.annualCtc.toLocaleString("en-IN")})`
+      : "";
+    const joiningDateStr = currentEmployee?.joiningDate || "";
 
-    const defaultValues: Record<string, any> = {
+    return {
       offeredDesignation: desigTitle,
       designation: desigTitle,
       offeredDepartment: deptName,
@@ -122,73 +122,53 @@ export function SelfOnboardingPage() {
       annualCtc: ctcFormatted,
       ctc: ctcFormatted,
       joiningDate: joiningDateStr,
-      offerAccepted: true,
-      fullName: `${currentEmployee?.firstName || "Ramesh"} ${currentEmployee?.lastName || "Patil"}`.trim(),
-      firstName: currentEmployee?.firstName || "Ramesh",
-      lastName: currentEmployee?.lastName || "Patil",
-      dob: currentEmployee?.dob || "1998-05-15",
-      gender: currentEmployee?.gender || "MALE",
-      bloodGroup: currentEmployee?.bloodGroup || "O+",
-      maritalStatus: currentEmployee?.maritalStatus || "Single",
-      personalEmail: currentEmployee?.personalEmail || "ramesh.patil.personal@gmail.com",
-      personalMobile: currentEmployee?.phone || "+91 98201 12345",
-      presentAddress: currentEmployee?.presentAddress || "Flat 402, Green Meadows, Baner Road, Pune, Maharashtra 411045",
-      permanentAddress: currentEmployee?.permanentAddress || "Flat 402, Green Meadows, Baner Road, Pune, Maharashtra 411045",
-      fathersName: "Anand Patil",
-      mothersName: "Sunita Patil",
-      emergencyContactName: "Sunita Patil",
-      emergencyContactRelation: "Mother",
-      emergencyContactPhone: "+91 98201 99887",
-      nomineeName: "Sunita Patil",
-      nomineeRelationship: "Mother",
+      offerAccepted: Boolean(currentEmployee?.offerLetterAccepted),
+      fullName: [currentEmployee?.firstName, currentEmployee?.lastName].filter(Boolean).join(" "),
+      firstName: currentEmployee?.firstName || "",
+      lastName: currentEmployee?.lastName || "",
+      dob: currentEmployee?.dob || "",
+      gender: currentEmployee?.gender || "",
+      bloodGroup: currentEmployee?.bloodGroup || "",
+      maritalStatus: currentEmployee?.maritalStatus || "",
+      personalEmail: currentEmployee?.personalEmail || "",
+      personalMobile: currentEmployee?.phone || "",
+      presentAddress: currentEmployee?.presentAddress || "",
+      permanentAddress: currentEmployee?.permanentAddress || "",
+      fathersName: "",
+      mothersName: "",
+      emergencyContactName: currentEmployee?.emergencyContactName || "",
+      emergencyContactRelation: currentEmployee?.emergencyContactRelation || "",
+      emergencyContactPhone: currentEmployee?.emergencyContactPhone || "",
+      nomineeName: currentEmployee?.nomineeName || "",
+      nomineeRelationship: currentEmployee?.nomineeRelationship || "",
       nomineeShare: 100,
-      bankName: currentEmployee?.bankName || "HDFC Bank Ltd.",
-      accountHolderName: currentEmployee?.accountHolderName || "Ramesh Anand Patil",
-      accountNumber: currentEmployee?.accountNumber || "50100456123489",
-      ifscCode: currentEmployee?.ifscCode || "HDFC0000052",
-      pan: currentEmployee?.pan || "ABCDE1234F",
-      aadhaar: currentEmployee?.aadhaar || "5412 8901 2345",
-      uan: currentEmployee?.uan || "100987654321",
-      codeOfConductAccepted: true,
-      ndaAccepted: true,
-      poshAccepted: true,
-      digitalSignature: "Ramesh Anand Patil",
+      bankName: currentEmployee?.bankName || "",
+      accountHolderName: currentEmployee?.accountHolderName || "",
+      accountNumber: currentEmployee?.accountNumber || "",
+      ifscCode: currentEmployee?.ifscCode || "",
+      pan: currentEmployee?.pan || "",
+      aadhaar: currentEmployee?.aadhaar || "",
+      uan: currentEmployee?.uan || "",
+      codeOfConductAccepted: Boolean(currentEmployee?.policiesAccepted),
+      ndaAccepted: Boolean(currentEmployee?.policiesAccepted),
+      poshAccepted: Boolean(currentEmployee?.policiesAccepted),
+      digitalSignature: "",
     };
+  };
 
-    const initialEdu = existing["sec-education"] || existing.education || [
-      {
-        educationClass: "Bachelor's Degree",
-        schoolUniversity: "Pune Institute of Computer Technology (PICT)",
-        boardStudyField: "Computer Science & Engineering",
-        year: "2020",
-        grade: "8.7 CGPA",
-      },
-      {
-        educationClass: "12th Standard",
-        schoolUniversity: "Fergusson Junior College",
-        boardStudyField: "Science (PCM)",
-        year: "2016",
-        grade: "88.4%",
-      },
-    ];
-
-    const initialExp = existing["sec-experience"] || existing.experience || [
-      {
-        organisationName: "TechCorp Global Solutions Pvt. Ltd.",
-        designation: "Associate Software Engineer",
-        from: "2021-06-01",
-        to: "2023-11-15",
-        reasonOfLeaving: "Career advancement into full-stack product role",
-      },
-    ];
+  const [formData, setFormData] = useState<Record<string, any>>(() => {
+    const existing = dossier?.formData || {};
+    const defaults = buildRealDefaults();
+    const initialEdu = existing["sec-education"] || existing.education || [];
+    const initialExp = existing["sec-experience"] || existing.experience || [];
 
     return {
-      ...defaultValues,
+      ...defaults,
       ...existing,
-      offeredDesignation: existing.offeredDesignation || defaultValues.offeredDesignation,
-      offeredDepartment: existing.offeredDepartment || defaultValues.offeredDepartment,
-      offeredAnnualCtc: existing.offeredAnnualCtc || defaultValues.offeredAnnualCtc,
-      joiningDate: existing.joiningDate || defaultValues.joiningDate,
+      offeredDesignation: existing.offeredDesignation || defaults.offeredDesignation,
+      offeredDepartment: existing.offeredDepartment || defaults.offeredDepartment,
+      offeredAnnualCtc: existing.offeredAnnualCtc || defaults.offeredAnnualCtc,
+      joiningDate: existing.joiningDate || defaults.joiningDate,
       "sec-education": initialEdu,
       education: initialEdu,
       "sec-experience": initialExp,
@@ -204,19 +184,25 @@ export function SelfOnboardingPage() {
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Sync if dossier changes externally
+  // Sync if employee or dossier loads asynchronously
   useEffect(() => {
-    if (dossier?.formData && Object.keys(dossier.formData).length > 0 && !isDirty) {
-      setFormData((prev) => ({
-        ...prev,
-        ...dossier.formData,
-        offeredDesignation: dossier.formData.offeredDesignation || prev.offeredDesignation,
-        offeredDepartment: dossier.formData.offeredDepartment || prev.offeredDepartment,
-        offeredAnnualCtc: dossier.formData.offeredAnnualCtc || prev.offeredAnnualCtc,
-        joiningDate: dossier.formData.joiningDate || prev.joiningDate,
-      }));
-    }
-  }, [dossier, isDirty]);
+    if (isDirty) return;
+    const defaults = buildRealDefaults();
+    const existing = dossier?.formData && Object.keys(dossier.formData).length > 0 ? dossier.formData : {};
+    setFormData((prev) => ({
+      ...defaults,
+      ...prev,
+      ...existing,
+      offeredDesignation: existing.offeredDesignation || defaults.offeredDesignation || prev.offeredDesignation,
+      offeredDepartment: existing.offeredDepartment || defaults.offeredDepartment || prev.offeredDepartment,
+      offeredAnnualCtc: existing.offeredAnnualCtc || defaults.offeredAnnualCtc || prev.offeredAnnualCtc,
+      joiningDate: existing.joiningDate || defaults.joiningDate || prev.joiningDate,
+      firstName: existing.firstName || prev.firstName || defaults.firstName,
+      lastName: existing.lastName || prev.lastName || defaults.lastName,
+      personalEmail: existing.personalEmail || prev.personalEmail || defaults.personalEmail,
+      personalMobile: existing.personalMobile || prev.personalMobile || defaults.personalMobile,
+    }));
+  }, [dossier, currentEmployee, department, designation, isDirty]);
 
   // 3. Compute Active Sections from dynamic config (excluding conditionally hidden)
   const activeSections: OnboardingSectionConfig[] = useMemo(() => {
@@ -442,6 +428,26 @@ export function SelfOnboardingPage() {
     }
   };
 
+  if (!currentEmployee) {
+    return (
+      <div className="min-h-screen bg-[#F7F9FB] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-[#DDE3EA] p-8 text-center space-y-4 shadow-sm">
+          <h2 className="text-lg font-bold text-[#111312]">No Onboarding Profile Found</h2>
+          <p className="text-xs text-[#697586]">
+            Your login account is not linked to a candidate or employee onboarding record yet. Please contact HR Operations for assistance.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/dashboard")}
+            className="px-4 py-2 bg-[#111312] text-white rounded-lg text-xs font-semibold"
+          >
+            Go to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-screen bg-[#F7F9FB] text-[#111312] pb-16 overflow-x-hidden">
       {/* Focused Ambient Mesh Gradient */}
@@ -496,7 +502,7 @@ export function SelfOnboardingPage() {
                 </span>
               </div>
               <p className="text-[11px] text-[#4B5D6B]">
-                {currentEmployee?.firstName} {currentEmployee?.lastName} • {designation?.title || "Candidate"} ({employeeId})
+                {currentEmployee?.firstName} {currentEmployee?.lastName} • {designation?.title || "Candidate"} ({currentEmployee?.employeeCode || employeeId})
               </p>
             </div>
           </div>
@@ -523,12 +529,13 @@ export function SelfOnboardingPage() {
             <button
               type="button"
               onClick={() => {
+                const exitTarget = user?.role === "EMPLOYEE" ? "/dashboard" : "/people/employees";
                 if (isDirty) {
                   if (confirm("You have unsaved changes. Do you wish to leave?")) {
-                    navigate("/people/employees");
+                    navigate(exitTarget);
                   }
                 } else {
-                  navigate("/people/employees");
+                  navigate(exitTarget);
                 }
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB] transition-colors"
@@ -589,7 +596,7 @@ export function SelfOnboardingPage() {
                   Onboarding Approved • Profile Active
                 </h3>
                 <p className="text-xs text-emerald-800 leading-relaxed">
-                  Congratulations! All submitted documents and personal details have been approved by HR Operations. Your official employee ID is <strong>{employeeId}</strong>.
+                  Congratulations! All submitted documents and personal details have been approved by HR Operations. Your official employee ID is <strong>{currentEmployee?.employeeCode || employeeId}</strong>.
                 </p>
               </div>
             </div>

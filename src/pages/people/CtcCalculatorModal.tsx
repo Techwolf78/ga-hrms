@@ -14,6 +14,38 @@ import { formatINR } from "../../lib/utils";
 
 export type BonusFrequency = "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
 
+/**
+ * Computes Monthly Fixed Gross from Target Annual CTC using the calculator's
+ * default rules (Basic 50%, HRA 30%, Special 20%, PF 13% capped at ₹25k wage, ESIC 3.25% if Gross/2 <= 21k).
+ */
+export function estimateMonthlyGrossFromAnnualCtc(annualCtc: number): number {
+  const target = Math.max(0, Math.round(annualCtc || 0));
+  if (target === 0) return 0;
+
+  const calcAnnualCtc = (gross: number) => {
+    const basic = Math.round(gross * 0.5);
+    const special = Math.max(0, gross - basic - Math.round(gross * 0.3));
+    const pfWages = basic + special;
+    const employerPf = pfWages > 25000 ? 3250 : Math.round(pfWages * 0.13);
+    const employerEsi = gross / 2 <= 21000 ? Math.round(basic * 0.0325) : 0;
+    return (gross + employerPf + employerEsi) * 12;
+  };
+
+  let low = 0;
+  let high = Math.ceil(target / 12);
+  while (low < high) {
+    const mid = Math.floor((low + high + 1) / 2);
+    if (calcAnnualCtc(mid) <= target) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  const cLow = calcAnnualCtc(low);
+  const cHigh = calcAnnualCtc(low + 1);
+  return Math.abs(target - cHigh) < Math.abs(target - cLow) ? low + 1 : low;
+}
+
 export interface CtcCalculatorModalProps {
   isOpen: boolean;
   onClose: () => void;

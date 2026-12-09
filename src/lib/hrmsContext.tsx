@@ -194,6 +194,16 @@ function mergeGeoSelfieEntries(
   );
 }
 
+export interface EmailDeliveryStatus {
+  sent: boolean;
+  mode: "outlook" | "smtp" | "ethereal" | "skipped" | "error";
+  recipient: string;
+  sender?: string;
+  messageId?: string;
+  previewUrl?: string;
+  reason?: string;
+}
+
 interface HrmsContextType {
   // State
   company: Company;
@@ -237,7 +247,9 @@ interface HrmsContextType {
   publishAppraisal: (recordId: string, actorName: string) => void;
 
   // Actions
-  addEmployee: (employee: Omit<Employee, "id"> & { temporaryPassword?: string }) => Employee;
+  addEmployee: (
+    employee: Omit<Employee, "id"> & { temporaryPassword?: string; sendInviteEmail?: boolean; userRole?: string }
+  ) => Promise<(Employee & { emailDelivery?: EmailDeliveryStatus }) | null>;
   updateEmployee: (id: string, updates: Partial<Employee>) => void;
   updateEmployeeStatus: (id: string, status: Employee["status"], reason?: string) => Promise<boolean>;
   deleteEmployee: (id: string) => void;
@@ -631,106 +643,96 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   // --- EMPLOYEE CRUD ---
-  const addEmployee = useCallback((data: Omit<Employee, "id"> & { temporaryPassword?: string }): Employee => {
-    const { temporaryPassword, ...employeeFields } = data;
-    const newId = `EMP-${1000 + employees.length + 1}`;
-    const newEmployee: Employee = {
-      ...employeeFields,
-      id: newId,
-      employeeCode: newId,
-    };
+  const addEmployee = useCallback(async (
+    data: Omit<Employee, "id"> & { temporaryPassword?: string; sendInviteEmail?: boolean; userRole?: string }
+  ): Promise<(Employee & { emailDelivery?: EmailDeliveryStatus }) | null> => {
+    const { temporaryPassword, sendInviteEmail, ...employeeFields } = data;
 
-    const updatedEmployees = [newEmployee, ...employees];
-    storage.set(STORAGE_KEYS.EMPLOYEES, updatedEmployees);
-    setEmployees(updatedEmployees);
+    const normalizedGender =
+      employeeFields.gender === "FEMALE" || employeeFields.gender === "OTHER"
+        ? employeeFields.gender
+        : employeeFields.gender === "MALE"
+          ? "MALE"
+          : employeeFields.gender
+            ? "OTHER"
+            : "MALE";
 
-    // Auto-create salary structure
-    const comp = calculateSalaryComponents(newEmployee.monthlyCtc);
-    const newSalary: SalaryStructure = {
-      employeeId: newId,
-      monthlyCtc: newEmployee.monthlyCtc,
-      annualCtc: newEmployee.annualCtc,
-      basic: comp.basic,
-      hra: comp.hra,
-      specialAllowance: comp.specialAllowance,
-      conveyance: comp.conveyance,
-      medicalAllowance: comp.medicalAllowance,
-      bonus: 0,
-      pfEmployee: comp.pfEmployee,
-      esicEmployee: comp.esicEmployee,
-      professionalTax: comp.professionalTax,
-      tdsMonthly: comp.tdsMonthly,
-      otherDeductions: 0,
-    };
-    const updatedSalaries = [...salaryStructures, newSalary];
-    storage.set(STORAGE_KEYS.SALARY_STRUCTURES, updatedSalaries);
-    setSalaryStructures(updatedSalaries);
-
-    // Initial attendance for today (Present)
-    const todayStr = new Date().toISOString().split("T")[0];
-    const newAtt: AttendanceRecord = {
-      id: `att-${todayStr}-${newId}`,
-      employeeId: newId,
-      date: todayStr,
-      shiftId: newEmployee.shiftId || "shift-gen",
-      firstIn: "09:30",
-      lastOut: null,
-      workingHours: 0,
-      lateMinutes: 0,
-      status: "PRESENT",
-      punches: [
-        {
-          id: `p-${newId}-1`,
-          time: "09:30",
-          type: "IN",
-          source: "WEB",
-          location: "Web Portal Self-Checkin",
-        },
-      ],
-    };
-    const updatedAtt = [newAtt, ...attendance];
-    storage.set(STORAGE_KEYS.ATTENDANCE, updatedAtt);
-    setAttendance(updatedAtt);
-
-    // Audit log & toast
-    recordAuditLog(
-      "Employee Onboarded",
-      "EMPLOYEE",
-      `New employee ${newEmployee.firstName} ${newEmployee.lastName} (${newId}) created with CTC ₹${(newEmployee.annualCtc / 100000).toFixed(1)}L.`,
-      user || undefined
-    );
-    toast.success(`Employee ${newEmployee.firstName} ${newEmployee.lastName} onboarded successfully!`);
-
-    void apiRequest<{ employee: Employee; loginProvisioned: boolean }>("/employees", {
-      method: "POST",
-      body: JSON.stringify({
-        ...employeeFields,
-        employeeCode: undefined,
-        ...(temporaryPassword ? { temporaryPassword } : {}),
-      }),
-    })
-      .then((res) => {
-        if (!res?.employee) return;
-        setEmployees((prev) => {
-          const next = [res.employee, ...prev.filter((e) => e.id !== newId && e.id !== res.employee.id)];
-          storage.set(STORAGE_KEYS.EMPLOYEES, next);
-          return next;
-        });
-        toast.success(`Account created in database (${res.employee.employeeCode}) — login ready with ${res.employee.email}.`);
-      })
-      .catch((err: any) => {
-        if (err && typeof err.status === "number" && (err.status === 400 || err.status === 409)) {
-          toast.error(err.message || "Could not create employee in backend.");
-          setEmployees((prev) => {
-            const next = prev.filter((e) => e.id !== newId);
-            storage.set(STORAGE_KEYS.EMPLOYEES, next);
-            return next;
-          });
-        }
+    try {
+      const res = await apiRequest<{
+        employee: Employee;
+        loginProvisioned: boolean;
+        emailDelivery?: EmailDeliveryStatus;
+      }>("/employees", {
+        method: "POST",
+        body: JSON.stringify({
+          ...employeeFields,
+          gender: normalizedGender,
+          employeeCode: undefined,
+          shiftId: employeeFields.shiftId || undefined,
+          managerId: employeeFields.managerId || undefined,
+          ...(temporaryPassword ? { temporaryPassword } : {}),
+          ...(sendInviteEmail !== undefined ? { sendInviteEmail } : {}),
+        }),
       });
 
-    return newEmployee;
-  }, [employees, salaryStructures, attendance, user, toast]);
+      if (!res?.employee) {
+        toast.error("Failed to create employee in backend.");
+        return null;
+      }
+
+      const createdEmployee = res.employee;
+      setEmployees((prev) => {
+        const next = [createdEmployee, ...prev.filter((e) => e.id !== createdEmployee.id)];
+        storage.set(STORAGE_KEYS.EMPLOYEES, next);
+        return next;
+      });
+
+      // Auto-create local salary structure cache using real employee ID
+      const comp = calculateSalaryComponents(createdEmployee.monthlyCtc);
+      const newSalary: SalaryStructure = {
+        employeeId: createdEmployee.id,
+        monthlyCtc: createdEmployee.monthlyCtc,
+        annualCtc: createdEmployee.annualCtc,
+        basic: comp.basic,
+        hra: comp.hra,
+        specialAllowance: comp.specialAllowance,
+        conveyance: comp.conveyance,
+        medicalAllowance: comp.medicalAllowance,
+        bonus: 0,
+        pfEmployee: comp.pfEmployee,
+        esicEmployee: comp.esicEmployee,
+        professionalTax: comp.professionalTax,
+        tdsMonthly: comp.tdsMonthly,
+        otherDeductions: 0,
+      };
+      setSalaryStructures((prev) => {
+        const next = [...prev.filter((s) => s.employeeId !== createdEmployee.id), newSalary];
+        storage.set(STORAGE_KEYS.SALARY_STRUCTURES, next);
+        return next;
+      });
+
+      recordAuditLog(
+        "Employee Onboarded",
+        "EMPLOYEE",
+        `New employee ${createdEmployee.firstName} ${createdEmployee.lastName} (${createdEmployee.employeeCode}) created with CTC ₹${(createdEmployee.annualCtc / 100000).toFixed(1)}L.`,
+        user || undefined
+      );
+      toast.success(`Employee ${createdEmployee.firstName} ${createdEmployee.lastName} (${createdEmployee.employeeCode}) created!`);
+      if (res.emailDelivery?.sent) {
+        toast.info(
+          res.emailDelivery.mode === "outlook"
+            ? `Invite email sent via Outlook (${res.emailDelivery.sender || "connected"}) to ${res.emailDelivery.recipient}.`
+            : res.emailDelivery.mode === "ethereal"
+              ? `Test invite email sent to ${res.emailDelivery.recipient} (Ethereal preview ready).`
+              : `Invite email sent to ${res.emailDelivery.recipient}.`
+        );
+      }
+      return { ...createdEmployee, emailDelivery: res.emailDelivery };
+    } catch (err: any) {
+      toast.error(err?.message || "Could not create employee in backend.");
+      return null;
+    }
+  }, [user, toast]);
 
   const updateEmployee = useCallback((id: string, updates: Partial<Employee>) => {
     const updated = employees.map((emp) => (emp.id === id ? { ...emp, ...updates } : emp));
@@ -761,14 +763,25 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     recordAuditLog("Employee Record Updated", "EMPLOYEE", `Employee ID ${id} profile details modified.`, user || undefined);
     toast.success("Employee profile updated successfully.");
-    void apiRequest(`/employees/${id}`, {
+    void apiRequest<Employee>(`/employees/${id}`, {
       method: "PATCH",
       body: JSON.stringify(updates),
-    }).catch((err: any) => {
-      if (err && typeof err.status === "number" && (err.status === 400 || err.status === 403)) {
-        toast.error(err.message || "Update rejected by backend validation.");
-      }
-    });
+    })
+      .then((saved) => {
+        if (!saved?.employeeCode) return;
+        setEmployees((prev) => {
+          const next = prev.map((emp) =>
+            emp.id === id ? { ...emp, employeeCode: saved.employeeCode } : emp
+          );
+          storage.set(STORAGE_KEYS.EMPLOYEES, next);
+          return next;
+        });
+      })
+      .catch((err: any) => {
+        if (err && typeof err.status === "number" && (err.status === 400 || err.status === 403)) {
+          toast.error(err.message || "Update rejected by backend validation.");
+        }
+      });
   }, [employees, salaryStructures, user, toast]);
 
   const updateEmployeeStatus = useCallback(async (id: string, status: Employee["status"], reason?: string): Promise<boolean> => {
@@ -2207,10 +2220,24 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const decision =
         action === "APPROVE" ? "APPROVED" : action === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "REJECTED";
-      void apiRequest(`/onboarding/dossiers/${employeeId}/review`, {
+      void apiRequest<{ employeeCode?: string }>(`/onboarding/dossiers/${employeeId}/review`, {
         method: "POST",
         body: JSON.stringify({ decision, reviewNotes: notes }),
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (!res?.employeeCode) return;
+          setEmployees((prev) => {
+            const next = prev.map((emp) =>
+              emp.id === employeeId ? { ...emp, employeeCode: res.employeeCode! } : emp
+            );
+            storage.set(STORAGE_KEYS.EMPLOYEES, next);
+            return next;
+          });
+          if (action === "APPROVE") {
+            toast.info(`Assigned official Employee ID: ${res.employeeCode}`);
+          }
+        })
+        .catch(() => {});
     },
     [user, updateEmployee, toast]
   );
