@@ -146,3 +146,19 @@ export function calculateWorkingDays(
   return { workingDays, excludedHolidays };
 }
 
+/**
+ * Checks if a leave starting on fromDate triggers the 2027 Sandwich Leave Policy
+ * (taking leave on the Monday immediately following a Last Saturday Off).
+ */
+export function checkSandwichLeave(fromDate: string): boolean {
+  const parts = fromDate.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return false;
+  const from = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (isNaN(from.getTime()) || from.getDay() !== 1) return false; // Must be Monday
+
+  const sat = new Date(from);
+  sat.setDate(sat.getDate() - 2); // Preceding Saturday
+  const daysInMonth = new Date(sat.getFullYear(), sat.getMonth() + 1, 0).getDate();
+  return sat.getDate() + 7 > daysInMonth;
+}
+

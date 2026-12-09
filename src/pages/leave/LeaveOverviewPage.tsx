@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CalendarCheck2,
@@ -26,6 +26,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useHrms } from "../../lib/hrmsContext";
+import { getApplicableHolidaysForEmployee, getUpcomingHolidays } from "../../lib/holidayUtils";
 import { useAuth } from "../../lib/authContext";
 import { KpiCard } from "../../components/ui/KpiCard";
 import { Button } from "../../components/ui/Button";
@@ -48,6 +49,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   const isHrAdmin = role === "HR_ADMIN";
   const isManager = role === "MANAGER";
   const isEmployee = role === "EMPLOYEE";
+  const [managerTab, setManagerTab] = useState<"MY" | "TEAM">("MY");
 
   // Resolved current employee identity
   const currentEmployee = useMemo(() => {
@@ -151,14 +153,14 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight whitespace-nowrap">
-            {isEmployee
+            {isEmployee || (isManager && managerTab === "MY")
               ? "My Leave Balances & Entitlements"
               : isManager
               ? "Team Leave & Coverage Dashboard"
               : "Corporate Leave & Time-Off Overview"}
           </h1>
           <p className="text-xs sm:text-sm text-[#697586] mt-0.5 truncate hidden sm:block">
-            {isEmployee
+            {isEmployee || (isManager && managerTab === "MY")
               ? "Track your statutory casual, sick, and earned leave quotas, and submit time-off requests."
               : isManager
               ? "Monitor direct reports' scheduled absences, team shift coverage, and process leave requests."
@@ -167,6 +169,32 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto scrollbar-none shrink-0 py-0.5">
+          {isManager && (
+            <div className="flex items-center bg-[#F7F9FB] p-0.5 rounded-xl border border-[#DDE3EA] mr-1">
+              <button
+                type="button"
+                onClick={() => setManagerTab("MY")}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors ${
+                  managerTab === "MY"
+                    ? "bg-white text-[#111312] shadow-xs"
+                    : "text-[#697586] hover:text-[#111312]"
+                }`}
+              >
+                My Leave
+              </button>
+              <button
+                type="button"
+                onClick={() => setManagerTab("TEAM")}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors ${
+                  managerTab === "TEAM"
+                    ? "bg-white text-[#111312] shadow-xs"
+                    : "text-[#697586] hover:text-[#111312]"
+                }`}
+              >
+                Team Coverage
+              </button>
+            </div>
+          )}
           {(isSuperAdmin || isHrAdmin) && (
             <Button
               onClick={() => navigate("/leave/policies")}
@@ -210,7 +238,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       {/* ========================================================================= */}
       {/* 2. VIEW: EMPLOYEE SELF-SERVICE ("My Leave Balances")                      */}
       {/* ========================================================================= */}
-      {isEmployee && (
+      {(isEmployee || (isManager && managerTab === "MY")) && (
         <div className="space-y-6">
           {/* A. Personal Leave Balance Cards */}
           <div>
@@ -394,7 +422,11 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                   </Badge>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {holidays.slice(0, 4).map((h) => (
+                  {getUpcomingHolidays(
+                    getApplicableHolidaysForEmployee(holidays, currentEmployee),
+                    undefined,
+                    4
+                  ).map((h) => (
                     <div
                       key={h.id}
                       className="p-2.5 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB] flex items-center justify-between text-xs"
@@ -418,7 +450,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       {/* ========================================================================= */}
       {/* 3. VIEW: MANAGER ("Team Coverage & Leave Approvals")                      */}
       {/* ========================================================================= */}
-      {isManager && (
+      {isManager && managerTab === "TEAM" && (
         <div className="space-y-6">
           {/* Action Alert for Manager if Pending Requests */}
           {managerPendingCount > 0 && (

@@ -4,7 +4,7 @@ import { Modal } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { useHrms } from "../../lib/hrmsContext";
-import { calculateWorkingDays } from "../../lib/holidayUtils";
+import { calculateWorkingDays, checkSandwichLeave } from "../../lib/holidayUtils";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { cn } from "../../lib/utils";
@@ -81,10 +81,18 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
   );
 
   // Working days calculation (excludes weekends and applicable published public holidays)
-  const requestedDays = useMemo(() => {
-    if (duration !== "FULL_DAY") return 0.5;
-    const { workingDays } = calculateWorkingDays(fromDate, toDate, holidays, selectedEmployee);
-    return workingDays;
+  const { requestedDays, excludedHolidays, isSandwich } = useMemo(() => {
+    const sandwich = checkSandwichLeave(fromDate);
+    if (duration !== "FULL_DAY") {
+      return { requestedDays: 0.5, excludedHolidays: [], isSandwich: sandwich };
+    }
+    const { workingDays, excludedHolidays: excluded } = calculateWorkingDays(
+      fromDate,
+      toDate,
+      holidays,
+      selectedEmployee
+    );
+    return { requestedDays: workingDays, excludedHolidays: excluded, isSandwich: sandwich };
   }, [duration, fromDate, toDate, holidays, selectedEmployee]);
 
   const projectedBalance = availableQuota - requestedDays;
@@ -284,6 +292,52 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         description="Submit a leave request for manager review and approval."
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {excludedHolidays.length > 0 && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Public Holiday Excluded:</strong>{" "}
+                {excludedHolidays.map((h) => h.name).join(", ")} (not deducted from leave balance).
+              </span>
+            </div>
+          )}
+
+          {isSandwich && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Sandwich Leave Policy (2027):</strong> Leave starting on the Monday immediately following a Last Saturday Off includes the weekend off days.
+              </span>
+            </div>
+          )}
+
+          {selectedEmployee?.status === "PROBATION" && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Probation Policy (2027):</strong> Employees in the 90-day probation period are not eligible for leave; any leave taken will extend probation.
+              </span>
+            </div>
+          )}
+
+          {selectedPolicy?.code === "CL" && requestedDays > 2 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Casual Leave Limit:</strong> CL can be availed for a maximum of 2 days at a time.
+              </span>
+            </div>
+          )}
+
+          {selectedPolicy?.code === "SL" && requestedDays > 2 && (
+            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Medical Certificate Required:</strong> A medical certificate is mandatory for Sick Leave exceeding 2 days.
+              </span>
+            </div>
+          )}
+
           {errorMessage && (
             <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2 text-xs text-rose-700">
               <AlertCircle className="w-4 h-4 shrink-0" />

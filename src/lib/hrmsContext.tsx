@@ -1685,11 +1685,17 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- LEAVE POLICIES ---
   const updateLeavePolicy = useCallback((id: string, updates: Partial<LeaveType>) => {
-    const updated = leaveTypes.map((lt) => (lt.id === id ? { ...lt, ...updates } : lt));
-    storage.set(STORAGE_KEYS.LEAVE_TYPES, updated);
-    setLeaveTypes(updated);
+    setLeaveTypes((prev) => {
+      const updated = prev.map((lt) => (lt.id === id ? { ...lt, ...updates } : lt));
+      storage.set(STORAGE_KEYS.LEAVE_TYPES, updated);
+      return updated;
+    });
     toast.success("Leave policy configuration saved.");
-  }, [leaveTypes, toast]);
+    void apiRequest(`/leaves/types/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }).catch(() => {});
+  }, [toast]);
 
   // --- SETTINGS ---
   const updateSettings = useCallback((updates: Partial<CompanySettings>) => {

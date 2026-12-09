@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
+import { useToast } from "../../lib/toastContext";
+import { apiRequest } from "../../lib/api";
 import { LeaveType } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
@@ -18,6 +20,8 @@ import { Input } from "../../components/ui/Input";
 export function LeavePoliciesPage() {
   const { leaveTypes, updateLeavePolicy } = useHrms();
   const { user } = useAuth();
+  const toast = useToast();
+  const [isRunningCarryForward, setIsRunningCarryForward] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState<LeaveType | null>(null);
 
   const [annualQuota, setAnnualQuota] = useState(12);
@@ -43,6 +47,39 @@ export function LeavePoliciesPage() {
     setEditingPolicy(null);
   };
 
+  const handleApply2027Policy = () => {
+    leaveTypes.forEach((lt) => {
+      if (lt.code === "CL") {
+        updateLeavePolicy(lt.id, { annualQuota: 8, monthlyAccrual: 0.67, carryForwardMax: 0 });
+      } else if (lt.code === "EL") {
+        updateLeavePolicy(lt.id, { annualQuota: 12, monthlyAccrual: 1, carryForwardMax: 9 });
+      } else if (lt.code === "SL") {
+        updateLeavePolicy(lt.id, { annualQuota: 8, monthlyAccrual: 0.67, carryForwardMax: 0 });
+      }
+    });
+  };
+
+  const handleRunCarryForward = async () => {
+    if (
+      !window.confirm(
+        "Run Year-End EL Carry Forward for all employees under Leave Policy 2027 (max 9 days, max 3 for post-June joiners)?"
+      )
+    ) {
+      return;
+    }
+    setIsRunningCarryForward(true);
+    try {
+      const res = await apiRequest<{ processed: number }>("/leaves/carry-forward", {
+        method: "POST",
+      });
+      toast.success(`EL Carry Forward processed for ${res?.processed ?? 0} employee(s).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to run EL carry forward.");
+    } finally {
+      setIsRunningCarryForward(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -54,6 +91,19 @@ export function LeavePoliciesPage() {
           <p className="text-xs text-[#4B5D6B] mt-0.5">
             Configurable statutory annual quotas, monthly accrual schedules, and year-end carry-forward limits for GA Enterprise.
           </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isRunningCarryForward}
+            onClick={handleRunCarryForward}
+          >
+            {isRunningCarryForward ? "Processing..." : "Run EL Carry Forward"}
+          </Button>
+          <Button size="sm" onClick={handleApply2027Policy}>
+            Apply 2027 Leave Policy
+          </Button>
         </div>
       </div>
 
