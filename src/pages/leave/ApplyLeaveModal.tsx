@@ -80,6 +80,17 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     [employees, employeeId]
   );
 
+  const isInProbation = useMemo(() => {
+    if (!selectedEmployee) return false;
+    if (selectedEmployee.status === "PROBATION") return true;
+    if (!selectedEmployee.joiningDate || !fromDate) return false;
+    const join = new Date(selectedEmployee.joiningDate);
+    const asOf = new Date(fromDate);
+    if (isNaN(join.getTime()) || isNaN(asOf.getTime())) return false;
+    const diffDays = Math.floor((asOf.getTime() - join.getTime()) / (1000 * 60 * 60 * 24));
+    return diffDays < 90;
+  }, [selectedEmployee, fromDate]);
+
   // Working days calculation (excludes weekends and applicable published public holidays)
   const { requestedDays, excludedHolidays, isSandwich } = useMemo(() => {
     const sandwich = checkSandwichLeave(fromDate);
@@ -311,11 +322,11 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             </div>
           )}
 
-          {selectedEmployee?.status === "PROBATION" && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+          {isInProbation && selectedPolicy?.code !== "LWP" && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Probation Policy (2027):</strong> Employees in the 90-day probation period are not eligible for leave; any leave taken will extend probation.
+                <strong>Probation Policy (2027):</strong> Employees in 90-day probation are not eligible for CL/EL/SL. You may apply for LWP.
               </span>
             </div>
           )}
@@ -555,10 +566,18 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 text-xs text-[#697586] hover:text-[#1B2430] transition-colors"
+                className={`inline-flex items-center gap-1.5 text-xs transition-colors ${
+                  selectedPolicy?.code === "SL" && requestedDays > 2
+                    ? "text-rose-600 font-semibold hover:text-rose-700"
+                    : "text-[#697586] hover:text-[#1B2430]"
+                }`}
               >
-                <Paperclip className="w-3.5 h-3.5 text-[#697586]" />
-                <span>Attach document (optional)</span>
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>
+                  {selectedPolicy?.code === "SL" && requestedDays > 2
+                    ? "Attach medical certificate * (required)"
+                    : "Attach document (optional)"}
+                </span>
               </button>
             )}
             <input
@@ -587,7 +606,14 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               size="sm"
               type="submit"
               isLoading={isSubmitting}
-              disabled={isSubmitting || !reason.trim() || (duration === "FULL_DAY" && toDate < fromDate)}
+              disabled={
+                isSubmitting ||
+                !reason.trim() ||
+                (duration === "FULL_DAY" && toDate < fromDate) ||
+                (isInProbation && ["CL", "EL", "SL"].includes((selectedPolicy?.code || "").toUpperCase())) ||
+                (selectedPolicy?.code === "CL" && requestedDays > 2) ||
+                (selectedPolicy?.code === "SL" && requestedDays > 2 && !attachment)
+              }
               className="text-xs bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl shadow-xs"
             >
               Submit Request

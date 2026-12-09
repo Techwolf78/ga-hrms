@@ -49,7 +49,10 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   const isHrAdmin = role === "HR_ADMIN";
   const isManager = role === "MANAGER";
   const isEmployee = role === "EMPLOYEE";
+  const isAdmin = isSuperAdmin || isHrAdmin;
   const [managerTab, setManagerTab] = useState<"MY" | "TEAM">("MY");
+  const [adminTab, setAdminTab] = useState<"MY" | "ORG">("MY");
+  const showPersonalView = isEmployee || (isManager && managerTab === "MY") || (isAdmin && adminTab === "MY");
 
   // Resolved current employee identity
   const currentEmployee = useMemo(() => {
@@ -153,14 +156,14 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight whitespace-nowrap">
-            {isEmployee || (isManager && managerTab === "MY")
+            {showPersonalView
               ? "My Leave Balances & Entitlements"
               : isManager
               ? "Team Leave & Coverage Dashboard"
               : "Corporate Leave & Time-Off Overview"}
           </h1>
           <p className="text-xs sm:text-sm text-[#697586] mt-0.5 truncate hidden sm:block">
-            {isEmployee || (isManager && managerTab === "MY")
+            {showPersonalView
               ? "Track your statutory casual, sick, and earned leave quotas, and submit time-off requests."
               : isManager
               ? "Monitor direct reports' scheduled absences, team shift coverage, and process leave requests."
@@ -169,6 +172,32 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto scrollbar-none shrink-0 py-0.5">
+          {isAdmin && (
+            <div className="flex items-center bg-[#F7F9FB] p-0.5 rounded-xl border border-[#DDE3EA] mr-1">
+              <button
+                type="button"
+                onClick={() => setAdminTab("MY")}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors ${
+                  adminTab === "MY"
+                    ? "bg-white text-[#111312] shadow-xs"
+                    : "text-[#697586] hover:text-[#111312]"
+                }`}
+              >
+                My Leave
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab("ORG")}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors ${
+                  adminTab === "ORG"
+                    ? "bg-white text-[#111312] shadow-xs"
+                    : "text-[#697586] hover:text-[#111312]"
+                }`}
+              >
+                Org Overview
+              </button>
+            </div>
+          )}
           {isManager && (
             <div className="flex items-center bg-[#F7F9FB] p-0.5 rounded-xl border border-[#DDE3EA] mr-1">
               <button
@@ -195,7 +224,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               </button>
             </div>
           )}
-          {(isSuperAdmin || isHrAdmin) && (
+          {isAdmin && adminTab === "ORG" && (
             <Button
               onClick={() => navigate("/leave/policies")}
               variant="outline"
@@ -238,7 +267,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       {/* ========================================================================= */}
       {/* 2. VIEW: EMPLOYEE SELF-SERVICE ("My Leave Balances")                      */}
       {/* ========================================================================= */}
-      {(isEmployee || (isManager && managerTab === "MY")) && (
+      {showPersonalView && (
         <div className="space-y-6">
           {/* A. Personal Leave Balance Cards */}
           <div>
@@ -591,7 +620,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       {/* ========================================================================= */}
       {/* 4. VIEW: SUPER ADMIN & HR ADMIN ("Corporate Leave Overview")              */}
       {/* ========================================================================= */}
-      {(isSuperAdmin || isHrAdmin) && (
+      {isAdmin && adminTab === "ORG" && (
         <div className="space-y-6">
           {/* Action Alert Banner for Pending Requests */}
           {pendingRequests > 0 && (
