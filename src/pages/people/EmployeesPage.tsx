@@ -58,6 +58,8 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     updateEmployee,
     documents,
     getCandidateDossier,
+    sendEmployeeCredentials,
+    sendBulkCredentials,
   } = useHrms();
   const { user } = useAuth();
   const { success, info } = useToast();
@@ -300,18 +302,30 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     success(`Exported Document Pending report with ${rows.length} records.`);
   };
 
-  // Send Mail to All (Admin only)
-  const handleSendMailToAll = () => {
-    success(
-      `Portal onboarding credentials & welcome guide successfully dispatched to ${tabCounts.sendCreds} active employees.`
+  const [isSendingCreds, setIsSendingCreds] = useState(false);
+
+  // Send Mail to All pending / never-logged-in employees (Admin only)
+  const handleSendMailToAll = async () => {
+    if (isSendingCreds) return;
+    const confirmed = confirm(
+      "Send fresh onboarding/portal login credentials to all pending & never-logged-in employees?\n\n(Employees who have already verified onboarding and signed in will NOT have their password reset.)"
     );
+    if (!confirmed) return;
+    setIsSendingCreds(true);
+    try {
+      await sendBulkCredentials("pending");
+    } finally {
+      setIsSendingCreds(false);
+    }
   };
 
   // Individual Send Credentials (Admin only)
-  const handleSendSingleCredentials = (emp: Employee) => {
-    info(
-      `Onboarding access & login credentials emailed to ${emp.firstName} ${emp.lastName} (${emp.email}).`
+  const handleSendSingleCredentials = async (emp: Employee) => {
+    const confirmed = confirm(
+      `Generate a fresh temporary password and email portal credentials to ${emp.firstName} ${emp.lastName} (${emp.personalEmail || emp.email})?`
     );
+    if (!confirmed) return;
+    await sendEmployeeCredentials(emp.id);
   };
 
   // Export to CSV
@@ -405,12 +419,13 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
               <button
                 type="button"
+                disabled={isSendingCreds}
                 onClick={handleSendMailToAll}
-                className="h-9 px-3.5 text-xs font-medium text-[#111312] bg-white hover:bg-[#F7F8FA] border border-[#E6E8EC] hover:border-[#111312]/40 hover:text-[#111312] rounded-full inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer active:scale-[0.98]"
-                title="Dispatch login credentials to active roster"
+                className="h-9 px-3.5 text-xs font-medium text-[#111312] bg-white hover:bg-[#F7F8FA] disabled:opacity-50 border border-[#E6E8EC] hover:border-[#111312]/40 hover:text-[#111312] rounded-full inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer active:scale-[0.98]"
+                title="Dispatch login credentials to pending & never-logged-in employees"
               >
                 <Mail className="w-3.5 h-3.5 text-[#111312] shrink-0" />
-                <span>Send Creds</span>
+                <span>{isSendingCreds ? "Sending..." : "Send Creds"}</span>
               </button>
 
               <button

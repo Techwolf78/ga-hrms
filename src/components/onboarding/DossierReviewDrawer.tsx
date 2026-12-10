@@ -45,10 +45,17 @@ export function DossierReviewDrawer({
   const uploadedDocs = dossier?.uploadedDocuments || [];
   const status = dossier?.status || (employee.onboardingCompleted ? "APPROVED" : "NOT_STARTED");
 
-  const handleApprove = () => {
+  const [isReviewSubmitting, setIsReviewSubmitting] = useState(false);
+
+  const handleApprove = async () => {
     if (confirm(`Approve onboarding for ${employee.firstName} ${employee.lastName}? This will activate their employee profile.`)) {
-      reviewOnboardingDossier(employee.id, "APPROVE");
-      onClose();
+      setIsReviewSubmitting(true);
+      try {
+        const ok = await reviewOnboardingDossier(employee.id, "APPROVE");
+        if (ok) onClose();
+      } finally {
+        setIsReviewSubmitting(false);
+      }
     }
   };
 
@@ -58,16 +65,23 @@ export function DossierReviewDrawer({
     setShowNotesModal(true);
   };
 
-  const handleConfirmActionWithNotes = () => {
+  const handleConfirmActionWithNotes = async () => {
     if (!modalAction) return;
     if (!notes.trim()) {
       error("Please enter specific feedback notes for the candidate.");
       return;
     }
-    reviewOnboardingDossier(employee.id, modalAction, notes);
-    setShowNotesModal(false);
-    setModalAction(null);
-    onClose();
+    setIsReviewSubmitting(true);
+    try {
+      const ok = await reviewOnboardingDossier(employee.id, modalAction, notes);
+      if (ok) {
+        setShowNotesModal(false);
+        setModalAction(null);
+        onClose();
+      }
+    } finally {
+      setIsReviewSubmitting(false);
+    }
   };
 
   const getStatusBadge = () => {
@@ -123,7 +137,7 @@ export function DossierReviewDrawer({
               {getStatusBadge()}
             </div>
             <p className="text-xs text-gray-500 mt-0.5">
-              Employee ID: <span className="font-mono font-medium text-gray-700">{employee.id}</span> • {employee.email}
+              Employee ID: <span className="font-mono font-medium text-gray-700">{employee.employeeCode || employee.id}</span> • {employee.email}
             </p>
             {dossier?.submittedAt && (
               <p className="text-[11px] text-gray-400 mt-1">
@@ -385,24 +399,27 @@ export function DossierReviewDrawer({
               <>
                 <button
                   type="button"
+                  disabled={isReviewSubmitting}
                   onClick={() => openActionModal("REQUEST_CHANGES")}
-                  className="px-3.5 py-2 border border-amber-300 bg-white hover:bg-amber-50 text-amber-800 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
+                  className="px-3.5 py-2 border border-amber-300 bg-white hover:bg-amber-50 disabled:opacity-50 text-amber-800 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
                 >
                   Request Changes
                 </button>
                 <button
                   type="button"
+                  disabled={isReviewSubmitting}
                   onClick={() => openActionModal("REJECT")}
-                  className="px-3.5 py-2 border border-red-200 bg-white hover:bg-red-50 text-red-600 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
+                  className="px-3.5 py-2 border border-red-200 bg-white hover:bg-red-50 disabled:opacity-50 text-red-600 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
                 >
                   Reject
                 </button>
                 <button
                   type="button"
+                  disabled={isReviewSubmitting}
                   onClick={handleApprove}
-                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
                 >
-                  Approve Onboarding
+                  {isReviewSubmitting ? "Processing..." : "Approve Onboarding"}
                 </button>
               </>
             )}
@@ -453,12 +470,17 @@ export function DossierReviewDrawer({
                   </button>
                   <button
                     type="button"
+                    disabled={isReviewSubmitting}
                     onClick={handleConfirmActionWithNotes}
-                    className={`px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs cursor-pointer ${
+                    className={`px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs cursor-pointer disabled:opacity-50 ${
                       modalAction === "REQUEST_CHANGES" ? "bg-amber-600 hover:bg-amber-700" : "bg-red-600 hover:bg-red-700"
                     }`}
                   >
-                    {modalAction === "REQUEST_CHANGES" ? "Send to Candidate" : "Confirm Rejection"}
+                    {isReviewSubmitting
+                      ? "Sending..."
+                      : modalAction === "REQUEST_CHANGES"
+                      ? "Send to Candidate"
+                      : "Confirm Rejection"}
                   </button>
                 </div>
               </div>
@@ -484,14 +506,47 @@ export function DossierReviewDrawer({
                     Close
                   </button>
                 </div>
-                <div className="max-h-[70vh] overflow-auto flex items-center justify-center bg-gray-50 p-4 rounded-lg">
-                  {previewDoc.url && (previewDoc.url.startsWith("data:image/") || previewDoc.type.includes("svg") || previewDoc.type.includes("image")) ? (
-                    <img src={previewDoc.url} alt={previewDoc.name} className="max-h-[60vh] w-auto max-w-full object-contain rounded-lg shadow-sm" />
+                <div className="max-h-[70vh] overflow-auto flex flex-col items-center justify-center bg-gray-50 p-4 rounded-lg gap-3">
+                  {previewDoc.url && (
+                    previewDoc.url.startsWith("data:image/") ||
+                    previewDoc.type.includes("svg") ||
+                    previewDoc.type.includes("image") ||
+                    /\.(png|jpe?g|gif|webp|svg)$/i.test(previewDoc.name)
+                  ) ? (
+                    <img src={previewDoc.url} alt={previewDoc.name} className="max-h-[58vh] w-auto max-w-full object-contain rounded-lg shadow-sm" />
+                  ) : previewDoc.url && (previewDoc.type.includes("pdf") || /\.pdf$/i.test(previewDoc.name)) ? (
+                    <iframe
+                      src={previewDoc.url}
+                      title={previewDoc.name}
+                      className="w-full h-[58vh] rounded-lg border border-gray-200 bg-white"
+                    />
                   ) : (
                     <div className="text-center py-12 text-xs text-gray-500">
                       <FileText className="w-10 h-10 text-gray-400 mx-auto mb-2" />
                       <p className="font-medium text-gray-700">{previewDoc.name}</p>
-                      <p className="text-[11px] text-gray-400 mt-1">Binary file verified by HR compliance.</p>
+                      <p className="text-[11px] text-gray-400 mt-1">
+                        {previewDoc.url ? "Preview not available for this file format." : "Binary file metadata recorded without downloadable attachment."}
+                      </p>
+                    </div>
+                  )}
+                  {previewDoc.url && (
+                    <div className="flex items-center gap-3 pt-1">
+                      <a
+                        href={previewDoc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Open in New Tab
+                      </a>
+                      <a
+                        href={previewDoc.url}
+                        download={previewDoc.name}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gray-900 rounded-lg hover:bg-black transition-colors"
+                      >
+                        Download File
+                      </a>
                     </div>
                   )}
                 </div>

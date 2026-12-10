@@ -309,13 +309,19 @@ interface HrmsContextType {
   onboardingConfig: OnboardingConfig;
   onboardingDossiers: CandidateDossier[];
   getCandidateDossier: (employeeId: string) => CandidateDossier | undefined;
-  saveOnboardingDraft: (employeeId: string, formData: Record<string, any>, currentSectionId?: string) => void;
-  submitOnboarding: (employeeId: string, formData: Record<string, any>, uploadedDocs: CandidateUploadedDoc[]) => void;
-  reviewOnboardingDossier: (employeeId: string, action: 'APPROVE' | 'REQUEST_CHANGES' | 'REJECT', notes?: string) => void;
-  updateOnboardingConfig: (updates: Partial<OnboardingConfig>) => void;
-  publishOnboardingConfig: () => void;
-  uploadCandidateDocument: (employeeId: string, requirementId: string, fileData: { name: string; size: string; type: string; url?: string }) => void;
-  removeCandidateDocument: (employeeId: string, requirementId: string) => void;
+  saveOnboardingDraft: (employeeId: string, formData: Record<string, any>, currentSectionId?: string) => Promise<boolean>;
+  submitOnboarding: (employeeId: string, formData: Record<string, any>, uploadedDocs: CandidateUploadedDoc[]) => Promise<boolean>;
+  reviewOnboardingDossier: (employeeId: string, action: 'APPROVE' | 'REQUEST_CHANGES' | 'REJECT', notes?: string) => Promise<boolean>;
+  updateOnboardingConfig: (updates: Partial<OnboardingConfig>) => Promise<boolean>;
+  publishOnboardingConfig: () => Promise<boolean>;
+  uploadCandidateDocument: (
+    employeeId: string,
+    requirementId: string,
+    fileData: { name: string; size: string; type: string; url?: string; dataUrl?: string }
+  ) => Promise<boolean>;
+  removeCandidateDocument: (employeeId: string, requirementId: string) => Promise<boolean>;
+  sendEmployeeCredentials: (employeeId: string) => Promise<boolean>;
+  sendBulkCredentials: (mode?: 'pending' | 'all', employeeIds?: string[]) => Promise<boolean>;
 }
 
 const HrmsContext = createContext<HrmsContextType | undefined>(undefined);
@@ -1948,331 +1954,514 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const saveOnboardingDraft = useCallback(
-    (employeeId: string, formData: Record<string, any>, currentSectionId?: string) => {
-      setOnboardingDossiers((prev) => {
-        const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
-        const now = new Date().toISOString();
-        let nextDossiers: CandidateDossier[];
-
-        if (existingIdx >= 0) {
-          const current = prev[existingIdx];
-          const updatedDossier: CandidateDossier = {
-            ...current,
-            formData: { ...current.formData, ...formData },
-            currentSectionId: currentSectionId || current.currentSectionId,
-            status: current.status === "NOT_STARTED" ? "IN_PROGRESS" : current.status,
-            lastSavedAt: now,
-          };
-          nextDossiers = [...prev];
-          nextDossiers[existingIdx] = updatedDossier;
-        } else {
-          const newDossier: CandidateDossier = {
-            id: `dos-${Date.now()}`,
-            employeeId,
-            configId: onboardingConfig.id,
-            configVersion: onboardingConfig.version,
-            status: "IN_PROGRESS",
-            currentSectionId,
-            formData,
-            uploadedDocuments: [],
-            lastSavedAt: now,
-          };
-          nextDossiers = [...prev, newDossier];
-        }
-
-        storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
-        void apiRequest(`/onboarding/dossiers/${employeeId}/draft`, {
+    async (employeeId: string, formData: Record<string, any>, currentSectionId?: string): Promise<boolean> => {
+      const now = new Date().toISOString();
+      try {
+        const serverDossier = await apiRequest<CandidateDossier>(`/onboarding/dossiers/${employeeId}/draft`, {
           method: "PATCH",
           body: JSON.stringify({ formData, currentSectionId }),
-        }).catch(() => {});
-        return nextDossiers;
-      });
+        });
+
+        setOnboardingDossiers((prev) => {
+          const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
+          const mergedDossier: CandidateDossier =
+            existingIdx >= 0
+              ? {
+                  ...prev[existingIdx],
+                  ...serverDossier,
+                  formData: { ...prev[existingIdx].formData, ...formData, ...(serverDossier?.formData || {}) },
+                  lastSavedAt: now,
+                }
+              : serverDossier || {
+                  id: `dos-${Date.now()}`,
+                  employeeId,
+                  configId: onboardingConfig.id,
+                  configVersion: onboardingConfig.version,
+                  status: "IN_PROGRESS",
+                  currentSectionId,
+                  formData,
+                  uploadedDocuments: [],
+                  lastSavedAt: now,
+                };
+          const nextDossiers =
+            existingIdx >= 0
+              ? prev.map((d, idx) => (idx === existingIdx ? mergedDossier : d))
+              : [...prev, mergedDossier];
+          storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
+          return nextDossiers;
+        });
+
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to save onboarding draft.";
+        toast.error(msg);
+        return false;
+      }
     },
-    [onboardingConfig]
+    [onboardingConfig, toast]
   );
 
   const uploadCandidateDocument = useCallback(
-    (employeeId: string, requirementId: string, fileData: { name: string; size: string; type: string; url?: string }) => {
-      setOnboardingDossiers((prev) => {
-        const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
+    async (
+      employeeId: string,
+      requirementId: string,
+      fileData: { name: string; size: string; type: string; url?: string; dataUrl?: string }
+    ): Promise<boolean> => {
+      try {
+        let resolvedUrl = fileData.url;
+        let resolvedId = `up-${Date.now()}`;
+        let resolvedType = fileData.type;
+        let resolvedR2Key: string | undefined;
+
+        if (fileData.dataUrl) {
+          const uploaded = await apiRequest<{
+            id: string;
+            url: string;
+            r2Key: string | null;
+            fileName: string;
+            mimeType: string;
+          }>(`/onboarding/dossiers/${employeeId}/upload`, {
+            method: "POST",
+            body: JSON.stringify({
+              fileName: fileData.name,
+              mimeType: fileData.type || "application/octet-stream",
+              dataUrl: fileData.dataUrl,
+            }),
+          });
+          resolvedId = uploaded.id || resolvedId;
+          resolvedUrl = uploaded.url;
+          resolvedType = uploaded.mimeType || resolvedType;
+          resolvedR2Key = uploaded.r2Key ?? uploaded.id;
+        }
+
         const now = new Date().toISOString();
+        const existingDossier = onboardingDossiers.find((d) => d.employeeId === employeeId);
         const newDoc: CandidateUploadedDoc = {
-          id: `up-${Date.now()}`,
+          id: resolvedId,
           requirementId,
           name: fileData.name,
           size: fileData.size,
-          type: fileData.type,
-          url: fileData.url,
+          type: resolvedType,
+          url: resolvedUrl,
+          r2Key: resolvedR2Key,
           uploadedAt: now,
           status: "UPLOADED",
         };
 
-        let nextDossiers: CandidateDossier[];
-        if (existingIdx >= 0) {
-          const current = prev[existingIdx];
-          const filteredDocs = current.uploadedDocuments.filter((d) => d.requirementId !== requirementId);
-          const updatedDossier: CandidateDossier = {
-            ...current,
-            uploadedDocuments: [...filteredDocs, newDoc],
-            lastSavedAt: now,
-          };
-          nextDossiers = [...prev];
-          nextDossiers[existingIdx] = updatedDossier;
-        } else {
-          const newDossier: CandidateDossier = {
-            id: `dos-${Date.now()}`,
-            employeeId,
-            configId: onboardingConfig.id,
-            configVersion: onboardingConfig.version,
-            status: "IN_PROGRESS",
-            formData: {},
-            uploadedDocuments: [newDoc],
-            lastSavedAt: now,
-          };
-          nextDossiers = [...prev, newDossier];
-        }
+        const filteredDocs = (existingDossier?.uploadedDocuments || []).filter(
+          (d) => d.requirementId !== requirementId
+        );
+        const nextUploadedDocs = [...filteredDocs, newDoc];
 
-        storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
-        const savedDossier = nextDossiers.find((d) => d.employeeId === employeeId);
-        if (savedDossier) {
-          void apiRequest(`/onboarding/dossiers/${employeeId}/draft`, {
-            method: "PATCH",
-            body: JSON.stringify({ uploadedDocuments: savedDossier.uploadedDocuments }),
-          }).catch(() => {});
-        }
-        return nextDossiers;
-      });
+        const serverDossier = await apiRequest<CandidateDossier>(`/onboarding/dossiers/${employeeId}/draft`, {
+          method: "PATCH",
+          body: JSON.stringify({ uploadedDocuments: nextUploadedDocs }),
+        });
+
+        setOnboardingDossiers((prev) => {
+          const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
+          const updatedDossier: CandidateDossier =
+            existingIdx >= 0
+              ? {
+                  ...prev[existingIdx],
+                  ...serverDossier,
+                  uploadedDocuments: nextUploadedDocs,
+                  lastSavedAt: now,
+                }
+              : serverDossier || {
+                  id: `dos-${Date.now()}`,
+                  employeeId,
+                  configId: onboardingConfig.id,
+                  configVersion: onboardingConfig.version,
+                  status: "IN_PROGRESS",
+                  formData: {},
+                  uploadedDocuments: nextUploadedDocs,
+                  lastSavedAt: now,
+                };
+          const nextDossiers =
+            existingIdx >= 0
+              ? prev.map((d, idx) => (idx === existingIdx ? updatedDossier : d))
+              : [...prev, updatedDossier];
+          storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
+          return nextDossiers;
+        });
+
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : `Failed to upload "${fileData.name}".`;
+        toast.error(msg);
+        return false;
+      }
     },
-    [onboardingConfig]
+    [onboardingConfig, onboardingDossiers, toast]
   );
 
   const removeCandidateDocument = useCallback(
-    (employeeId: string, requirementId: string) => {
-      setOnboardingDossiers((prev) => {
-        const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
-        if (existingIdx < 0) return prev;
-        const current = prev[existingIdx];
-        const nextDocs = current.uploadedDocuments.filter((d) => d.requirementId !== requirementId);
-        const updatedDossier: CandidateDossier = {
-          ...current,
-          uploadedDocuments: nextDocs,
-          lastSavedAt: new Date().toISOString(),
-        };
-        const nextDossiers = [...prev];
-        nextDossiers[existingIdx] = updatedDossier;
-        storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
-        return nextDossiers;
-      });
+    async (employeeId: string, requirementId: string): Promise<boolean> => {
+      const existingDossier = onboardingDossiers.find((d) => d.employeeId === employeeId);
+      if (!existingDossier) return true;
+
+      const nextDocs = existingDossier.uploadedDocuments.filter((d) => d.requirementId !== requirementId);
+      const now = new Date().toISOString();
+
+      try {
+        await apiRequest(`/onboarding/dossiers/${employeeId}/draft`, {
+          method: "PATCH",
+          body: JSON.stringify({ uploadedDocuments: nextDocs }),
+        });
+
+        setOnboardingDossiers((prev) => {
+          const nextDossiers = prev.map((d) =>
+            d.employeeId === employeeId
+              ? { ...d, uploadedDocuments: nextDocs, lastSavedAt: now }
+              : d
+          );
+          storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
+          return nextDossiers;
+        });
+
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to remove document.";
+        toast.error(msg);
+        return false;
+      }
     },
-    []
+    [onboardingDossiers, toast]
   );
 
   const submitOnboarding = useCallback(
-    (employeeId: string, formData: Record<string, any>, uploadedDocs: CandidateUploadedDoc[]) => {
+    async (
+      employeeId: string,
+      formData: Record<string, any>,
+      uploadedDocs: CandidateUploadedDoc[]
+    ): Promise<boolean> => {
       const now = new Date().toISOString();
-      setOnboardingDossiers((prev) => {
-        const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
-        let nextDossiers: CandidateDossier[];
+      try {
+        const res = await apiRequest<
+          CandidateDossier & {
+            emailDelivery?: {
+              candidateResult?: EmailDeliveryStatus;
+              hrResult?: EmailDeliveryStatus;
+            };
+          }
+        >(`/onboarding/dossiers/${employeeId}/submit`, {
+          method: "POST",
+          body: JSON.stringify({ formData, uploadedDocuments: uploadedDocs }),
+        });
 
-        if (existingIdx >= 0) {
-          const current = prev[existingIdx];
-          const updatedDossier: CandidateDossier = {
-            ...current,
-            formData: { ...current.formData, ...formData },
-            uploadedDocuments: uploadedDocs.length > 0 ? uploadedDocs : current.uploadedDocuments,
-            status: "SUBMITTED",
-            submittedAt: now,
-            lastSavedAt: now,
-          };
-          nextDossiers = [...prev];
-          nextDossiers[existingIdx] = updatedDossier;
-        } else {
-          const newDossier: CandidateDossier = {
-            id: `dos-${Date.now()}`,
-            employeeId,
-            configId: onboardingConfig.id,
-            configVersion: onboardingConfig.version,
-            status: "SUBMITTED",
-            formData,
-            uploadedDocuments: uploadedDocs,
-            submittedAt: now,
-            lastSavedAt: now,
-          };
-          nextDossiers = [...prev, newDossier];
-        }
+        setOnboardingDossiers((prev) => {
+          const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
+          const mergedDossier: CandidateDossier =
+            existingIdx >= 0
+              ? {
+                  ...prev[existingIdx],
+                  ...res,
+                  formData: { ...prev[existingIdx].formData, ...formData },
+                  uploadedDocuments: uploadedDocs.length > 0 ? uploadedDocs : prev[existingIdx].uploadedDocuments,
+                  status: res?.status || "SUBMITTED",
+                  submittedAt: res?.submittedAt || now,
+                  lastSavedAt: now,
+                }
+              : res || {
+                  id: `dos-${Date.now()}`,
+                  employeeId,
+                  configId: onboardingConfig.id,
+                  configVersion: onboardingConfig.version,
+                  status: "SUBMITTED",
+                  formData,
+                  uploadedDocuments: uploadedDocs,
+                  submittedAt: now,
+                  lastSavedAt: now,
+                };
 
-        storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
-        return nextDossiers;
-      });
+          const nextDossiers =
+            existingIdx >= 0
+              ? prev.map((d, idx) => (idx === existingIdx ? mergedDossier : d))
+              : [...prev, mergedDossier];
+          storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
+          return nextDossiers;
+        });
 
-      // Update local employee state immediately while backend submit endpoint persists atomically
-      const empPatch: Partial<Employee> = {
-        firstName: formData.firstName || undefined,
-        middleName: formData.middleName || undefined,
-        lastName: formData.lastName || undefined,
-        dob: formData.dob || undefined,
-        gender: formData.gender || undefined,
-        bloodGroup: formData.bloodGroup || undefined,
-        maritalStatus: formData.maritalStatus || undefined,
-        personalEmail: formData.personalEmail || undefined,
-        phone: formData.personalMobile || undefined,
-        presentAddress: formData.presentAddress || undefined,
-        permanentAddress: formData.permanentAddress || undefined,
-        familyDetails: {
-          fathersName: formData.fathersName,
-          mothersName: formData.mothersName,
-          spouseName: formData.spouseName,
-        },
-        emergencyContactName: formData.emergencyContactName,
-        emergencyContactRelation: formData.emergencyContactRelation,
-        emergencyContactPhone: formData.emergencyContactPhone,
-        nomineeName: formData.nomineeName,
-        nomineeRelationship: formData.nomineeRelationship,
-        educationDetails: formData.education || undefined,
-        workExperienceDetails: formData.experience || undefined,
-        bankName: formData.bankName,
-        accountHolderName: formData.accountHolderName,
-        accountNumber: formData.accountNumber,
-        ifscCode: formData.ifscCode,
-        pan: formData.pan,
-        aadhaar: formData.aadhaar,
-        uan: formData.uan,
-        onboardingStatus: "SUBMITTED",
-      };
-      setEmployees((prev) => {
-        const next = prev.map((e) => (e.id === employeeId ? { ...e, ...empPatch } : e));
-        storage.set(STORAGE_KEYS.EMPLOYEES, next);
-        return next;
-      });
+        const edu = formData.education ?? formData["sec-education"] ?? formData["sec_education"];
+        const exp = formData.experience ?? formData["sec-experience"] ?? formData["sec_experience"];
+        const empPatch: Partial<Employee> = {
+          firstName: formData.firstName || undefined,
+          middleName: formData.middleName || undefined,
+          lastName: formData.lastName || undefined,
+          dob: formData.dob || undefined,
+          gender: formData.gender || undefined,
+          bloodGroup: formData.bloodGroup || undefined,
+          maritalStatus: formData.maritalStatus || undefined,
+          personalEmail: formData.personalEmail || undefined,
+          phone: formData.phone || formData.personalMobile || undefined,
+          presentAddress: formData.presentAddress || undefined,
+          permanentAddress: formData.permanentAddress || undefined,
+          familyDetails: {
+            fathersName: formData.fathersName,
+            mothersName: formData.mothersName,
+            spouseName: formData.spouseName,
+          },
+          emergencyContactName: formData.emergencyContactName,
+          emergencyContactRelation: formData.emergencyContactRelation,
+          emergencyContactPhone: formData.emergencyContactPhone,
+          nomineeName: formData.nomineeName,
+          nomineeRelationship: formData.nomineeRelationship,
+          educationDetails: Array.isArray(edu) ? edu : undefined,
+          workExperienceDetails: Array.isArray(exp) ? exp : undefined,
+          bankName: formData.bankName,
+          accountHolderName: formData.accountHolderName,
+          accountNumber: formData.accountNumber,
+          ifscCode: formData.ifscCode,
+          pan: formData.pan,
+          aadhaar: formData.aadhaar,
+          uan: formData.uan,
+          onboardingStatus: "SUBMITTED",
+        };
 
-      // Batch upload documents to central documents repository
-      if (uploadedDocs.length > 0) {
-        uploadBatchDocuments(
-          uploadedDocs.map((doc) => ({
-            employeeId,
-            title: doc.name,
-            category: "IDENTITY",
-            fileSize: doc.size,
-            fileType: doc.type,
-          }))
-        );
+        setEmployees((prev) => {
+          const next = prev.map((e) => (e.id === employeeId ? { ...e, ...empPatch } : e));
+          storage.set(STORAGE_KEYS.EMPLOYEES, next);
+          return next;
+        });
+
+        // Refresh documents vault from backend so Document Vault stays synced without duplicating records
+        void apiRequest<EmployeeDocument[]>("/employees/documents")
+          .then((docs) => {
+            if (Array.isArray(docs)) {
+              setDocuments(docs);
+              storage.set(STORAGE_KEYS.DOCUMENTS, docs);
+            }
+          })
+          .catch(() => {});
+
+        recordAuditLog("Onboarding Dossier Submitted", "EMPLOYEE", `Employee ID: ${employeeId}`, user || undefined);
+        const emailNote = res?.emailDelivery?.candidateResult?.sent
+          ? " Confirmation email sent."
+          : "";
+        toast.success(`Onboarding submitted successfully for HR verification.${emailNote}`);
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to submit onboarding dossier.";
+        toast.error(msg);
+        return false;
       }
-
-      recordAuditLog("Onboarding Dossier Submitted", "EMPLOYEE", `Employee ID: ${employeeId}`, user || undefined);
-      toast.success("Onboarding submitted successfully for HR verification.");
-      void apiRequest(`/onboarding/dossiers/${employeeId}/submit`, {
-        method: "POST",
-        body: JSON.stringify({ formData, uploadedDocuments: uploadedDocs }),
-      }).catch(() => {});
     },
-    [onboardingConfig, updateEmployee, uploadBatchDocuments, user, toast]
+    [onboardingConfig, user, toast]
   );
 
   const reviewOnboardingDossier = useCallback(
-    (employeeId: string, action: "APPROVE" | "REQUEST_CHANGES" | "REJECT", notes?: string) => {
+    async (
+      employeeId: string,
+      action: "APPROVE" | "REQUEST_CHANGES" | "REJECT",
+      notes?: string
+    ): Promise<boolean> => {
       const now = new Date().toISOString();
-      setOnboardingDossiers((prev) => {
-        const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
-        if (existingIdx < 0) return prev;
-        const current = prev[existingIdx];
-
-        let newStatus: CandidateDossier["status"] = current.status;
-        if (action === "APPROVE") newStatus = "APPROVED";
-        else if (action === "REQUEST_CHANGES") newStatus = "CHANGES_REQUESTED";
-        else if (action === "REJECT") newStatus = "REJECTED";
-
-        const updatedDossier: CandidateDossier = {
-          ...current,
-          status: newStatus,
-          reviewNotes: notes || current.reviewNotes,
-          reviewedAt: now,
-          reviewedBy: user?.name || "HR Admin",
-          approvedAt: action === "APPROVE" ? now : current.approvedAt,
-        };
-
-        const nextDossiers = [...prev];
-        nextDossiers[existingIdx] = updatedDossier;
-        storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
-        return nextDossiers;
-      });
-
-      if (action === "APPROVE") {
-        updateEmployee(employeeId, {
-          onboardingCompleted: true,
-          onboardingStatus: "VERIFIED",
-          status: "ACTIVE",
-        });
-        recordAuditLog("Onboarding Approved", "EMPLOYEE", `Employee ID: ${employeeId}`, user || undefined);
-        toast.success("Candidate onboarding approved and employee activated.");
-      } else if (action === "REQUEST_CHANGES") {
-        updateEmployee(employeeId, {
-          onboardingStatus: "IN_PROGRESS",
-        });
-        recordAuditLog("Onboarding Changes Requested", "EMPLOYEE", `Employee ID: ${employeeId}. Notes: ${notes || ""}`, user || undefined);
-        toast.info("Changes requested. Candidate dossier returned with feedback.");
-      } else if (action === "REJECT") {
-        updateEmployee(employeeId, {
-          status: "TERMINATED",
-        });
-        recordAuditLog("Onboarding Rejected", "EMPLOYEE", `Employee ID: ${employeeId}. Reason: ${notes || ""}`, user || undefined);
-        toast.error("Candidate onboarding submission was rejected.");
-      }
-
       const decision =
         action === "APPROVE" ? "APPROVED" : action === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "REJECTED";
-      void apiRequest<{ employeeCode?: string }>(`/onboarding/dossiers/${employeeId}/review`, {
-        method: "POST",
-        body: JSON.stringify({ decision, reviewNotes: notes }),
-      })
-        .then((res) => {
-          if (!res?.employeeCode) return;
-          setEmployees((prev) => {
-            const next = prev.map((emp) =>
-              emp.id === employeeId ? { ...emp, employeeCode: res.employeeCode! } : emp
-            );
-            storage.set(STORAGE_KEYS.EMPLOYEES, next);
-            return next;
+
+      try {
+        const res = await apiRequest<
+          CandidateDossier & { employeeCode?: string; emailDelivery?: EmailDeliveryStatus }
+        >(`/onboarding/dossiers/${employeeId}/review`, {
+          method: "POST",
+          body: JSON.stringify({ decision, reviewNotes: notes }),
+        });
+
+        setOnboardingDossiers((prev) => {
+          const existingIdx = prev.findIndex((d) => d.employeeId === employeeId);
+          const updatedDossier: CandidateDossier =
+            existingIdx >= 0
+              ? {
+                  ...prev[existingIdx],
+                  ...res,
+                  status: decision,
+                  reviewNotes: notes ?? prev[existingIdx].reviewNotes,
+                  reviewedAt: res?.reviewedAt || now,
+                  reviewedBy: res?.reviewedBy || user?.name || "HR Admin",
+                  approvedAt: action === "APPROVE" ? res?.approvedAt || now : prev[existingIdx].approvedAt,
+                }
+              : {
+                  ...res,
+                  id: res?.id || `dos-${Date.now()}`,
+                  employeeId,
+                  configId: res?.configId || onboardingConfig.id,
+                  configVersion: res?.configVersion || onboardingConfig.version,
+                  status: decision,
+                  formData: res?.formData || {},
+                  uploadedDocuments: res?.uploadedDocuments || [],
+                  reviewNotes: notes,
+                  reviewedAt: now,
+                  reviewedBy: user?.name || "HR Admin",
+                  approvedAt: action === "APPROVE" ? now : undefined,
+                  lastSavedAt: now,
+                };
+
+          const nextDossiers =
+            existingIdx >= 0
+              ? prev.map((d, idx) => (idx === existingIdx ? updatedDossier : d))
+              : [...prev, updatedDossier];
+          storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, nextDossiers);
+          return nextDossiers;
+        });
+
+        setEmployees((prev) => {
+          const next = prev.map((emp) => {
+            if (emp.id !== employeeId) return emp;
+            if (action === "APPROVE") {
+              return {
+                ...emp,
+                onboardingCompleted: true,
+                onboardingStatus: "VERIFIED" as const,
+                status: "ACTIVE" as const,
+                employeeCode: res?.employeeCode || emp.employeeCode,
+              };
+            }
+            if (action === "REQUEST_CHANGES") {
+              return {
+                ...emp,
+                onboardingStatus: "IN_PROGRESS" as const,
+              };
+            }
+            return {
+              ...emp,
+              status: "TERMINATED" as const,
+            };
           });
-          if (action === "APPROVE") {
-            toast.info(`Assigned official Employee ID: ${res.employeeCode}`);
-          }
-        })
-        .catch(() => {});
+          storage.set(STORAGE_KEYS.EMPLOYEES, next);
+          return next;
+        });
+
+        const emailSuffix = res?.emailDelivery?.sent ? ` Email sent to ${res.emailDelivery.recipient}.` : "";
+        if (action === "APPROVE") {
+          recordAuditLog("Onboarding Approved", "EMPLOYEE", `Employee ID: ${employeeId}`, user || undefined);
+          toast.success(
+            `Candidate onboarding approved${res?.employeeCode ? ` (${res.employeeCode})` : ""}.${emailSuffix}`
+          );
+        } else if (action === "REQUEST_CHANGES") {
+          recordAuditLog(
+            "Onboarding Changes Requested",
+            "EMPLOYEE",
+            `Employee ID: ${employeeId}. Notes: ${notes || ""}`,
+            user || undefined
+          );
+          toast.info(`Changes requested & dossier returned.${emailSuffix}`);
+        } else {
+          recordAuditLog(
+            "Onboarding Rejected",
+            "EMPLOYEE",
+            `Employee ID: ${employeeId}. Reason: ${notes || ""}`,
+            user || undefined
+          );
+          toast.error(`Candidate onboarding rejected.${emailSuffix}`);
+        }
+
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to submit onboarding review.";
+        toast.error(msg);
+        return false;
+      }
     },
-    [user, updateEmployee, toast]
+    [onboardingConfig, user, toast]
   );
 
   const updateOnboardingConfig = useCallback(
-    (updates: Partial<OnboardingConfig>) => {
-      setOnboardingConfig((prev) => {
-        const updated = { ...prev, ...updates };
-        storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, updated);
-        void apiRequest("/onboarding/config", {
+    async (updates: Partial<OnboardingConfig>): Promise<boolean> => {
+      const updatedPayload = { ...onboardingConfig, ...updates };
+      try {
+        const saved = await apiRequest<OnboardingConfig>("/onboarding/config", {
           method: "PUT",
-          body: JSON.stringify(updated),
-        }).catch(() => {});
-        return updated;
+          body: JSON.stringify(updatedPayload),
+        });
+        const merged = saved || updatedPayload;
+        setOnboardingConfig(merged);
+        storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, merged);
+        toast.info("Onboarding configuration saved.");
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to update onboarding configuration.";
+        toast.error(msg);
+        return false;
+      }
+    },
+    [onboardingConfig, toast]
+  );
+
+  const publishOnboardingConfig = useCallback(async (): Promise<boolean> => {
+    try {
+      const published = await apiRequest<OnboardingConfig>("/onboarding/config/publish", {
+        method: "POST",
       });
-      toast.info("Onboarding configuration draft updated.");
+      setOnboardingConfig(published);
+      storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, published);
+      recordAuditLog("Onboarding Config Published", "SETTINGS", `Version ${published.version}`, user || undefined);
+      toast.success(`Onboarding Configuration v${published.version} published successfully!`);
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to publish onboarding configuration.";
+      toast.error(msg);
+      return false;
+    }
+  }, [user, toast]);
+
+  const sendEmployeeCredentials = useCallback(
+    async (employeeId: string): Promise<boolean> => {
+      try {
+        const res = await apiRequest<{
+          employeeId: string;
+          employeeCode: string;
+          recipient: string;
+          sent: boolean;
+          mode: string;
+          reason?: string;
+        }>(`/employees/${employeeId}/send-credentials`, { method: "POST" });
+
+        if (res.sent) {
+          toast.success(`Login credentials emailed to ${res.recipient} (${res.employeeCode}) via ${res.mode.toUpperCase()}.`);
+          return true;
+        }
+        toast.error(res.reason || `Could not deliver credentials email to ${res.recipient}.`);
+        return false;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to dispatch credentials email.";
+        toast.error(msg);
+        return false;
+      }
     },
     [toast]
   );
 
-  const publishOnboardingConfig = useCallback(() => {
-    setOnboardingConfig((prev) => {
-      const published: OnboardingConfig = {
-        ...prev,
-        version: (prev.version || 1) + 1,
-        isPublished: true,
-        publishedAt: new Date().toISOString(),
-      };
-      storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, published);
-      recordAuditLog("Onboarding Config Published", "SETTINGS", `Version ${published.version}`, user || undefined);
-      toast.success(`Onboarding Configuration v${published.version} published successfully!`);
-      void apiRequest("/onboarding/config/publish", { method: "POST" }).catch(() => {});
-      return published;
-    });
-  }, [user, toast]);
+  const sendBulkCredentials = useCallback(
+    async (mode: "pending" | "all" = "pending", employeeIds?: string[]): Promise<boolean> => {
+      try {
+        const res = await apiRequest<{
+          totalEligible: number;
+          sentCount: number;
+          failedCount: number;
+        }>("/employees/send-credentials-bulk", {
+          method: "POST",
+          body: JSON.stringify({ mode, employeeIds }),
+        });
+
+        if (res.totalEligible === 0) {
+          toast.info("No pending or never-logged-in employees found for credential dispatch.");
+          return true;
+        }
+        if (res.failedCount === 0) {
+          toast.success(`Credentials emailed to ${res.sentCount} of ${res.totalEligible} employees.`);
+          return true;
+        }
+        toast.warning(`Dispatched ${res.sentCount}/${res.totalEligible} credential emails (${res.failedCount} failed).`);
+        return res.sentCount > 0;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Bulk credential dispatch failed.";
+        toast.error(msg);
+        return false;
+      }
+    },
+    [toast]
+  );
 
   // --- PERFORMANCE & DYNAMIC APPRAISAL MODULE ---
   const createAppraisalCycle = useCallback((cycle: Omit<AppraisalCycle, "id" | "createdAt">) => {
@@ -2738,6 +2927,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       publishOnboardingConfig,
       uploadCandidateDocument,
       removeCandidateDocument,
+      sendEmployeeCredentials,
+      sendBulkCredentials,
       addEmployee,
       updateEmployee,
       updateEmployeeStatus,
@@ -2830,6 +3021,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       publishOnboardingConfig,
       uploadCandidateDocument,
       removeCandidateDocument,
+      sendEmployeeCredentials,
+      sendBulkCredentials,
       addEmployee,
       updateEmployee,
       updateEmployeeStatus,

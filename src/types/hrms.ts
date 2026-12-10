@@ -663,6 +663,8 @@ export interface CandidateUploadedDoc {
   size: string;
   type: string;
   url?: string;
+  r2Key?: string;
+  dataUrl?: string;
   uploadedAt: string;
   status?: 'UPLOADED' | 'VERIFIED' | 'REJECTED';
 }

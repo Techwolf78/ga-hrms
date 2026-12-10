@@ -320,34 +320,50 @@ export function SelfOnboardingPage() {
     setIsDirty(true);
   };
 
-  const handleManualSaveDraft = () => {
-    saveOnboardingDraft(employeeId, formData, activeSectionId);
-    setIsDirty(false);
-    setLastSaved(new Date().toLocaleTimeString());
-    success("Draft progress saved successfully.");
+  const handleManualSaveDraft = async () => {
+    const ok = await saveOnboardingDraft(employeeId, formData, activeSectionId);
+    if (ok) {
+      setIsDirty(false);
+      setLastSaved(new Date().toLocaleTimeString());
+      success("Draft progress saved to server.");
+    }
   };
 
-  const handleFileUpload = (requirementId: string, file: File) => {
-    // Generate object URL for preview
-    const url = URL.createObjectURL(file);
+  const handleFileUpload = async (requirementId: string, file: File) => {
     const formatSize = (bytes: number) => {
       if (bytes < 1024) return `${bytes} B`;
       if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
       return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     };
 
-    uploadCandidateDocument(employeeId, requirementId, {
-      name: file.name,
-      size: formatSize(file.size),
-      type: file.type || "application/octet-stream",
-      url,
-    });
-    success(`Document "${file.name}" uploaded successfully.`);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Failed to read file from device."));
+        reader.readAsDataURL(file);
+      });
+
+      const ok = await uploadCandidateDocument(employeeId, requirementId, {
+        name: file.name,
+        size: formatSize(file.size),
+        type: file.type || "application/octet-stream",
+        dataUrl,
+      });
+
+      if (ok) {
+        success(`Document "${file.name}" uploaded & saved successfully.`);
+      }
+    } catch {
+      info(`Could not read "${file.name}" for upload. Please try again.`);
+    }
   };
 
-  const handleFileRemove = (requirementId: string) => {
-    removeCandidateDocument(employeeId, requirementId);
-    info("Document removed.");
+  const handleFileRemove = async (requirementId: string) => {
+    const ok = await removeCandidateDocument(employeeId, requirementId);
+    if (ok) {
+      info("Document removed.");
+    }
   };
 
   // 8. Section validation before advancing
@@ -417,12 +433,14 @@ export function SelfOnboardingPage() {
     }
   };
 
-  const handleFinalSubmit = () => {
+  const handleFinalSubmit = async () => {
     setIsSubmitting(true);
     try {
-      submitOnboarding(employeeId, formData, dossier?.uploadedDocuments || []);
-      setIsDirty(false);
-      setActiveSectionId(activeSections[0]?.id || "");
+      const ok = await submitOnboarding(employeeId, formData, dossier?.uploadedDocuments || []);
+      if (ok) {
+        setIsDirty(false);
+        setActiveSectionId(activeSections[0]?.id || "");
+      }
     } finally {
       setIsSubmitting(false);
     }
