@@ -512,7 +512,7 @@ export function SelfOnboardingPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm tracking-tight text-[#111312]">
-                  GA-HRMS
+                  FLOU
                 </span>
                 <span className="text-[#DDE3EA]">/</span>
                 <span className="text-xs font-semibold text-[#111312]">

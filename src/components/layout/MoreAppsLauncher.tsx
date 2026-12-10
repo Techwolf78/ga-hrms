@@ -220,7 +220,7 @@ export function MoreAppsLauncher() {
               <Layers className="w-3.5 h-3.5 text-[#1F8476]" />
               <span>3 Enterprise apps available</span>
             </span>
-            <span className="font-semibold text-[#1B2430]">GA-HRMS Suite</span>
+            <span className="font-semibold text-[#1B2430]">FLOU Suite</span>
           </div>
         </div>
       )}

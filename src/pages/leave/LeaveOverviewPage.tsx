@@ -51,8 +51,8 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   const isEmployee = role === "EMPLOYEE";
   const isAdmin = isSuperAdmin || isHrAdmin;
   const [managerTab, setManagerTab] = useState<"MY" | "TEAM">("MY");
-  const [adminTab, setAdminTab] = useState<"MY" | "ORG">("MY");
-  const showPersonalView = isEmployee || (isManager && managerTab === "MY") || (isAdmin && adminTab === "MY");
+  const [adminTab, setAdminTab] = useState<"MY" | "ORG">(isSuperAdmin ? "ORG" : "MY");
+  const showPersonalView = isEmployee || (isManager && managerTab === "MY") || (isHrAdmin && adminTab === "MY");
 
   // Resolved current employee identity
   const currentEmployee = useMemo(() => {
@@ -172,7 +172,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto scrollbar-none shrink-0 py-0.5">
-          {isAdmin && (
+          {isHrAdmin && (
             <div className="flex items-center bg-[#F7F9FB] p-0.5 rounded-xl border border-[#DDE3EA] mr-1">
               <button
                 type="button"
@@ -224,7 +224,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               </button>
             </div>
           )}
-          {isAdmin && adminTab === "ORG" && (
+          {isAdmin && (isSuperAdmin || adminTab === "ORG") && (
             <Button
               onClick={() => navigate("/leave/policies")}
               variant="outline"
@@ -250,7 +250,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               : "Review Requests"}
           </Button>
 
-          {onOpenApplyLeave && (
+          {onOpenApplyLeave && !isSuperAdmin && (
             <Button
               onClick={onOpenApplyLeave}
               variant="primary"
@@ -354,7 +354,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                       Status of your submitted vacation, casual, and sick leave requests.
                     </p>
                   </div>
-                  {onOpenApplyLeave && (
+                  {onOpenApplyLeave && !isSuperAdmin && (
                     <Button
                       onClick={onOpenApplyLeave}
                       variant="outline"
@@ -581,7 +581,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               <Card>
                 <CardHeader>
                   <CardTitle>My Personal Quotas</CardTitle>
-                  {onOpenApplyLeave && (
+                  {onOpenApplyLeave && !isSuperAdmin && (
                     <Button
                       onClick={onOpenApplyLeave}
                       variant="outline"

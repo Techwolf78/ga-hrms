@@ -449,7 +449,7 @@ export function LandingPage() {
           <div className="flex items-center gap-2">
             <GaHrmsLogo size="xs" variant="light" />
             <span>
-              © {new Date().getFullYear()} GA-HRMS. All rights reserved.
+              © {new Date().getFullYear()} FLOU. All rights reserved.
             </span>
           </div>
           <div>

@@ -101,73 +101,58 @@ export const GaHrmsLogo: React.FC<GaHrmsLogoProps> = ({
       );
     }
 
-    // Auto / Default: Exact GA Monogram masked in brand color (no border-radius clipping)
+    // Auto / Default: Fresh standalone geometric mark (no G monogram)
     const boxSize = {
-      xs: "w-3.5 h-3.5",
-      sm: "w-4 h-4",
-      md: "w-5 h-5",
-      lg: "w-6 h-6",
-      xl: "w-8 h-8",
+      xs: "w-4 h-4",
+      sm: "w-5 h-5",
+      md: "w-6 h-6",
+      lg: "w-7 h-7",
+      xl: "w-10 h-10",
     }[size];
 
+    const primaryFill = variant === "dark" ? "#FFFFFF" : "#032D42";
+    const accentFill = variant === "dark" ? "#A3E635" : "#1F8476";
+
     return (
-      <div
-        role="img"
-        aria-label="GA"
-        className={`${boxSize} shrink-0 ${
-          variant === "dark" ? "bg-white" : "bg-[#032D42]"
-        }`}
-        style={{
-          maskImage: "url('/brand/gryphon360-emblem-silver.png')",
-          WebkitMaskImage: "url('/brand/gryphon360-emblem-silver.png')",
-          maskSize: "contain",
-          WebkitMaskSize: "contain",
-          maskRepeat: "no-repeat",
-          WebkitMaskRepeat: "no-repeat",
-          maskPosition: "center",
-          WebkitMaskPosition: "center",
-        }}
-      />
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={`${boxSize} shrink-0`}
+        aria-label="FLOU"
+      >
+        {/* Top flowing ribbon */}
+        <path
+          d="M5 10.5C5 7.46243 7.46243 5 10.5 5H25.5C26.3284 5 27 5.67157 27 6.5C27 8.98528 24.9853 11 22.5 11H12.5C10.567 11 9 12.567 9 14.5V15.5C6.79086 15.5 5 13.7091 5 11.5V10.5Z"
+          fill={primaryFill}
+        />
+        {/* Middle flowing wave */}
+        <path
+          d="M5 19.5C5 16.4624 7.46243 14 10.5 14H20.5C21.3284 14 22 14.6716 22 15.5C22 17.9853 19.9853 20 17.5 20H12.5C10.567 20 9 21.567 9 23.5V25.5C9 26.3284 8.32843 27 7.5 27C6.11929 27 5 25.8807 5 24.5V19.5Z"
+          fill={accentFill}
+        />
+        {/* Crisp lime flow accent */}
+        <circle cx="24" cy="22" r="3" fill="#A3E635" />
+      </svg>
     );
   };
 
   return (
     <div
-      className={`inline-flex items-center select-none group gap-1 ${className}`}
+      className={`inline-flex items-center select-none group ${sizeMap.gap} ${className}`}
     >
       {/* 🦅 Authentic Geometric G/A Emblem */}
       <div className="shrink-0 flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
         {renderEmblem()}
       </div>
 
-      {/* 🏛️ Unified Bold Italic Wordmark: HRMS with People-Hub 'M' */}
+      {/* Clean Geometric Wordmark */}
       {!iconOnly && (
-        <div
-          className={`font-heading font-black italic uppercase leading-none inline-flex items-center tracking-[-0.045em] ${sizeMap.hrmsText} ${gaColor} transition-colors`}
+        <span
+          className={`font-heading font-extrabold uppercase tracking-[0.04em] leading-none ${sizeMap.hrmsText} ${gaColor} transition-colors`}
         >
-          <span>HR</span>
-          {/* Custom People-Hub 'M' Lettermark */}
-          <svg
-            viewBox="0 0 24 20"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-[0.92em] w-auto mx-[0.03em] -skew-x-6 shrink-0"
-            aria-label="M"
-          >
-            {/* Left & Right Person Heads */}
-            <circle cx="6.5" cy="3.5" r="2.2" fill="#A3E635" />
-            <circle cx="17.5" cy="3.5" r="2.2" fill="#1F8476" />
-            {/* Unified 'M' Shoulders / Bridge */}
-            <path
-              d="M2.5 18V10.5C2.5 8.5 4.2 7.2 6.5 7.2C8.8 7.2 10.5 8.8 12 11.2C13.5 8.8 15.2 7.2 17.5 7.2C19.8 7.2 21.5 8.5 21.5 10.5V18"
-              stroke="currentColor"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>S</span>
-        </div>
+          FLOU
+        </span>
       )}
     </div>
   );

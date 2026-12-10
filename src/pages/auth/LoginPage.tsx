@@ -173,7 +173,7 @@ export function LoginPage() {
               Sign In
             </h1>
             <p className="text-xs sm:text-sm text-[#4B5D6B]">
-              Enter your corporate credentials to access GA-HRMS.
+              Enter your corporate credentials to access FLOU.
             </p>
           </div>
 
@@ -322,7 +322,7 @@ export function LoginPage() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <GaHrmsLogo size="xs" variant="light" />
-            <span>© {new Date().getFullYear()} GA-HRMS. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} FLOU. All rights reserved.</span>
           </div>
           <div>
             <span>Baner, Pune 411045</span>

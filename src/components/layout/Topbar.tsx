@@ -103,8 +103,8 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
     <div
       className={cn(
         floatingPill
-          ? "sticky top-2 z-30 px-2 sm:px-3 pt-2 mb-1 pointer-events-none"
-          : "sticky top-0 z-20"
+          ? "relative z-30 px-2 sm:px-3 pt-2 mb-1 pointer-events-none"
+          : "relative z-20"
       )}
     >
       <header
