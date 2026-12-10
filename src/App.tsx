@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/authContext";
 import { ToastProvider } from "./lib/toastContext";
 import { HrmsProvider, useHrms } from "./lib/hrmsContext";
+import { useRealtimeSync } from "./hooks/useRealtimeSync";
 import { AppShell } from "./components/layout/AppShell";
 import { AddEmployeeModal } from "./pages/people/AddEmployeeModal";
 import { ApplyLeaveModal } from "./pages/leave/ApplyLeaveModal";
@@ -384,6 +385,7 @@ function MainAppContent() {
 }
 
 export function App() {
+  useRealtimeSync();
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ToastProvider>
