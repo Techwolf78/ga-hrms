@@ -531,7 +531,9 @@ export function AttendancePage() {
                 </p>
               ) : (
                 <div className="space-y-2 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-border">
-                  {detailRecord.punches.map((p) => (
+                  {[...detailRecord.punches]
+                    .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
+                    .map((p) => (
                     <div
                       key={p.id}
                       className="flex items-start gap-3 relative pl-6 text-xs"
