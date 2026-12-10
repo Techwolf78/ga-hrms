@@ -134,7 +134,11 @@ function applyGeoSelfieEntry(
   const inPunches = punchList.filter((p) => p.type === "IN").map((p) => p.time).sort();
   const outPunches = punchList.filter((p) => p.type === "OUT").map((p) => p.time).sort();
   const firstIn = inPunches[0] ?? existing?.firstIn ?? (entry.punch.type === "IN" ? entry.punch.time : null);
-  const lastOut = outPunches[outPunches.length - 1] ?? existing?.lastOut ?? (entry.punch.type === "OUT" ? entry.punch.time : null);
+  const fallbackLastOut =
+    outPunches.length === 0 && inPunches.length > 1 && inPunches[inPunches.length - 1] !== firstIn
+      ? inPunches[inPunches.length - 1]
+      : null;
+  const lastOut = outPunches[outPunches.length - 1] ?? existing?.lastOut ?? (entry.punch.type === "OUT" ? entry.punch.time : fallbackLastOut);
 
   const workingHours = firstIn && lastOut ? calculateHours(firstIn, lastOut) : existing?.workingHours || 0;
 
@@ -485,9 +489,18 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ]);
         if (!cancelled) {
           const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
-          const mergedAttendance = geoEntries.length > 0
+          const rawMerged = geoEntries.length > 0
             ? mergeGeoSelfieEntries(attData.attendanceRecords || [], storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []), attData.shifts || [], geoEntries)
             : (attData.attendanceRecords || []);
+          const mergedAttendance = rawMerged.map((rec) => {
+            if (rec.lastOut || !rec.punches || rec.punches.length < 2) return rec;
+            const sortedTimes = rec.punches.map((p) => p.time).filter(Boolean).sort();
+            const firstIn = rec.firstIn || sortedTimes[0] || null;
+            const lastTime = sortedTimes[sortedTimes.length - 1] || null;
+            if (!firstIn || !lastTime || lastTime === firstIn) return rec;
+            const workingHours = calculateHours(firstIn, lastTime);
+            return { ...rec, firstIn, lastOut: lastTime, workingHours };
+          });
           setShifts(attData.shifts || []);
           storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
           setAttendance(mergedAttendance);
