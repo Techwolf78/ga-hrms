@@ -5,6 +5,7 @@ import {
   Plus,
   Users,
   Edit,
+  Trash2,
   ShieldAlert,
   ArrowRightLeft,
   CheckCircle2,
@@ -24,7 +25,7 @@ import { Select } from "../../components/ui/Select";
 import { useToast } from "../../lib/toastContext";
 
 export function ShiftsPage() {
-  const { shifts, employees, designations, addShift, updateShift, updateEmployee } = useHrms();
+  const { shifts, employees, designations, addShift, updateShift, deleteShift, updateEmployee } = useHrms();
   const { user } = useAuth();
   const { success: toastSuccess } = useToast();
 
@@ -317,21 +318,34 @@ export function ShiftsPage() {
                     </div>
 
                     {isAdmin && (
-                      <button
-                        onClick={() => {
-                          setEditingShift(shift);
-                          setName(shift.name);
-                          setCode(shift.code);
-                          setStartTime(shift.startTime);
-                          setEndTime(shift.endTime);
-                          setGraceMinutes(shift.graceMinutes);
-                          setHalfDayThresholdHours(shift.halfDayThresholdHours);
-                        }}
-                        className="p-1.5 text-[#697586] hover:text-[#1B2430] hover:bg-[#F7F9FB] rounded-lg transition-colors border border-[#DDE3EA]"
-                        title="Edit Shift Policy"
-                      >
-                        <Edit className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            setEditingShift(shift);
+                            setName(shift.name);
+                            setCode(shift.code);
+                            setStartTime(shift.startTime);
+                            setEndTime(shift.endTime);
+                            setGraceMinutes(shift.graceMinutes);
+                            setHalfDayThresholdHours(shift.halfDayThresholdHours);
+                          }}
+                          className="p-1.5 text-[#697586] hover:text-[#1B2430] hover:bg-[#F7F9FB] rounded-lg transition-colors border border-[#DDE3EA]"
+                          title="Edit Shift Policy"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (confirm(`Delete shift "${shift.name}" (${shift.code})?`)) {
+                              void deleteShift(shift.id);
+                            }
+                          }}
+                          className="p-1.5 text-[#697586] hover:text-[#C62828] hover:bg-[#FCE8E6] rounded-lg transition-colors border border-[#DDE3EA]"
+                          title="Delete Shift Policy"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
                   </div>
 

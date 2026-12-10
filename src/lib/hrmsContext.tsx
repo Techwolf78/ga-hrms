@@ -266,6 +266,7 @@ interface HrmsContextType {
 
   addShift: (shift: Omit<Shift, "id">) => Shift;
   updateShift: (id: string, updates: Partial<Shift>) => void;
+  deleteShift: (id: string) => Promise<boolean>;
 
   addHoliday: (
     holiday: Omit<Holiday, "id" | "day" | "year" | "createdBy" | "updatedBy" | "createdAt" | "updatedAt">
@@ -1173,6 +1174,24 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       body: JSON.stringify(updates),
     }).catch(() => {});
   }, [shifts, toast]);
+
+  const deleteShift = useCallback(
+    async (id: string): Promise<boolean> => {
+      try {
+        await apiRequest(`/attendance/shifts/${id}`, { method: "DELETE" });
+        const updated = shifts.filter((s) => s.id !== id);
+        storage.set(STORAGE_KEYS.SHIFTS, updated);
+        setShifts(updated);
+        toast.success("Shift policy deleted.");
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to delete shift policy.";
+        toast.error(msg);
+        return false;
+      }
+    },
+    [shifts, toast]
+  );
 
   // --- LEAVE WORKFLOW ---
   const applyLeave = useCallback((requestData: Omit<LeaveRequest, "id" | "appliedDate" | "status">) => {
@@ -2943,6 +2962,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       deleteDepartment,
       addShift,
       updateShift,
+      deleteShift,
       addHoliday,
       updateHoliday,
       deleteHoliday,
@@ -3037,6 +3057,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       deleteDepartment,
       addShift,
       updateShift,
+      deleteShift,
       addHoliday,
       updateHoliday,
       deleteHoliday,
