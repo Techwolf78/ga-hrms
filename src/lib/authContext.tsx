@@ -24,7 +24,7 @@ export const DEMO_USERS: Record<UserRole, CurrentUser> = {
   SUPER_ADMIN: {
     id: "SuperAdmin",
     name: "Ummeaiman Ansari",
-    email: "hrmsadmin@gryphonacademy.co.in",
+    email: "hrmsadmin123@gryphonacademy.co.in",
     role: "SUPER_ADMIN",
     avatar: "",
     employeeId: "SuperAdmin",
@@ -34,7 +34,7 @@ export const DEMO_USERS: Record<UserRole, CurrentUser> = {
   HR_ADMIN: {
     id: "GA137",
     name: "Anvita Jitendra Pawar",
-    email: "hr@gryphonacademy.co.in",
+    email: "hr123@gryphonacademy.co.in",
     role: "HR_ADMIN",
     avatar: "",
     employeeId: "GA137",
@@ -44,7 +44,7 @@ export const DEMO_USERS: Record<UserRole, CurrentUser> = {
   MANAGER: {
     id: "GA62",
     name: "Ajay Govind Pawar",
-    email: "ajay@gryphonacademy.co.in",
+    email: "ajay123@gryphonacademy.co.in",
     role: "MANAGER",
     avatar: "",
     employeeId: "GA62",
@@ -54,7 +54,7 @@ export const DEMO_USERS: Record<UserRole, CurrentUser> = {
   EMPLOYEE: {
     id: "GA70",
     name: "Dipratna Ravindr Mahire",
-    email: "dipratna@gryphonacademy.co.in",
+    email: "dipratna123@gryphonacademy.co.in",
     role: "EMPLOYEE",
     avatar: "",
     employeeId: "GA70",
@@ -71,7 +71,7 @@ export const DEMO_PERSONAS: Record<string, CurrentUser> = {
   NEW_HIRE: {
     id: "GA144",
     name: "Monika Barad",
-    email: "baradmonika29@gmail.com",
+    email: "baradmonika29123@gmail.com",
     role: "EMPLOYEE",
     avatar: "",
     employeeId: "GA144",

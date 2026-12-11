@@ -23,12 +23,12 @@ export function LoginPage() {
     try {
       const remembered = localStorage.getItem(REMEMBER_EMAIL_KEY);
       if (remembered && !remembered.endsWith("@ga-hrms.io")) return remembered;
-      return import.meta.env.DEV ? "hrmsadmin@gryphonacademy.co.in" : "";
+      return "hrmsadmin123@gryphonacademy.co.in";
     } catch {
-      return import.meta.env.DEV ? "hrmsadmin@gryphonacademy.co.in" : "";
+      return "hrmsadmin123@gryphonacademy.co.in";
     }
   });
-  const [password, setPassword] = useState(import.meta.env.DEV ? "Password@123" : "");
+  const [password, setPassword] = useState("Password@123");
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<string>("SUPER_ADMIN");
@@ -67,7 +67,7 @@ export function LoginPage() {
     clearError();
     setResetMessage(null);
 
-    let targetEmail = "hrmsadmin@gryphonacademy.co.in";
+    let targetEmail = "hrmsadmin123@gryphonacademy.co.in";
     if (personaKey === "NEW_HIRE") {
       targetEmail = DEMO_PERSONAS.NEW_HIRE.email;
     } else if (DEMO_USERS[personaKey as UserRole]) {
@@ -203,44 +203,42 @@ export function LoginPage() {
               </div>
             )}
 
-            {/* Quick Demo Account Switcher (dev-only) */}
-            {import.meta.env.DEV && (
-              <div className="p-3.5 rounded-2xl bg-[#F7F9FB] border border-[#DDE3EA] space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] text-[#697586]">
-                  <span className="font-bold uppercase tracking-wider">
-                    Quick Demo Account
-                  </span>
-                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#DDE3EA] text-[#1F8476] font-semibold">
-                    pw: Password@123
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { key: "SUPER_ADMIN", label: "Admin" },
-                    { key: "HR_ADMIN", label: "HR Ops" },
-                    { key: "MANAGER", label: "Manager" },
-                    { key: "EMPLOYEE", label: "Employee" },
-                    { key: "NEW_HIRE", label: "New Hire" },
-                  ].map((p) => {
-                    const isSelected = selectedRole === p.key;
-                    return (
-                      <button
-                        key={p.key}
-                        type="button"
-                        onClick={() => handleSelectPersona(p.key)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                          isSelected
-                            ? "bg-[#111312] text-white shadow-xs"
-                            : "bg-white text-[#4B5D6B] border border-[#DDE3EA] hover:border-[#111312]/40 hover:text-[#111312]"
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Quick Demo Account Switcher */}
+            <div className="p-3.5 rounded-2xl bg-[#F7F9FB] border border-[#DDE3EA] space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] text-[#697586]">
+                <span className="font-bold uppercase tracking-wider">
+                  Quick Demo Account
+                </span>
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#DDE3EA] text-[#1F8476] font-semibold">
+                  pw: Password@123
+                </span>
               </div>
-            )}
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { key: "SUPER_ADMIN", label: "Admin" },
+                  { key: "HR_ADMIN", label: "HR Ops" },
+                  { key: "MANAGER", label: "Manager" },
+                  { key: "EMPLOYEE", label: "Employee" },
+                  { key: "NEW_HIRE", label: "New Hire" },
+                ].map((p) => {
+                  const isSelected = selectedRole === p.key;
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => handleSelectPersona(p.key)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                        isSelected
+                          ? "bg-[#111312] text-white shadow-xs"
+                          : "bg-white text-[#4B5D6B] border border-[#DDE3EA] hover:border-[#111312]/40 hover:text-[#111312]"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* Sign In Form */}
             <form onSubmit={handleLogin} className="space-y-4">
