@@ -16,6 +16,7 @@ import { useAuth } from "../../lib/authContext";
 import { useHrms } from "../../lib/hrmsContext";
 import { UserRole } from "../../types/hrms";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { GaHrmsLogo } from "../ui/GaHrmsLogo";
 
@@ -27,6 +28,18 @@ export interface TopbarProps {
 
 export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false }: TopbarProps) {
   const { user, logout, switchRole, switchPersona } = useAuth();
+  const queryClient = useQueryClient();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefreshData = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await queryClient.invalidateQueries();
+    } finally {
+      setTimeout(() => setIsRefreshing(false), 500);
+    }
+  };
   const {
     notifications,
     markNotificationRead,
@@ -278,6 +291,18 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
             </div>
           )}
         </div>
+
+        {/* Global Data Refresh Button */}
+        <button
+          type="button"
+          onClick={handleRefreshData}
+          disabled={isRefreshing}
+          className="p-2 text-[#697586] hover:text-[#1F8476] hover:bg-[#E9F5F3] rounded-lg transition-colors disabled:opacity-60"
+          title="Refresh latest data"
+          aria-label="Refresh latest data"
+        >
+          <RotateCcw className={cn("w-4 h-4", isRefreshing && "animate-spin text-[#1F8476]")} />
+        </button>
 
         {/* Notifications Popover */}
         <div className="relative" ref={notifRef}>
