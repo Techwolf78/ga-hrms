@@ -466,6 +466,14 @@ export function SelfOnboardingPage() {
     );
   }
 
+  if (!currentSection) {
+    return (
+      <div className="min-h-screen bg-[#F7F9FB] flex items-center justify-center p-6">
+        <div className="w-7 h-7 rounded-full border-2 border-[#DDE3EA] border-t-[#1F8476] animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-screen bg-[#F7F9FB] text-[#111312] pb-16 overflow-x-hidden">
       {/* Focused Ambient Mesh Gradient */}

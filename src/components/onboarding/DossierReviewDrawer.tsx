@@ -38,14 +38,14 @@ export function DossierReviewDrawer({
   const [modalAction, setModalAction] = useState<"REQUEST_CHANGES" | "REJECT" | null>(null);
   const [previewDoc, setPreviewDoc] = useState<CandidateUploadedDoc | null>(null);
 
+  const [isReviewSubmitting, setIsReviewSubmitting] = useState(false);
+
   if (!isOpen || !employee) return null;
 
   const dossier: CandidateDossier | undefined = getCandidateDossier(employee.id);
   const formData = dossier?.formData || {};
   const uploadedDocs = dossier?.uploadedDocuments || [];
   const status = dossier?.status || (employee.onboardingCompleted ? "APPROVED" : "NOT_STARTED");
-
-  const [isReviewSubmitting, setIsReviewSubmitting] = useState(false);
 
   const handleApprove = async () => {
     if (confirm(`Approve onboarding for ${employee.firstName} ${employee.lastName}? This will activate their employee profile.`)) {
