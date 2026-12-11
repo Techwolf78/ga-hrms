@@ -15,13 +15,7 @@ import {
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useToast } from "../../lib/toastContext";
-import {
-  disconnectOutlook,
-  fetchOutlookStatus,
-  openOutlookConnectPopup,
-  OutlookStatus,
-  sendOutlookTestEmail,
-} from "../../lib/outlookIntegration";
+import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Card";
@@ -29,18 +23,6 @@ import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Ca
 export function SettingsPage() {
   const { settings, updateSettings, resetAllData } = useHrms();
   const toast = useToast();
-
-  const [outlookStatus, setOutlookStatus] = useState<OutlookStatus | null>(null);
-  const [outlookLoading, setOutlookLoading] = useState(false);
-
-  const loadOutlook = async () => {
-    const status = await fetchOutlookStatus();
-    if (status) setOutlookStatus(status);
-  };
-
-  useEffect(() => {
-    void loadOutlook();
-  }, []);
 
   const [companyName, setCompanyName] = useState(settings.companyName || "");
   const [legalEntityName, setLegalEntityName] = useState(settings.legalEntityName || "");
@@ -305,128 +287,6 @@ export function SettingsPage() {
                 <span className="font-semibold bg-white px-2 py-0.5 rounded shadow-xs text-emerald-700 border border-emerald-200 text-[11px]">
                   100% Fluid Full-Width (Seamless)
                 </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Microsoft Outlook Email Integration */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between w-full gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-700">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <CardTitle>Microsoft Outlook Email (OAuth)</CardTitle>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Connect your Microsoft 365 mailbox to send onboarding invites via Graph API
-                    </p>
-                  </div>
-                </div>
-                {outlookStatus?.connected && (
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                    Connected
-                  </span>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3 text-xs">
-              {outlookStatus?.connected ? (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
-                  <p className="font-bold text-emerald-900">
-                    Active Sender: {outlookStatus.email}
-                  </p>
-                  <p className="text-[11px] text-emerald-700">
-                    All onboarding invites will be delivered directly from this Outlook mailbox and saved in its Sent Items.
-                  </p>
-                </div>
-              ) : (
-                <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-1 text-gray-600">
-                  <p className="font-semibold text-gray-900">
-                    {outlookStatus?.configured
-                      ? "Not connected yet"
-                      : "Azure App credentials pending (AZURE_CLIENT_ID / AZURE_CLIENT_SECRET)"}
-                  </p>
-                  <p className="text-[11px]">
-                    Callback URI for Azure App Registration:{" "}
-                    <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-900 select-all">
-                      {outlookStatus?.redirectUri || "http://localhost:4000/api/integrations/outlook/callback"}
-                    </code>
-                  </p>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  disabled={outlookLoading}
-                  leftIcon={<Mail className="w-3.5 h-3.5" />}
-                  onClick={() => {
-                    setOutlookLoading(true);
-                    void openOutlookConnectPopup({
-                      onSuccess: (info) => {
-                        setOutlookLoading(false);
-                        toast.success(`Connected Outlook mailbox: ${info.email}`);
-                        void loadOutlook();
-                      },
-                      onError: (msg) => {
-                        setOutlookLoading(false);
-                        toast.error(msg);
-                      },
-                    });
-                  }}
-                >
-                  {outlookStatus?.connected ? "Switch / Reconnect Outlook" : "Connect Outlook"}
-                </Button>
-
-                {outlookStatus?.connected && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={outlookLoading}
-                      leftIcon={<Send className="w-3.5 h-3.5" />}
-                      onClick={async () => {
-                        setOutlookLoading(true);
-                        try {
-                          const res = await sendOutlookTestEmail();
-                          toast.success(`Test email sent to ${res.recipient}`);
-                        } catch (err: any) {
-                          toast.error(err?.message || "Failed to send test email.");
-                        } finally {
-                          setOutlookLoading(false);
-                        }
-                      }}
-                    >
-                      Send Test Email
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={outlookLoading}
-                      leftIcon={<Unlink className="w-3.5 h-3.5 text-rose-600" />}
-                      onClick={async () => {
-                        setOutlookLoading(true);
-                        try {
-                          await disconnectOutlook();
-                          toast.info("Outlook mailbox disconnected.");
-                          void loadOutlook();
-                        } catch (err: any) {
-                          toast.error(err?.message || "Failed to disconnect Outlook.");
-                        } finally {
-                          setOutlookLoading(false);
-                        }
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  </>
-                )}
               </div>
             </CardContent>
           </Card>

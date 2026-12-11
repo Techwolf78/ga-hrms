@@ -24,11 +24,6 @@ import { Select } from "../../components/ui/Select";
 import { Badge } from "../../components/ui/Badge";
 import { EmailDeliveryStatus, useHrms } from "../../lib/hrmsContext";
 import { useToast } from "../../lib/toastContext";
-import {
-  fetchOutlookStatus,
-  openOutlookConnectPopup,
-  OutlookStatus,
-} from "../../lib/outlookIntegration";
 import { EmploymentStatus, EmploymentType } from "../../types/hrms";
 import { formatINR } from "../../lib/utils";
 import {
@@ -54,9 +49,6 @@ function generateRandomPassword(): string {
 export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const { departments, designations, branches, employees, shifts, addEmployee } = useHrms();
   const toast = useToast();
-
-  const [outlookStatus, setOutlookStatus] = useState<OutlookStatus | null>(null);
-  const [isConnectingOutlook, setIsConnectingOutlook] = useState(false);
 
   const [onboardingMode, setOnboardingMode] = useState<"QUICK_INVITE" | "DIRECT_ADD">("QUICK_INVITE");
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -148,15 +140,6 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const [emergencyContactName, setEmergencyContactName] = useState("");
   const [emergencyContactRelation, setEmergencyContactRelation] = useState("");
   const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
-
-  // Sync dropdown defaults & Outlook status when modal opens
-  useEffect(() => {
-    if (isOpen) {
-      void fetchOutlookStatus().then((s) => {
-        if (s) setOutlookStatus(s);
-      });
-    }
-  }, [isOpen]);
 
   useEffect(() => {
     if (!quickDeptId && defaultDeptId) setQuickDeptId(defaultDeptId);
@@ -498,46 +481,6 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={isConnectingOutlook}
-                onClick={() => {
-                  setIsConnectingOutlook(true);
-                  void openOutlookConnectPopup({
-                    onSuccess: (info) => {
-                      setIsConnectingOutlook(false);
-                      toast.success(`Outlook connected: ${info.email}`);
-                      void fetchOutlookStatus().then((s) => {
-                        if (s) setOutlookStatus(s);
-                      });
-                    },
-                    onError: (msg) => {
-                      setIsConnectingOutlook(false);
-                      toast.error(msg);
-                    },
-                  });
-                }}
-                title={
-                  outlookStatus?.connected
-                    ? `Emails send from ${outlookStatus.email} (click to switch account)`
-                    : "Connect Microsoft Outlook to send onboarding invites from your mailbox"
-                }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold shadow-2xs transition-colors ${
-                  outlookStatus?.connected
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                    : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
-                }`}
-              >
-                <Mail className="w-3 h-3" />
-                <span className="max-w-[160px] truncate">
-                  {isConnectingOutlook
-                    ? "Connecting..."
-                    : outlookStatus?.connected
-                      ? outlookStatus.email
-                      : "Connect Outlook"}
-                </span>
-              </button>
-
               <button
                 type="button"
                 onClick={() => setIsCtcCalculatorOpen(true)}
