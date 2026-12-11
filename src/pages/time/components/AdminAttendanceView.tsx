@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { useHrms } from "../../../lib/hrmsContext";
 import { useAuth } from "../../../lib/authContext";
-import { AttendanceRecord, AttendanceRegularization } from "../../../types/hrms";
+import { AttendanceRecord, AttendanceRegularization, Employee } from "../../../types/hrms";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { Avatar } from "../../../components/ui/Avatar";
@@ -16,6 +16,7 @@ import { AttendanceRegisterTable } from "./AttendanceRegisterTable";
 import { ApprovalDetailsModal } from "./ApprovalDetailsModal";
 import { AttendancePolicySettingsView } from "./AttendancePolicySettingsView";
 import { AttendanceSummaryStrip } from "./AttendanceSummaryStrip";
+import { EmployeeMonthlyDrawer } from "./EmployeeMonthlyDrawer";
 
 export interface AdminAttendanceViewProps {
   currentDate: string;
@@ -37,6 +38,9 @@ export function AdminAttendanceView({
     attendance,
     employees,
     departments,
+    shifts,
+    holidays,
+    leaveRequests,
     regularizations,
     approveRegularization,
     rejectRegularization,
@@ -47,6 +51,7 @@ export function AdminAttendanceView({
     defaultTab || "REGISTER"
   );
   const [reviewingRequest, setReviewingRequest] = useState<AttendanceRegularization | null>(null);
+  const [drawerEmployee, setDrawerEmployee] = useState<Employee | null>(null);
 
   useEffect(() => {
     if (defaultTab) {
@@ -121,6 +126,7 @@ export function AdminAttendanceView({
             canExport={true}
             showFilters={true}
             customTitle={`Attendance Register (${formatDate(currentDate)})`}
+            onEmployeeClick={(emp) => setDrawerEmployee(emp)}
           />
         </div>
       )}
@@ -359,6 +365,21 @@ export function AdminAttendanceView({
         request={reviewingRequest}
         onApprove={approveRegularization}
         onReject={rejectRegularization}
+      />
+
+      {/* Employee Monthly Attendance Drawer */}
+      <EmployeeMonthlyDrawer
+        isOpen={!!drawerEmployee}
+        onClose={() => setDrawerEmployee(null)}
+        employee={drawerEmployee}
+        employeesList={employees}
+        onSelectEmployee={(emp) => setDrawerEmployee(emp)}
+        attendance={attendance}
+        shifts={shifts}
+        holidays={holidays}
+        leaveRequests={leaveRequests}
+        initialDate={currentDate}
+        onOpenCorrectionModal={(rec) => onOpenCorrectionModal(rec)}
       />
     </div>
   );

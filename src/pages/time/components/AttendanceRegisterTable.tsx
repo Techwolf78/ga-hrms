@@ -8,7 +8,7 @@ import {
   ArrowUpDown,
   X,
 } from "lucide-react";
-import { AttendanceRecord, AttendanceStatus } from "../../../types/hrms";
+import { AttendanceRecord, AttendanceStatus, Employee } from "../../../types/hrms";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { Avatar } from "../../../components/ui/Avatar";
@@ -27,6 +27,7 @@ export interface AttendanceRegisterTableProps {
   showEmployeeColumn?: boolean;
   defaultSortField?: "date" | "name" | "firstIn" | "lastOut" | "workingHours" | "status";
   defaultSortAsc?: boolean;
+  onEmployeeClick?: (employee: Employee) => void;
 }
 
 export function AttendanceRegisterTable({
@@ -38,6 +39,7 @@ export function AttendanceRegisterTable({
   showFilters = true,
   customTitle,
   showDateColumn = false,
+  onEmployeeClick,
   showEmployeeColumn = true,
   defaultSortField,
   defaultSortAsc,
@@ -417,7 +419,11 @@ export function AttendanceRegisterTable({
                 const shift = shifts.find((s) => s.id === rec.shiftId);
 
                 return (
-                  <tr key={rec.id} className="hover:bg-surface-subtle/50 transition-colors">
+                  <tr
+                    key={rec.id}
+                    onClick={() => emp && onEmployeeClick?.(emp)}
+                    className={`hover:bg-surface-subtle/50 transition-colors ${onEmployeeClick && emp ? "cursor-pointer" : ""}`}
+                  >
                     {showDateColumn && (
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-2">
