@@ -146,12 +146,27 @@ export const GaHrmsLogo: React.FC<GaHrmsLogoProps> = ({
         {renderEmblem()}
       </div>
 
-      {/* Clean Geometric Wordmark */}
+      {/* Custom Wordmark: FLO + U/W */}
       {!iconOnly && (
         <span
-          className={`font-heading font-extrabold uppercase tracking-[0.04em] leading-none ${sizeMap.hrmsText} ${gaColor} transition-colors`}
+          className={`font-heading font-extrabold uppercase tracking-[0.04em] leading-none inline-flex items-center ${sizeMap.hrmsText} transition-colors`}
         >
-          FLOU
+          <span className={gaColor}>FLO</span>
+          <svg
+            viewBox="0 0 26 20"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-[0.82em] w-auto ml-[0.02em] shrink-0"
+            aria-label="U"
+          >
+            <path
+              d="M2.5 3.5V12.5C2.5 15.5 4.8 17.2 7.2 17.2C9.6 17.2 11.4 15.2 13 11.5C14.6 15.2 16.4 17.2 18.8 17.2C21.2 17.2 23.5 15.5 23.5 12.5V3.5"
+              stroke={variant === "dark" ? "#A3E635" : "#1F8476"}
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </span>
       )}
     </div>
