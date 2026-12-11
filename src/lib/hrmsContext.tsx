@@ -253,7 +253,7 @@ interface HrmsContextType {
   // Actions
   addEmployee: (
     employee: Omit<Employee, "id"> & { temporaryPassword?: string; sendInviteEmail?: boolean; userRole?: string }
-  ) => Promise<(Employee & { emailDelivery?: EmailDeliveryStatus }) | null>;
+  ) => Promise<(Employee & { emailDelivery?: EmailDeliveryStatus; inviteUrl?: string; inviteExpiresAt?: string }) | null>;
   updateEmployee: (id: string, updates: Partial<Employee>) => void;
   confirmProbation: (id: string, confirmedBy?: string) => Promise<void>;
   extendProbation: (id: string, extraDays?: number) => Promise<void>;
@@ -326,6 +326,10 @@ interface HrmsContextType {
     requirementId: string,
     fileData: { name: string; size: string; type: string; url?: string; dataUrl?: string }
   ) => Promise<boolean>;
+  uploadEmployeeDocumentFile: (
+    employeeId: string,
+    payload: { title: string; category: EmployeeDocument["category"]; fileName: string; mimeType: string; dataUrl: string }
+  ) => Promise<EmployeeDocument | null>;
   removeCandidateDocument: (employeeId: string, requirementId: string) => Promise<boolean>;
   sendEmployeeCredentials: (employeeId: string) => Promise<boolean>;
   sendBulkCredentials: (mode?: 'pending' | 'all', employeeIds?: string[]) => Promise<boolean>;
@@ -393,7 +397,20 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Hydrate organization, employees, onboarding & appraisal state from backend API when authenticated
   useEffect(() => {
-    if (!getAuthToken()) return;
+    if (!user?.id || !getAuthToken()) {
+      setEmployees([]);
+      setOnboardingDossiers([]);
+      setNotifications([]);
+      setAuditLogs([]);
+      setDocuments([]);
+      setSalaryStructures([]);
+      setPayroll([]);
+      setPayslips([]);
+      setAttendance([]);
+      setRegularizations([]);
+      setLeaveRequests([]);
+      return;
+    }
     let cancelled = false;
     async function loadFromBackend() {
       try {
@@ -667,7 +684,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // --- EMPLOYEE CRUD ---
   const addEmployee = useCallback(async (
     data: Omit<Employee, "id"> & { temporaryPassword?: string; sendInviteEmail?: boolean; userRole?: string }
-  ): Promise<(Employee & { emailDelivery?: EmailDeliveryStatus }) | null> => {
+  ): Promise<(Employee & { emailDelivery?: EmailDeliveryStatus; inviteUrl?: string; inviteExpiresAt?: string }) | null> => {
     const { temporaryPassword, sendInviteEmail, ...employeeFields } = data;
 
     const normalizedGender =
@@ -683,6 +700,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await apiRequest<{
         employee: Employee;
         loginProvisioned: boolean;
+        inviteUrl?: string;
+        inviteExpiresAt?: string;
         emailDelivery?: EmailDeliveryStatus;
       }>("/employees", {
         method: "POST",
@@ -749,7 +768,12 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
               : `Invite email sent to ${res.emailDelivery.recipient}.`
         );
       }
-      return { ...createdEmployee, emailDelivery: res.emailDelivery };
+      return {
+        ...createdEmployee,
+        emailDelivery: res.emailDelivery,
+        inviteUrl: res.inviteUrl,
+        inviteExpiresAt: res.inviteExpiresAt,
+      };
     } catch (err: any) {
       toast.error(err?.message || "Could not create employee in backend.");
       return null;
@@ -2487,6 +2511,38 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user, toast]);
 
+  const uploadEmployeeDocumentFile = useCallback(
+    async (
+      employeeId: string,
+      payload: {
+        title: string;
+        category: EmployeeDocument["category"];
+        fileName: string;
+        mimeType: string;
+        dataUrl: string;
+      }
+    ): Promise<EmployeeDocument | null> => {
+      try {
+        const created = await apiRequest<EmployeeDocument>(`/employees/${employeeId}/documents/upload`, {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        if (!created) return null;
+        setDocuments((prev) => {
+          const next = [created, ...prev.filter((d) => d.id !== created.id)];
+          storage.set(STORAGE_KEYS.DOCUMENTS, next);
+          return next;
+        });
+        toast.success(`Uploaded "${created.title}" to document vault.`);
+        return created;
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to upload document.");
+        return null;
+      }
+    },
+    [toast]
+  );
+
   const sendEmployeeCredentials = useCallback(
     async (employeeId: string): Promise<boolean> => {
       try {
@@ -2500,10 +2556,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }>(`/employees/${employeeId}/send-credentials`, { method: "POST" });
 
         if (res.sent) {
-          toast.success(`Login credentials emailed to ${res.recipient} (${res.employeeCode}) via ${res.mode.toUpperCase()}.`);
+          toast.success(`Activation link emailed to ${res.recipient} (${res.employeeCode}) via ${res.mode.toUpperCase()}.`);
           return true;
         }
-        toast.error(res.reason || `Could not deliver credentials email to ${res.recipient}.`);
+        toast.error(res.reason || `Could not deliver activation email to ${res.recipient}.`);
         return false;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Failed to dispatch credentials email.";
@@ -2527,14 +2583,14 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
 
         if (res.totalEligible === 0) {
-          toast.info("No pending or never-logged-in employees found for credential dispatch.");
+          toast.info("No pending or never-logged-in employees found for activation invite dispatch.");
           return true;
         }
         if (res.failedCount === 0) {
-          toast.success(`Credentials emailed to ${res.sentCount} of ${res.totalEligible} employees.`);
+          toast.success(`Activation links emailed to ${res.sentCount} of ${res.totalEligible} employees.`);
           return true;
         }
-        toast.warning(`Dispatched ${res.sentCount}/${res.totalEligible} credential emails (${res.failedCount} failed).`);
+        toast.warning(`Dispatched ${res.sentCount}/${res.totalEligible} activation emails (${res.failedCount} failed).`);
         return res.sentCount > 0;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Bulk credential dispatch failed.";
@@ -3008,6 +3064,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateOnboardingConfig,
       publishOnboardingConfig,
       uploadCandidateDocument,
+      uploadEmployeeDocumentFile,
       removeCandidateDocument,
       sendEmployeeCredentials,
       sendBulkCredentials,
@@ -3105,6 +3162,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateOnboardingConfig,
       publishOnboardingConfig,
       uploadCandidateDocument,
+      uploadEmployeeDocumentFile,
       removeCandidateDocument,
       sendEmployeeCredentials,
       sendBulkCredentials,

@@ -1,3 +1,5 @@
+import { storage, STORAGE_KEYS } from "./storage";
+
 const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:4000/api";
 const TOKEN_STORAGE_KEY = "ga_hrms_token";
 
@@ -55,8 +57,10 @@ export async function apiRequest<T>(
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && !path.startsWith("/auth/login")) {
       clearAuthToken();
+      storage.clearSessionData();
+      storage.remove(STORAGE_KEYS.USER);
     }
     const message = payload?.message || `Request failed with status ${response.status}`;
     throw new ApiClientError(response.status, message);

@@ -140,6 +140,29 @@ function clear(): void {
   }
 }
 
+function clearSessionData(): void {
+  memoryCache.clear();
+  pendingWrites.clear();
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (
+        k.startsWith('hrms_') ||
+        k.startsWith('ga_hrms_appraisal') ||
+        k.startsWith('ga_hrms_kra') ||
+        k.startsWith('ga_hrms_employee_appraisals')
+      ) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch (error) {
+    console.error('[storage.clearSessionData] Error clearing session keys:', error);
+  }
+}
+
 function subscribe(callback: (event: { key: string; value: any }) => void): () => void {
   const handler = (e: Event) => {
     const customEvent = e as CustomEvent<{ key: string; value: any }>;
@@ -155,5 +178,6 @@ export const storage = {
   update,
   remove,
   clear,
+  clearSessionData,
   subscribe,
 };

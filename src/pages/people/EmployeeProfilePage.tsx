@@ -126,6 +126,7 @@ export function EmployeeProfilePage() {
     confirmProbation,
     extendProbation,
     uploadDocument,
+    uploadEmployeeDocumentFile,
   } = useHrms();
 
   const employee = employees.find((e) => e.id === id || e.employeeCode === id) || employees[0];
@@ -143,6 +144,54 @@ export function EmployeeProfilePage() {
   const [editDesigId, setEditDesigId] = useState(employee?.designationId || "");
   const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
   const [editManagerId, setEditManagerId] = useState(employee?.managerId || "");
+
+  const [isUploadDocModalOpen, setIsUploadDocModalOpen] = useState(false);
+  const [uploadDocTitle, setUploadDocTitle] = useState("");
+  const [uploadDocCategory, setUploadDocCategory] = useState<"IDENTITY" | "ACADEMIC" | "EXPERIENCE" | "PAYROLL" | "COMPANY_POLICY" | "OTHER">("IDENTITY");
+  const [uploadDocFile, setUploadDocFile] = useState<File | null>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    fileType: string;
+    url: string;
+  } | null>(null);
+
+  const handleRealDocumentUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!employee || !uploadDocFile || !uploadDocTitle.trim()) return;
+    if (uploadDocFile.size > 5 * 1024 * 1024) {
+      toast.error("File size must be 5 MB or smaller.");
+      return;
+    }
+
+    setIsUploadingDoc(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Failed to read file."));
+        reader.readAsDataURL(uploadDocFile);
+      });
+
+      const created = await uploadEmployeeDocumentFile(employee.id, {
+        title: uploadDocTitle.trim(),
+        category: uploadDocCategory,
+        fileName: uploadDocFile.name,
+        mimeType: uploadDocFile.type || "application/octet-stream",
+        dataUrl,
+      });
+
+      if (created) {
+        setIsUploadDocModalOpen(false);
+        setUploadDocTitle("");
+        setUploadDocFile(null);
+      }
+    } catch {
+      toast.error("Could not read selected file.");
+    } finally {
+      setIsUploadingDoc(false);
+    }
+  };
 
   if (!employee) {
     return (
@@ -1018,16 +1067,7 @@ export function EmployeeProfilePage() {
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-[#1B2430]">Employee Document Vault</h4>
                   <Button
-                    onClick={() => {
-                      uploadDocument({
-                        employeeId: employee.id,
-                        title: "Statutory Verification Copy",
-                        category: "IDENTITY",
-                        fileSize: "640 KB",
-                        fileType: "PDF",
-                      });
-                      toastSuccess("Document deposited to vault.");
-                    }}
+                    onClick={() => setIsUploadDocModalOpen(true)}
                     variant="outline"
                     size="sm"
                     className="border-[#DDE3EA] hover:border-[#111312] text-xs font-semibold"
@@ -1036,6 +1076,79 @@ export function EmployeeProfilePage() {
                     Upload Document
                   </Button>
                 </div>
+
+                {isUploadDocModalOpen && (
+                  <form
+                    onSubmit={handleRealDocumentUpload}
+                    className="p-4 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] space-y-3"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <Input
+                        label="Document Title"
+                        value={uploadDocTitle}
+                        onChange={(e) => setUploadDocTitle(e.target.value)}
+                        placeholder="e.g. PAN Card / Offer Letter"
+                        required
+                      />
+                      <div className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#1B2430]">
+                          Category
+                        </label>
+                        <select
+                          value={uploadDocCategory}
+                          onChange={(e) => setUploadDocCategory(e.target.value as any)}
+                          className="w-full h-9 px-3 rounded-lg border border-[#DDE3EA] bg-white text-xs text-[#1B2430] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+                        >
+                          <option value="IDENTITY">Identity (PAN / Aadhaar)</option>
+                          <option value="ACADEMIC">Academic</option>
+                          <option value="EXPERIENCE">Experience</option>
+                          <option value="PAYROLL">Payroll / Tax</option>
+                          <option value="COMPANY_POLICY">Company Policy</option>
+                          <option value="OTHER">Other</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#1B2430]">
+                          File (Max 5 MB)
+                        </label>
+                        <input
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0] || null;
+                            setUploadDocFile(f);
+                            if (f && !uploadDocTitle.trim()) {
+                              setUploadDocTitle(f.name.replace(/\.[^.]+$/, ""));
+                            }
+                          }}
+                          className="block w-full text-xs text-[#4B5D6B] file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#111312] file:text-white hover:file:bg-black"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIsUploadDocModalOpen(false);
+                          setUploadDocFile(null);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        disabled={isUploadingDoc || !uploadDocFile || !uploadDocTitle.trim()}
+                      >
+                        {isUploadingDoc ? "Uploading..." : "Upload to Vault"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {empDocs.map((doc) => (
@@ -1052,14 +1165,40 @@ export function EmployeeProfilePage() {
                           </p>
                         </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-[#111312] hover:bg-[#111312]/10"
-                        onClick={() => toastSuccess(`Downloaded: ${doc.title}`)}
-                      >
-                        <Download className="w-4 h-4" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        {doc.r2Key && doc.r2Key.startsWith("http") && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Preview document"
+                            className="h-8 w-8 p-0 text-[#111312] hover:bg-[#111312]/10"
+                            onClick={() =>
+                              setPreviewDoc({
+                                title: doc.title,
+                                fileType: doc.fileType,
+                                url: doc.r2Key!,
+                              })
+                            }
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Download document"
+                          className="h-8 w-8 p-0 text-[#111312] hover:bg-[#111312]/10"
+                          onClick={() => {
+                            if (doc.r2Key && doc.r2Key.startsWith("http")) {
+                              window.open(doc.r2Key, "_blank", "noopener,noreferrer");
+                            } else {
+                              toastSuccess(`Downloaded: ${doc.title}`);
+                            }
+                          }}
+                        >
+                          <Download className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1456,6 +1595,53 @@ export function EmployeeProfilePage() {
             </div>
           </div>
         </Modal>
+      )}
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#DDE3EA] shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-[#DDE3EA] flex items-center justify-between bg-[#F7F9FB]">
+              <h3 className="text-sm font-bold text-[#111312] truncate">{previewDoc.title}</h3>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewDoc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-semibold text-[#1F8476] hover:underline"
+                >
+                  Open in New Tab
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#4B5D6B] hover:bg-gray-200"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-gray-100 overflow-auto flex items-center justify-center p-4 min-h-[420px]">
+              {previewDoc.fileType.startsWith("image/") ? (
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.title}
+                  className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-sm"
+                />
+              ) : (
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.title}
+                  className="w-full h-[75vh] rounded-lg border border-[#DDE3EA] bg-white"
+                />
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -79,7 +79,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
     name: string;
     email: string;
     personalEmail?: string;
-    tempPass: string;
+    tempPass?: string;
     inviteUrl: string;
     emailDelivery?: EmailDeliveryStatus;
   } | null>(null);
@@ -258,7 +258,6 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
     const generatedWorkEmail =
       quickWorkEmail.trim() ||
       `${quickFirstName.trim().toLowerCase()}.${quickLastName.trim().toLowerCase()}@gryphonacademy.co.in`;
-    const tempPassword = generateRandomPassword();
     const annual = Number(quickAnnualCtc) || 0;
     const monthly = quickMonthlyGross ?? estimateMonthlyGrossFromAnnualCtc(annual);
 
@@ -299,7 +298,6 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         performanceBonusFrequency: performanceBonusAmount > 0 ? performanceBonusFrequency : undefined,
         offerLetterAccepted: false,
         policiesAccepted: false,
-        temporaryPassword: tempPassword,
         sendInviteEmail: true,
       });
 
@@ -312,8 +310,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         name: `${newEmp.firstName} ${newEmp.lastName}`,
         email: newEmp.email,
         personalEmail: newEmp.personalEmail || quickPersonalEmail,
-        tempPass: tempPassword,
-        inviteUrl: `${window.location.origin}/onboarding`,
+        inviteUrl: newEmp.inviteUrl || `${window.location.origin}/onboarding`,
         emailDelivery: newEmp.emailDelivery,
       });
     } finally {
@@ -378,7 +375,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         emergencyContactPhone: emergencyContactPhone.trim() || undefined,
         offerLetterAccepted: true,
         policiesAccepted: true,
-        temporaryPassword: tempPassword,
+        ...(!sendDirectEmail ? { temporaryPassword: tempPassword } : {}),
         sendInviteEmail: sendDirectEmail,
         userRole,
       } as any);
@@ -392,8 +389,8 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         name: `${newEmp.firstName} ${newEmp.lastName}`,
         email: newEmp.email,
         personalEmail: newEmp.personalEmail,
-        tempPass: tempPassword,
-        inviteUrl: `${window.location.origin}/login`,
+        tempPass: sendDirectEmail ? undefined : tempPassword,
+        inviteUrl: newEmp.inviteUrl || `${window.location.origin}/login`,
         emailDelivery: newEmp.emailDelivery,
       });
     } finally {
@@ -404,17 +401,27 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const handleCopyCredentials = () => {
     if (!createdSuccessData) return;
     const isInvite = createdSuccessData.mode === "QUICK_INVITE";
-    const msg = `Hello ${createdSuccessData.name},
-
-Your employee account has been created on GA-HRMS${isInvite ? ". Please log in to complete your onboarding details." : "."}
-
-${isInvite ? "Candidate ID" : "Employee ID"}: ${createdSuccessData.code}
-Portal URL: ${createdSuccessData.inviteUrl}
-Login Email: ${createdSuccessData.email}
-Temporary Password: ${createdSuccessData.tempPass}
-
-Regards,
-HR Operations`;
+    const lines = [
+      `Hello ${createdSuccessData.name},`,
+      "",
+      `Your employee account has been created on GA-HRMS${
+        isInvite
+          ? ". Use your personal single-use link below to set your password and complete your onboarding details."
+          : createdSuccessData.tempPass
+          ? "."
+          : ". Use your personal activation link below to set your password and sign in."
+      }`,
+      "",
+      `${isInvite ? "Candidate ID" : "Employee ID"}: ${createdSuccessData.code}`,
+      `Login Email: ${createdSuccessData.email}`,
+      ...(createdSuccessData.tempPass
+        ? [`Portal URL: ${createdSuccessData.inviteUrl}`, `Temporary Password: ${createdSuccessData.tempPass}`]
+        : [`Personal Activation Link (expires in 72h): ${createdSuccessData.inviteUrl}`]),
+      "",
+      "Regards,",
+      "HR Operations",
+    ];
+    const msg = lines.join("\n");
 
     navigator.clipboard.writeText(msg);
     setIsCopied(true);
@@ -579,7 +586,7 @@ HR Operations`;
                 </h3>
                 <p className="text-xs text-gray-500 max-w-md mx-auto">
                   {createdSuccessData.mode === "QUICK_INVITE"
-                    ? `An onboarding account has been created for ${createdSuccessData.name}. Share these credentials so they can submit their details.`
+                    ? `An onboarding account has been created for ${createdSuccessData.name}. Share this personal single-use activation link so they can set their own password and complete onboarding.`
                     : `${createdSuccessData.name} is now active in the directory with official ID ${createdSuccessData.code}.`}
                 </p>
               </div>
@@ -606,15 +613,26 @@ HR Operations`;
                     <span className="font-mono text-gray-700">{createdSuccessData.personalEmail}</span>
                   </div>
                 )}
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-500">Temporary Password:</span>
-                  <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-gray-300 text-gray-950">
-                    {createdSuccessData.tempPass}
+                {createdSuccessData.tempPass ? (
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500">Temporary Password:</span>
+                    <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-gray-300 text-gray-950">
+                      {createdSuccessData.tempPass}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500">Password Setup:</span>
+                    <span className="font-semibold text-emerald-700">Set by candidate via link (72h)</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-gray-500 shrink-0">
+                    {createdSuccessData.tempPass ? "Portal Link:" : "Activation Link:"}
                   </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-500">Portal Link:</span>
-                  <span className="font-mono text-gray-700 truncate max-w-[200px]">{createdSuccessData.inviteUrl}</span>
+                  <span className="font-mono text-gray-700 truncate max-w-[230px]" title={createdSuccessData.inviteUrl}>
+                    {createdSuccessData.inviteUrl}
+                  </span>
                 </div>
               </div>
 
@@ -660,7 +678,7 @@ HR Operations`;
                   size="md"
                   leftIcon={isCopied ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                 >
-                  {isCopied ? "Credentials Copied" : "Copy Credentials"}
+                  {isCopied ? "Invite Link Copied" : createdSuccessData.tempPass ? "Copy Credentials" : "Copy Activation Invite"}
                 </Button>
                 <Button type="button" onClick={handleCloseModal} variant="primary" size="md">
                   Done
@@ -967,16 +985,22 @@ HR Operations`;
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <Input
-                    label="Initial Login Password"
+                    label="Manual Initial Password (Only if Email Unchecked)"
                     value={directTempPassword}
                     onChange={(e) => setDirectTempPassword(e.target.value)}
-                    helperText="Share this temporary password with the employee for first login."
+                    disabled={sendDirectEmail}
+                    helperText={
+                      sendDirectEmail
+                        ? "Email checked: employee sets their own password via single-use link."
+                        : "Share this temporary password manually for first login."
+                    }
                     rightIcon={
                       <button
                         type="button"
                         onClick={() => setDirectTempPassword(generateRandomPassword())}
+                        disabled={sendDirectEmail}
                         title="Generate random password"
-                        className="text-gray-500 hover:text-gray-900"
+                        className="text-gray-500 hover:text-gray-900 disabled:opacity-40"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                       </button>
@@ -989,7 +1013,7 @@ HR Operations`;
                       onChange={(e) => setSendDirectEmail(e.target.checked)}
                       className="w-4 h-4 rounded border-gray-300"
                     />
-                    <span>Send login credentials via email (if Personal Email / SMTP is available)</span>
+                    <span>Send single-use password-setup activation email</span>
                   </label>
                 </div>
               </div>

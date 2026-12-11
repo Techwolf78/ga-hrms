@@ -308,7 +308,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
   const handleSendMailToAll = async () => {
     if (isSendingCreds) return;
     const confirmed = confirm(
-      "Send fresh onboarding/portal login credentials to all pending & never-logged-in employees?\n\n(Employees who have already verified onboarding and signed in will NOT have their password reset.)"
+      "Send single-use portal activation links to all pending & never-logged-in employees?\n\n(Verified employees who have already signed in will NOT be emailed.)"
     );
     if (!confirmed) return;
     setIsSendingCreds(true);
@@ -319,10 +319,10 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     }
   };
 
-  // Individual Send Credentials (Admin only)
+  // Individual Send Activation Link (Admin only)
   const handleSendSingleCredentials = async (emp: Employee) => {
     const confirmed = confirm(
-      `Generate a fresh temporary password and email portal credentials to ${emp.firstName} ${emp.lastName} (${emp.personalEmail || emp.email})?`
+      `Send a fresh single-use activation / password-setup link to ${emp.firstName} ${emp.lastName} (${emp.personalEmail || emp.email})?`
     );
     if (!confirmed) return;
     await sendEmployeeCredentials(emp.id);

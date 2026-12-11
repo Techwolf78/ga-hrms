@@ -11,6 +11,7 @@ interface AuthContextType {
   error: string | null;
   login: (email: string, role: UserRole, customUser?: CurrentUser) => void;
   loginWithEmailPassword: (email: string, pass: string) => Promise<CurrentUser>;
+  establishSession: (token: string, nextUser: CurrentUser) => void;
   logout: () => Promise<void>;
   switchRole: (role: UserRole) => void;
   switchPersona: (personaKey: string) => void;
@@ -112,7 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .catch(() => {
         if (cancelled) return;
         clearAuthToken();
-        storage.set<CurrentUser | null>(STORAGE_KEYS.USER, null);
+        storage.clearSessionData();
         setUser(null);
       });
 
@@ -139,6 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           rememberMe,
         }),
       });
+      storage.clearSessionData();
       setAuthToken(result.token);
       storage.set(STORAGE_KEYS.USER, result.user);
       setUser(result.user);
@@ -167,19 +169,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(demoUser);
   };
 
+  const establishSession = (token: string, nextUser: CurrentUser) => {
+    storage.clearSessionData();
+    setAuthToken(token);
+    storage.set(STORAGE_KEYS.USER, nextUser);
+    setUser(nextUser);
+    setError(null);
+  };
+
   const logout = async () => {
+    if (getAuthToken()) {
+      await apiRequest("/auth/logout", { method: "POST" }).catch(() => undefined);
+    }
     clearAuthToken();
-    storage.set<CurrentUser | null>(STORAGE_KEYS.USER, null);
+    storage.clearSessionData();
     setUser(null);
   };
 
   const switchRole = (newRole: UserRole) => {
+    if (!import.meta.env.DEV) return;
     const updated = DEMO_USERS[newRole];
     storage.set(STORAGE_KEYS.USER, updated);
     setUser(updated);
   };
 
   const switchPersona = (personaKey: string) => {
+    if (!import.meta.env.DEV) return;
     const persona = DEMO_PERSONAS[personaKey];
     if (persona) {
       storage.set(STORAGE_KEYS.USER, persona);
@@ -196,6 +211,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         error,
         login,
         loginWithEmailPassword,
+        establishSession,
         logout,
         switchRole,
         switchPersona,

@@ -11,6 +11,7 @@ import {
   ExternalLink,
   ChevronDown,
   Monitor,
+  KeyRound,
 } from "lucide-react";
 import { useAuth } from "../../lib/authContext";
 import { useHrms } from "../../lib/hrmsContext";
@@ -19,6 +20,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { GaHrmsLogo } from "../ui/GaHrmsLogo";
+import { ChangePasswordModal } from "../auth/ChangePasswordModal";
 
 export interface TopbarProps {
   onOpenMobileSidebar: () => void;
@@ -30,6 +32,7 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
   const { user, logout, switchRole, switchPersona } = useAuth();
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
 
   const handleRefreshData = async () => {
     if (isRefreshing) return;
@@ -226,71 +229,73 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
           <span>{settings?.compactMode ? "Compact" : "Comfortable"}</span>
         </button>
 
-        {/* Fast Role Switcher */}
-        <div className="relative" ref={roleRef}>
-          <button
-            onClick={() => setShowRoleMenu(!showRoleMenu)}
-            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F0F4F8] hover:bg-[#E9F5F3] text-[#1B2430] border border-[#DDE3EA] hover:border-[#80B6A1] transition-colors"
-          >
-            <Shield className="w-3.5 h-3.5 text-[#1F8476]" />
-            <span>Role: {user?.role.replace("_", " ")}</span>
-            <ChevronDown className="w-3 h-3 text-[#697586]" />
-          </button>
+        {/* Fast Role Switcher (dev-only) */}
+        {import.meta.env.DEV && (
+          <div className="relative" ref={roleRef}>
+            <button
+              onClick={() => setShowRoleMenu(!showRoleMenu)}
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F0F4F8] hover:bg-[#E9F5F3] text-[#1B2430] border border-[#DDE3EA] hover:border-[#80B6A1] transition-colors"
+            >
+              <Shield className="w-3.5 h-3.5 text-[#1F8476]" />
+              <span>Role: {user?.role.replace("_", " ")}</span>
+              <ChevronDown className="w-3 h-3 text-[#697586]" />
+            </button>
 
-          {showRoleMenu && (
-            <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-elevated border border-[#DDE3EA] p-2 z-50 animate-scale-in">
-              <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#697586]">
-                Switch Interactive Role
-              </p>
-              <div className="space-y-1">
-                {rolesList.map((r) => {
-                  const isCurrent = r.isNewHire
-                    ? user?.employeeId === "EMP-1033"
-                    : user?.role === r.key && user?.employeeId !== "EMP-1033";
+            {showRoleMenu && (
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-elevated border border-[#DDE3EA] p-2 z-50 animate-scale-in">
+                <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#697586]">
+                  Switch Interactive Role
+                </p>
+                <div className="space-y-1">
+                  {rolesList.map((r) => {
+                    const isCurrent = r.isNewHire
+                      ? user?.employeeId === "EMP-1033"
+                      : user?.role === r.key && user?.employeeId !== "EMP-1033";
 
-                  return (
-                    <button
-                      key={r.key}
-                      onClick={() => {
-                        if (r.isNewHire) {
-                          switchPersona("NEW_HIRE");
-                          setShowRoleMenu(false);
-                          navigate("/onboarding");
-                        } else {
-                          switchRole(r.key as UserRole);
-                          setShowRoleMenu(false);
-                        }
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors ${
-                        isCurrent
-                          ? "bg-[#1F8476] text-white font-semibold"
-                          : r.isNewHire
-                          ? "bg-[#FEF7E0] hover:bg-[#FEEFC3] text-[#B06000] font-medium border border-[#FEEFC3]"
-                          : "hover:bg-[#E9F5F3] hover:text-[#1F8476] text-[#1B2430]"
-                      }`}
-                    >
-                      <div className="font-semibold flex items-center justify-between">
-                        <span>{r.label}</span>
-                        {r.isNewHire && (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold border border-amber-300">
-                            Pending
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        className={`text-[10px] mt-0.5 ${
-                          isCurrent ? "text-emerald-100" : "text-[#697586]"
+                    return (
+                      <button
+                        key={r.key}
+                        onClick={() => {
+                          if (r.isNewHire) {
+                            switchPersona("NEW_HIRE");
+                            setShowRoleMenu(false);
+                            navigate("/onboarding");
+                          } else {
+                            switchRole(r.key as UserRole);
+                            setShowRoleMenu(false);
+                          }
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors ${
+                          isCurrent
+                            ? "bg-[#1F8476] text-white font-semibold"
+                            : r.isNewHire
+                            ? "bg-[#FEF7E0] hover:bg-[#FEEFC3] text-[#B06000] font-medium border border-[#FEEFC3]"
+                            : "hover:bg-[#E9F5F3] hover:text-[#1F8476] text-[#1B2430]"
                         }`}
                       >
-                        {r.desc}
-                      </div>
-                    </button>
-                  );
-                })}
+                        <div className="font-semibold flex items-center justify-between">
+                          <span>{r.label}</span>
+                          {r.isNewHire && (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold border border-amber-300">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          className={`text-[10px] mt-0.5 ${
+                            isCurrent ? "text-emerald-100" : "text-[#697586]"
+                          }`}
+                        >
+                          {r.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Global Data Refresh Button */}
         <button
@@ -430,26 +435,41 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
 
                 <button
                   onClick={() => {
-                    navigate("/admin/settings");
                     setShowUserMenu(false);
+                    setShowChangePasswordModal(true);
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[#1B2430] hover:bg-[#E9F5F3] hover:text-[#1F8476] transition-colors"
                 >
-                  <Shield className="w-4 h-4 text-[#80B6A1]" />
-                  <span>Company Settings</span>
+                  <KeyRound className="w-4 h-4 text-[#80B6A1]" />
+                  <span>Change Password</span>
                 </button>
 
-                <button
-                  onClick={() => {
-                    if (window.confirm("Reset all LocalStorage data to fresh demo state?")) {
-                      resetAllData();
-                    }
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[#B06000] hover:bg-[#FEF7E0] transition-colors"
-                >
-                  <RotateCcw className="w-4 h-4 text-[#E69F00]" />
-                  <span>Reset Demo Data</span>
-                </button>
+                {(user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN") && (
+                  <button
+                    onClick={() => {
+                      navigate("/admin/settings");
+                      setShowUserMenu(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[#1B2430] hover:bg-[#E9F5F3] hover:text-[#1F8476] transition-colors"
+                  >
+                    <Shield className="w-4 h-4 text-[#80B6A1]" />
+                    <span>Company Settings</span>
+                  </button>
+                )}
+
+                {import.meta.env.DEV && (
+                  <button
+                    onClick={() => {
+                      if (window.confirm("Reset all LocalStorage data to fresh demo state?")) {
+                        resetAllData();
+                      }
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[#B06000] hover:bg-[#FEF7E0] transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4 text-[#E69F00]" />
+                    <span>Reset Demo Data</span>
+                  </button>
+                )}
 
                 <div className="my-1 border-t border-[#DDE3EA]" />
 
@@ -466,6 +486,10 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
         </div>
       </div>
       </header>
+      <ChangePasswordModal
+        isOpen={showChangePasswordModal}
+        onClose={() => setShowChangePasswordModal(false)}
+      />
     </div>
   );
 }

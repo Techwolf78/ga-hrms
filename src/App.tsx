@@ -1,5 +1,5 @@
 import React, { useState, lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/authContext";
 import { ToastProvider } from "./lib/toastContext";
 import { HrmsProvider, useHrms } from "./lib/hrmsContext";
@@ -13,6 +13,7 @@ import { UserRole } from "./types/hrms";
 // Route-level code-split pages
 const LandingPage = lazy(() => import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage })));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage").then((m) => ({ default: m.LoginPage })));
+const OnboardingInvitePage = lazy(() => import("./pages/auth/OnboardingInvitePage").then((m) => ({ default: m.OnboardingInvitePage })));
 const DashboardPage = lazy(() => import("./pages/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const EmployeesPage = lazy(() => import("./pages/people/EmployeesPage").then((m) => ({ default: m.EmployeesPage })));
 const EmployeeProfilePage = lazy(() => import("./pages/people/EmployeeProfilePage").then((m) => ({ default: m.EmployeeProfilePage })));
@@ -54,8 +55,14 @@ function PageLoader() {
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
+  const location = useLocation();
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const target = `${location.pathname}${location.search}`;
+    const redirectParam =
+      target && target !== "/" && target !== "/login"
+        ? `?redirect=${encodeURIComponent(target)}`
+        : "";
+    return <Navigate to={`/login${redirectParam}`} replace />;
   }
   return <>{children}</>;
 }
@@ -90,6 +97,8 @@ function RoleRoute({
 }
 
 function MainAppContent() {
+  const { isAuthenticated } = useAuth();
+  useRealtimeSync(isAuthenticated);
   const [isAddEmployeeOpen, setIsAddEmployeeOpen] = useState(false);
   const [isApplyLeaveOpen, setIsApplyLeaveOpen] = useState(false);
   const [isAttendanceCorrectionOpen, setIsAttendanceCorrectionOpen] = useState(false);
@@ -100,6 +109,7 @@ function MainAppContent() {
         <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/onboarding/invite" element={<OnboardingInvitePage />} />
 
         {/* Standalone Employee Self-Onboarding Route */}
         <Route
@@ -385,7 +395,6 @@ function MainAppContent() {
 }
 
 export function App() {
-  useRealtimeSync();
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ToastProvider>

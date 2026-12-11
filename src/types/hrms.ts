@@ -397,6 +397,7 @@ export interface EmployeeDocument {
   fileSize: string;
   uploadDate: string;
   fileType: string;
+  r2Key?: string | null;
 }
 
 export interface NotificationItem {
