@@ -123,6 +123,8 @@ export function EmployeeProfilePage() {
     auditLogs,
     updateEmployee,
     updateEmployeeStatus,
+    confirmProbation,
+    extendProbation,
     uploadDocument,
   } = useHrms();
 
@@ -503,6 +505,63 @@ export function EmployeeProfilePage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Probation & Confirmation (Manual HR/Manager Approval) */}
+                {(employee.status === "PROBATION" || employee.probationStatus) && (
+                  <div className="pt-4 border-t border-[#DDE3EA]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#697586]">
+                        Probation & Confirmation
+                      </h4>
+                      <Badge
+                        variant={employee.status === "PROBATION" ? "warning" : "success"}
+                        size="sm"
+                      >
+                        {employee.status === "PROBATION"
+                          ? employee.probationStatus === "EXTENDED"
+                            ? "Extended Probation"
+                            : "On Probation"
+                          : "Confirmed Full-Time"}
+                      </Badge>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#F7F9FB] border border-[#DDE3EA] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5 text-[#4B5D6B]">
+                        <p>
+                          Probation Period:{" "}
+                          <strong className="text-[#1B2430]">{employee.probationDays ?? 90} days</strong>
+                          {employee.probationEndDate && (
+                            <> · Ends <strong className="text-[#1B2430]">{employee.probationEndDate}</strong></>
+                          )}
+                        </p>
+                        {employee.confirmedAt && (
+                          <p className="text-[11px] text-emerald-700">
+                            Confirmed on {employee.confirmedAt.slice(0, 10)}
+                            {employee.confirmedBy ? ` by ${employee.confirmedBy}` : ""}
+                          </p>
+                        )}
+                      </div>
+                      {employee.status === "PROBATION" &&
+                        (user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN" || user?.role === "MANAGER") && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => extendProbation(employee.id, 30)}
+                            >
+                              Extend +30d
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => confirmProbation(employee.id, user?.name)}
+                            >
+                              Confirm Full-Time
+                            </Button>
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Statutory IDs (Protected) */}
                 <div className="pt-4 border-t border-[#DDE3EA]">

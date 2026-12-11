@@ -638,64 +638,29 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
       )}
 
       {/* ========================================================================= */}
-      {/* 3. UNIFIED KPI STATS RIBBON (ADMIN & MANAGER ONLY)                        */}
+      {/* 3. COMPACT KPI STATS STRIP (ADMIN & MANAGER ONLY)                         */}
       {/* ========================================================================= */}
       {!isEmployee && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="group bg-white p-4 sm:p-5 rounded-3xl border border-[#E6E8EC] shadow-[0_2px_16px_rgba(17,19,18,0.03)] hover:border-[#111312]/30 hover:shadow-[0_8px_24px_rgba(17,19,18,0.08)] transition-all duration-200 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold text-[#68707D] group-hover:text-[#111312] uppercase tracking-wider block truncate transition-colors">
-                {isManager ? "Team Members" : "Total Roster"}
-              </span>
-              <span className="text-xl sm:text-2xl font-bold text-[#111312] tracking-tight mt-0.5 block">
-                {stats.total}
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-[#ECFCCB] text-[#111312] border border-[#A3E635]/30 flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-[#111312] group-hover:text-[#A3E635] group-hover:border-[#111312]">
-              <Users className="w-5 h-5" />
-            </div>
+        <div className="bg-white px-4 py-2 rounded-2xl border border-[#E6E8EC] shadow-[0_2px_12px_rgba(17,19,18,0.03)] flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#1F8476]" />
+            <span className="text-xs font-medium text-[#68707D]">{isManager ? "Team Members" : "Total Roster"}:</span>
+            <span className="text-sm font-bold text-[#111312]">{stats.total}</span>
           </div>
-
-          <div className="group bg-white p-4 sm:p-5 rounded-3xl border border-[#E6E8EC] shadow-[0_2px_16px_rgba(17,19,18,0.03)] hover:border-[#111312]/30 hover:shadow-[0_8px_24px_rgba(17,19,18,0.08)] transition-all duration-200 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold text-[#68707D] group-hover:text-[#111312] uppercase tracking-wider block truncate transition-colors">
-                Active Staff
-              </span>
-              <span className="text-xl sm:text-2xl font-bold text-[#111312] tracking-tight mt-0.5 block">
-                {stats.active}
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-[#ECFCCB] text-[#111312] border border-[#A3E635]/30 flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-[#111312] group-hover:text-[#A3E635] group-hover:border-[#111312]">
-              <UserCheck className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-medium text-[#68707D]">Active Staff:</span>
+            <span className="text-sm font-bold text-[#111312]">{stats.active}</span>
           </div>
-
-          <div className="group bg-white p-4 sm:p-5 rounded-3xl border border-[#E6E8EC] shadow-[0_2px_16px_rgba(17,19,18,0.03)] hover:border-[#111312]/30 hover:shadow-[0_8px_24px_rgba(17,19,18,0.08)] transition-all duration-200 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold text-[#68707D] group-hover:text-[#111312] uppercase tracking-wider block truncate transition-colors">
-                In Probation
-              </span>
-              <span className="text-xl sm:text-2xl font-bold text-[#111312] tracking-tight mt-0.5 block">
-                {stats.probation}
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-[#ECFCCB] text-[#111312] border border-[#A3E635]/30 flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-[#111312] group-hover:text-[#A3E635] group-hover:border-[#111312]">
-              <Clock className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4 text-amber-600" />
+            <span className="text-xs font-medium text-[#68707D]">In Probation:</span>
+            <span className="text-sm font-bold text-[#111312]">{stats.probation}</span>
           </div>
-
-          <div className="group bg-white p-4 sm:p-5 rounded-3xl border border-[#E6E8EC] shadow-[0_2px_16px_rgba(17,19,18,0.03)] hover:border-[#111312]/30 hover:shadow-[0_8px_24px_rgba(17,19,18,0.08)] transition-all duration-200 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold text-[#68707D] group-hover:text-[#111312] uppercase tracking-wider block truncate transition-colors">
-                Departments
-              </span>
-              <span className="text-xl sm:text-2xl font-bold text-[#111312] tracking-tight mt-0.5 block">
-                {stats.deptsCount}
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-[#ECFCCB] text-[#111312] border border-[#A3E635]/30 flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-[#111312] group-hover:text-[#A3E635] group-hover:border-[#111312]">
-              <Building2 className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-[#111312]" />
+            <span className="text-xs font-medium text-[#68707D]">Departments:</span>
+            <span className="text-sm font-bold text-[#111312]">{stats.deptsCount}</span>
           </div>
         </div>
       )}
@@ -703,7 +668,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
       {/* ========================================================================= */}
       {/* 4. SEARCH & FILTER TOOLBAR                                                */}
       {/* ========================================================================= */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-3xl border border-[#E6E8EC] shadow-[0_2px_16px_rgba(17,19,18,0.03)] flex items-center gap-3 flex-wrap justify-between">
+      <div className="bg-white px-3.5 py-2.5 rounded-2xl border border-[#E6E8EC] shadow-[0_2px_12px_rgba(17,19,18,0.03)] flex items-center gap-3 flex-wrap justify-between">
         <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="w-3.5 h-3.5 text-[#68707D] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input

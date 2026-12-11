@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   ChevronLeft,
@@ -7,7 +8,6 @@ import {
   List,
   Download,
   Clock,
-  Edit3,
 } from "lucide-react";
 import { AttendanceRecord, Employee, Holiday, LeaveRequest, Shift } from "../../../types/hrms";
 import { Avatar } from "../../../components/ui/Avatar";
@@ -248,26 +248,26 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
     return "bg-white border-surface-border text-text-secondary";
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-[1px]" onClick={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex justify-end bg-black/30 backdrop-blur-[1px]" onClick={onClose}>
       <div
         className="w-full max-w-2xl bg-white h-full shadow-2xl border-l border-surface-border flex flex-col animate-in slide-in-from-right duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-surface-border flex items-center justify-between gap-3 bg-surface-subtle/50">
-          <div className="flex items-center gap-3 min-w-0">
-            <Avatar name={`${employee.firstName} ${employee.lastName}`} size="md" />
+        <div className="px-4 py-2.5 border-b border-surface-border flex items-center justify-between gap-2 bg-surface-subtle/50">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar name={`${employee.firstName} ${employee.lastName}`} size="sm" />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-text-primary truncate">
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm font-bold text-text-primary truncate">
                   {employee.firstName} {employee.lastName}
                 </h2>
-                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-surface-subtle border border-surface-border text-text-secondary">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-subtle border border-surface-border text-text-secondary">
                   {employee.employeeCode}
                 </span>
               </div>
-              <p className="text-xs text-text-secondary truncate">
+              <p className="text-[11px] text-text-secondary truncate">
                 {shift?.name || "General Shift"} · {shift?.startTime || "09:30"} – {shift?.endTime || "18:30"}
               </p>
             </div>
@@ -308,7 +308,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
         </div>
 
         {/* Controls: Month Switcher + View Toggle + Export */}
-        <div className="px-5 py-3 border-b border-surface-border flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 py-1.5 border-b border-surface-border flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -361,35 +361,35 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
         </div>
 
         {/* Monthly Summary Pills */}
-        <div className="px-5 py-2.5 bg-surface-subtle/40 border-b border-surface-border grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-          <div className="p-1.5 rounded-lg bg-white border border-surface-border">
-            <p className="text-[10px] text-text-secondary uppercase">Present</p>
-            <p className="text-sm font-bold text-emerald-700">{summary.present}</p>
+        <div className="px-4 py-1.5 bg-surface-subtle/40 border-b border-surface-border grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
+          <div className="px-2 py-1 rounded-md bg-white border border-surface-border flex items-center justify-between">
+            <span className="text-[10px] text-text-secondary uppercase">Present</span>
+            <span className="text-xs font-bold text-emerald-700">{summary.present}</span>
           </div>
-          <div className="p-1.5 rounded-lg bg-white border border-surface-border">
-            <p className="text-[10px] text-text-secondary uppercase">Late</p>
-            <p className="text-sm font-bold text-amber-600">{summary.late}</p>
+          <div className="px-2 py-1 rounded-md bg-white border border-surface-border flex items-center justify-between">
+            <span className="text-[10px] text-text-secondary uppercase">Late</span>
+            <span className="text-xs font-bold text-amber-600">{summary.late}</span>
           </div>
-          <div className="p-1.5 rounded-lg bg-white border border-surface-border">
-            <p className="text-[10px] text-text-secondary uppercase">Half Day</p>
-            <p className="text-sm font-bold text-orange-600">{summary.halfDay}</p>
+          <div className="px-2 py-1 rounded-md bg-white border border-surface-border flex items-center justify-between">
+            <span className="text-[10px] text-text-secondary uppercase">Half</span>
+            <span className="text-xs font-bold text-orange-600">{summary.halfDay}</span>
           </div>
-          <div className="p-1.5 rounded-lg bg-white border border-surface-border">
-            <p className="text-[10px] text-text-secondary uppercase">Absent</p>
-            <p className="text-sm font-bold text-rose-600">{summary.absent}</p>
+          <div className="px-2 py-1 rounded-md bg-white border border-surface-border flex items-center justify-between">
+            <span className="text-[10px] text-text-secondary uppercase">Absent</span>
+            <span className="text-xs font-bold text-rose-600">{summary.absent}</span>
           </div>
-          <div className="p-1.5 rounded-lg bg-white border border-surface-border">
-            <p className="text-[10px] text-text-secondary uppercase">Leave</p>
-            <p className="text-sm font-bold text-sky-600">{summary.leave}</p>
+          <div className="px-2 py-1 rounded-md bg-white border border-surface-border flex items-center justify-between">
+            <span className="text-[10px] text-text-secondary uppercase">Leave</span>
+            <span className="text-xs font-bold text-sky-600">{summary.leave}</span>
           </div>
-          <div className="p-1.5 rounded-lg bg-white border border-surface-border">
-            <p className="text-[10px] text-text-secondary uppercase">Avg Hrs</p>
-            <p className="text-sm font-bold text-text-primary">{summary.avgHours}h</p>
+          <div className="px-2 py-1 rounded-md bg-white border border-surface-border flex items-center justify-between">
+            <span className="text-[10px] text-text-secondary uppercase">Avg</span>
+            <span className="text-xs font-bold text-text-primary">{summary.avgHours}h</span>
           </div>
         </div>
 
         {/* Main Scrollable Area: Calendar or List */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-3.5">
           {viewMode === "CALENDAR" ? (
             <div>
               <div className="grid grid-cols-7 gap-1.5 mb-1.5">
@@ -401,7 +401,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
               </div>
               <div className="grid grid-cols-7 gap-1.5">
                 {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
-                  <div key={`empty-${idx}`} className="h-16 rounded-lg bg-transparent" />
+                  <div key={`empty-${idx}`} className="h-12 rounded-lg bg-transparent" />
                 ))}
                 {dayEntries.map((item) => {
                   const isSelected = item.dateStr === selectedDay;
@@ -411,7 +411,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                       type="button"
                       onClick={() => setSelectedDay(item.dateStr)}
                       className={cn(
-                        "h-16 p-1.5 rounded-lg border text-left flex flex-col justify-between transition-all",
+                        "h-12 p-1.5 rounded-lg border text-left flex flex-col justify-between transition-all",
                         getCellStyle(item),
                         isSelected && "ring-2 ring-[#1F8476] ring-offset-1"
                       )}
@@ -497,16 +497,6 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                 </Badge>
               )}
             </div>
-            {selectedRecord && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenCorrectionModal(selectedRecord)}
-                leftIcon={<Edit3 className="w-3.5 h-3.5" />}
-              >
-                Correct
-              </Button>
-            )}
           </div>
 
           {selectedRecord ? (
@@ -545,6 +535,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 });

@@ -97,6 +97,11 @@ export interface Employee {
   employmentType: EmploymentType;
   status: EmploymentStatus;
   shiftId: string;
+  probationDays?: number;
+  probationEndDate?: string;
+  probationStatus?: "ON_PROBATION" | "DUE_FOR_REVIEW" | "CONFIRMED" | "EXTENDED";
+  confirmedAt?: string;
+  confirmedBy?: string;
   
   // Statutory (Indian Compliance)
   pan: string;
