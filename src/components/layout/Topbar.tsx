@@ -229,8 +229,7 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
           <span>{settings?.compactMode ? "Compact" : "Comfortable"}</span>
         </button>
 
-        {/* Fast Role Switcher (dev-only) */}
-        {import.meta.env.DEV && (
+        {/* Fast Role Switcher */}
           <div className="relative" ref={roleRef}>
             <button
               onClick={() => setShowRoleMenu(!showRoleMenu)}
@@ -295,7 +294,6 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
               </div>
             )}
           </div>
-        )}
 
         {/* Global Data Refresh Button */}
         <button

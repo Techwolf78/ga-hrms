@@ -187,14 +187,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const switchRole = (newRole: UserRole) => {
-    if (!import.meta.env.DEV) return;
     const updated = DEMO_USERS[newRole];
     storage.set(STORAGE_KEYS.USER, updated);
     setUser(updated);
   };
 
   const switchPersona = (personaKey: string) => {
-    if (!import.meta.env.DEV) return;
     const persona = DEMO_PERSONAS[personaKey];
     if (persona) {
       storage.set(STORAGE_KEYS.USER, persona);
