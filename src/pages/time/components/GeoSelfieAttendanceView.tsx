@@ -425,7 +425,7 @@ export function GeoSelfieAttendanceView({
   // Preview projected attendance status if user punches right now
   const projectedStatus = useMemo(() => {
     const shiftStart = assignedShift?.startTime || "09:30";
-    const grace = assignedShift?.graceMinutes ?? 15;
+    const grace = assignedShift?.graceMinutes ?? 5;
     const referenceIn =
       punchType === "IN" ? liveTimeStr : todayRecord?.firstIn || liveTimeStr;
     const lateDiff =

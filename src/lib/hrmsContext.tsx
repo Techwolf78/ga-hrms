@@ -120,7 +120,7 @@ function applyGeoSelfieEntry(
   const resolvedEmpId = emp?.id || entry.employeeId;
   const shift = shifts.find((s) => s.id === (emp?.shiftId || entry.shiftId)) || shifts[0];
   const shiftStart = shift?.startTime || "09:30";
-  const graceMinutes = shift?.graceMinutes ?? 15;
+  const graceMinutes = shift?.graceMinutes ?? 5;
   const halfDayThreshold = shift?.halfDayThresholdHours ?? 4.5;
 
   const existing = records.find(
@@ -1742,23 +1742,36 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const newPayrollRecords: PayrollRecord[] = employeeIds.map((empId) => {
         const emp = employees.find((e) => e.id === empId);
         const comp = calculateSalaryComponents(emp?.monthlyCtc || 100000);
+        const workingDaysInMonth = 22;
+
+        // Late Arrival Policy (leave_policy_2027.pdf):
+        // 1st & 2nd late = 0 deduction; 3rd late = 1 day; 4th+ = 0.5 day each
+        const lateCount = attendance.filter(
+          (a) => a.employeeId === empId && a.date.startsWith(month) && a.status === "LATE"
+        ).length;
+        const lopDays =
+          lateCount <= 2 ? 0 : lateCount === 3 ? 1 : 1 + (lateCount - 3) * 0.5;
+        const lopDeduction = Math.round((comp.grossEarnings / workingDaysInMonth) * lopDays);
+        const totalDeductions = comp.totalDeductions + lopDeduction;
+        const netSalary = Math.max(0, comp.netSalary - lopDeduction);
+
         return {
           id: `pay-${month}-${empId}`,
           month,
           monthName,
           employeeId: empId,
-          workingDaysInMonth: 22,
-          presentDays: 22,
+          workingDaysInMonth,
+          presentDays: Math.max(0, workingDaysInMonth - lopDays),
           paidLeaveDays: 0,
-          lopDays: 0,
+          lopDays,
           grossSalary: comp.grossEarnings,
-          totalDeductions: comp.totalDeductions,
-          netSalary: comp.netSalary,
+          totalDeductions,
+          netSalary,
           pfDeduction: comp.pfEmployee,
           esicDeduction: comp.esicEmployee,
           ptDeduction: comp.professionalTax,
           tdsDeduction: comp.tdsMonthly,
-          lopDeduction: 0,
+          lopDeduction,
           status: "PROCESSED",
           processedDate: "2026-11-20",
           paymentMode: "BANK_TRANSFER",
