@@ -251,14 +251,10 @@ export function OrganizationPage() {
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
-            Organization Hierarchy & Campuses
+            Organization
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
-            {isAdmin
-              ? "Multi-branch corporate structure, campus governance, and departmental reporting lines."
-              : isManager
-              ? "Explore company branches, cross-functional department alignments, and team location distribution."
-              : "Explore organizational structure, leadership hierarchy, and regional operating campuses."}
+            Branches, departments, and team structure.
           </p>
         </div>
 
@@ -286,8 +282,6 @@ export function OrganizationPage() {
 
       {/* Root Company Card */}
       <div className="bg-[#111312] text-white p-4 sm:p-5 rounded-2xl border border-[#111312] shadow-[0_8px_24px_rgba(3,45,66,0.12)] relative overflow-hidden">
-        {/* Subtle decorative glow */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-72 h-72 rounded-full bg-[#62D84E]/15 blur-3xl pointer-events-none" />
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="flex items-start sm:items-center gap-4">
@@ -299,9 +293,6 @@ export function OrganizationPage() {
                 <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                   {company.name}
                 </h2>
-                <Badge variant="neutral" size="sm" className="bg-white/10 text-white border border-white/20">
-                  Root Parent
-                </Badge>
               </div>
               <p className="text-xs text-gray-400 mt-1">
                 {company.headquarters} • CIN: <span className="font-mono text-gray-300">{company.cin}</span>
@@ -369,7 +360,7 @@ export function OrganizationPage() {
         <div className="flex items-center justify-between pb-1">
           <div className="flex items-center gap-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
-              Pan-India Operating Locations & Campuses
+              Branches
             </h3>
             <Badge variant="neutral" size="sm">
               {branches.length} Locations
@@ -382,7 +373,7 @@ export function OrganizationPage() {
               size="sm"
               leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              Add Campus
+              Add Branch
             </Button>
           )}
         </div>

@@ -654,24 +654,44 @@ export function EmployeeProfilePage() {
                         Attendance This Month
                       </h4>
                       <div className="p-4 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] space-y-2.5 text-xs">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[#697586]">Present Days:</span>
-                          <span className="font-bold text-emerald-600">
-                            {empAttendance.filter((a) => a.status === "PRESENT").length || 21} Days
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-[#697586]">Late Arrivals:</span>
-                          <span className="font-bold text-amber-600">
-                            {empAttendance.filter((a) => a.status === "LATE").length || 1}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-[#697586]">Approved Leaves:</span>
-                          <span className="font-bold text-[#111312]">
-                            {empAttendance.filter((a) => a.status === "LEAVE").length || 1} Days
-                          </span>
-                        </div>
+                        {(() => {
+                          const currentMonth = new Date().toISOString().slice(0, 7);
+                          const monthAttendance = empAttendance.filter((a) =>
+                            a.date.startsWith(currentMonth)
+                          );
+                          const presentCount = monthAttendance.filter(
+                            (a) => a.status === "PRESENT" || a.status === "LATE"
+                          ).length;
+                          const lateCount = monthAttendance.filter(
+                            (a) => a.status === "LATE"
+                          ).length;
+                          const leaveCount = empLeaves.filter(
+                            (l) => l.status === "APPROVED" && l.fromDate.startsWith(currentMonth)
+                          ).reduce((sum, l) => sum + (l.days || 1), 0);
+
+                          return (
+                            <>
+                              <div className="flex justify-between items-center">
+                                <span className="text-[#697586]">Present Days:</span>
+                                <span className="font-bold text-emerald-600">
+                                  {presentCount} Days
+                                </span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-[#697586]">Late Arrivals:</span>
+                                <span className="font-bold text-amber-600">
+                                  {lateCount}
+                                </span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-[#697586]">Approved Leaves:</span>
+                                <span className="font-bold text-[#111312]">
+                                  {leaveCount} Days
+                                </span>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 
@@ -680,14 +700,32 @@ export function EmployeeProfilePage() {
                         Leave Balances
                       </h4>
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="p-3 bg-[#111312]/5 rounded-xl border border-[#111312]/20">
-                          <span className="text-[11px] text-[#111312] font-semibold">Casual Leave</span>
-                          <p className="text-lg font-bold text-[#111312] mt-1">9.0 / 12</p>
-                        </div>
-                        <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
-                          <span className="text-[11px] text-emerald-800 font-semibold">Sick Leave</span>
-                          <p className="text-lg font-bold text-emerald-700 mt-1">11.0 / 12</p>
-                        </div>
+                        {leaveTypes
+                          .filter((lt) => lt.code !== "LWP" && lt.code !== "LOP")
+                          .map((lt) => {
+                            const used = leaveRequests
+                              .filter(
+                                (l) =>
+                                  (l.employeeId === employee.id || l.employeeId === employee.employeeCode) &&
+                                  l.leaveTypeId === lt.id &&
+                                  l.status === "APPROVED"
+                              )
+                              .reduce((sum, l) => sum + (l.days || 1), 0);
+                            const remaining = Math.max(0, lt.annualQuota - used);
+                            return (
+                              <div
+                                key={lt.id}
+                                className="p-3 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA]"
+                              >
+                                <span className="text-[11px] text-[#4B5D6B] font-semibold truncate block">
+                                  {lt.name}
+                                </span>
+                                <p className="text-lg font-bold text-[#111312] mt-1">
+                                  {remaining} / {lt.annualQuota}
+                                </p>
+                              </div>
+                            );
+                          })}
                       </div>
                     </div>
                   </>

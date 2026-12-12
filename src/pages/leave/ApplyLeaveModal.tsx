@@ -4,7 +4,11 @@ import { Modal } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { useHrms } from "../../lib/hrmsContext";
-import { calculateWorkingDays, checkSandwichLeave } from "../../lib/holidayUtils";
+import { apiRequest, getAuthToken } from "../../lib/apiClient";
+import {
+  calculateWorkingDays,
+  checkSandwichLeave,
+} from "../../lib/holidayUtils";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { cn } from "../../lib/utils";
@@ -22,7 +26,14 @@ interface UploadedFile {
 }
 
 export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
-  const { leaveTypes, employees, holidays, applyLeave, leaveRequests, uploadDocument } = useHrms();
+  const {
+    leaveTypes,
+    employees,
+    holidays,
+    applyLeave,
+    leaveRequests,
+    uploadDocument,
+  } = useHrms();
   const { user } = useAuth();
   const { error: toastError } = useToast();
 
@@ -39,7 +50,9 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
   const todayStr = getTodayStr();
 
   // State
-  const [employeeId, setEmployeeId] = useState(user?.employeeId || employees[0]?.id || "EMP-1001");
+  const [employeeId, setEmployeeId] = useState(
+    user?.employeeId || employees[0]?.id || "EMP-1001",
+  );
   const [leaveTypeId, setLeaveTypeId] = useState(leaveTypes[0]?.id || "lt-cl");
   const [duration, setDuration] = useState<LeaveDuration>("FULL_DAY");
   const [fromDate, setFromDate] = useState(todayStr);
@@ -69,7 +82,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         (l) =>
           l.employeeId === employeeId &&
           l.leaveTypeId === selectedPolicy.id &&
-          l.status === "APPROVED"
+          l.status === "APPROVED",
       )
       .reduce((sum, l) => sum + (l.days || 0), 0);
     return { availableQuota: Math.max(0, selectedPolicy.annualQuota - used) };
@@ -77,7 +90,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
 
   const selectedEmployee = useMemo(
     () => employees.find((e) => e.id === employeeId) ?? null,
-    [employees, employeeId]
+    [employees, employeeId],
   );
 
   const isInProbation = useMemo(() => {
@@ -87,7 +100,9 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     const join = new Date(selectedEmployee.joiningDate);
     const asOf = new Date(fromDate);
     if (isNaN(join.getTime()) || isNaN(asOf.getTime())) return false;
-    const diffDays = Math.floor((asOf.getTime() - join.getTime()) / (1000 * 60 * 60 * 24));
+    const diffDays = Math.floor(
+      (asOf.getTime() - join.getTime()) / (1000 * 60 * 60 * 24),
+    );
     return diffDays < 90;
   }, [selectedEmployee, fromDate]);
 
@@ -101,9 +116,13 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       fromDate,
       toDate,
       holidays,
-      selectedEmployee
+      selectedEmployee,
     );
-    return { requestedDays: workingDays, excludedHolidays: excluded, isSandwich: sandwich };
+    return {
+      requestedDays: workingDays,
+      excludedHolidays: excluded,
+      isSandwich: sandwich,
+    };
   }, [duration, fromDate, toDate, holidays, selectedEmployee]);
 
   const projectedBalance = availableQuota - requestedDays;
@@ -115,17 +134,22 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         l.employeeId === employeeId &&
         l.status !== "REJECTED" &&
         l.fromDate <= effectiveTo &&
-        l.toDate >= fromDate
+        l.toDate >= fromDate,
     );
 
     const hasFullDay = overlapping.some((l) => !l.isHalfDay);
-    const hasFirstHalf = overlapping.some((l) => l.isHalfDay && l.halfDaySession === "MORNING");
-    const hasSecondHalf = overlapping.some((l) => l.isHalfDay && l.halfDaySession === "AFTERNOON");
+    const hasFirstHalf = overlapping.some(
+      (l) => l.isHalfDay && l.halfDaySession === "MORNING",
+    );
+    const hasSecondHalf = overlapping.some(
+      (l) => l.isHalfDay && l.halfDaySession === "AFTERNOON",
+    );
 
     const canApplyFullDay = !hasFullDay && !hasFirstHalf && !hasSecondHalf;
     const canApplyFirstHalf = !hasFullDay && !hasFirstHalf;
     const canApplySecondHalf = !hasFullDay && !hasSecondHalf;
-    const isFullyBlocked = !canApplyFullDay && !canApplyFirstHalf && !canApplySecondHalf;
+    const isFullyBlocked =
+      !canApplyFullDay && !canApplyFirstHalf && !canApplySecondHalf;
 
     let notice = "";
     if (isFullyBlocked) {
@@ -154,15 +178,28 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         setDuration("FIRST_HALF");
         setToDate(fromDate);
       }
-    } else if (duration === "FIRST_HALF" && !dateAvailability.canApplyFirstHalf && dateAvailability.canApplySecondHalf) {
+    } else if (
+      duration === "FIRST_HALF" &&
+      !dateAvailability.canApplyFirstHalf &&
+      dateAvailability.canApplySecondHalf
+    ) {
       setDuration("SECOND_HALF");
-    } else if (duration === "SECOND_HALF" && !dateAvailability.canApplySecondHalf && dateAvailability.canApplyFirstHalf) {
+    } else if (
+      duration === "SECOND_HALF" &&
+      !dateAvailability.canApplySecondHalf &&
+      dateAvailability.canApplyFirstHalf
+    ) {
       setDuration("FIRST_HALF");
     }
   }, [dateAvailability, duration, fromDate]);
 
   const isDirty = useMemo(() => {
-    return reason.trim().length > 0 || attachment !== null || fromDate !== todayStr || duration !== "FULL_DAY";
+    return (
+      reason.trim().length > 0 ||
+      attachment !== null ||
+      fromDate !== todayStr ||
+      duration !== "FULL_DAY"
+    );
   }, [reason, attachment, fromDate, duration, todayStr]);
 
   const handleClose = () => {
@@ -240,7 +277,10 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       (duration === "FIRST_HALF" && !dateAvailability.canApplyFirstHalf) ||
       (duration === "SECOND_HALF" && !dateAvailability.canApplySecondHalf)
     ) {
-      setErrorMessage(dateAvailability.notice || "Selected leave duration is not available for this date.");
+      setErrorMessage(
+        dateAvailability.notice ||
+          "Selected leave duration is not available for this date.",
+      );
       return;
     }
 
@@ -258,7 +298,12 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
 
     try {
       const isHalf = duration !== "FULL_DAY";
-      const session = duration === "FIRST_HALF" ? "MORNING" : duration === "SECOND_HALF" ? "AFTERNOON" : undefined;
+      const session =
+        duration === "FIRST_HALF"
+          ? "MORNING"
+          : duration === "SECOND_HALF"
+            ? "AFTERNOON"
+            : undefined;
 
       applyLeave({
         employeeId,
@@ -272,6 +317,22 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       });
 
       if (attachment) {
+        if (attachment.url && getAuthToken()) {
+          void apiRequest<{ id: string; url: string }>(
+            "/leaves/attachments/upload",
+            {
+              method: "POST",
+              body: JSON.stringify({
+                employeeId,
+                fileName: attachment.name,
+                mimeType: "application/octet-stream",
+                dataUrl: attachment.url,
+              }),
+            },
+          ).catch(() => {
+            // Non-blocking: local metadata record still saved
+          });
+        }
         uploadDocument(
           {
             employeeId,
@@ -280,7 +341,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             fileSize: formatFileSize(attachment.size),
             fileType: attachment.name.split(".").pop()?.toUpperCase() || "PDF",
           },
-          { silent: true }
+          { silent: true },
         );
       }
 
@@ -308,7 +369,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 <strong>Public Holiday Excluded:</strong>{" "}
-                {excludedHolidays.map((h) => h.name).join(", ")} (not deducted from leave balance).
+                {excludedHolidays.map((h) => h.name).join(", ")} (not deducted
+                from leave balance).
               </span>
             </div>
           )}
@@ -317,7 +379,9 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Sandwich Leave Policy (2027):</strong> Leave starting on the Monday immediately following a Last Saturday Off includes the weekend off days.
+                <strong>Sandwich Leave Policy (2027):</strong> Leave starting on
+                the Monday immediately following a Last Saturday Off includes
+                the weekend off days.
               </span>
             </div>
           )}
@@ -326,7 +390,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Probation Policy (2027):</strong> Employees in 90-day probation are not eligible for CL/EL/SL. You may apply for LWP.
+                <strong>Probation Policy (2027):</strong> Employees in 90-day
+                probation are not eligible for CL/EL/SL. You may apply for LWP.
               </span>
             </div>
           )}
@@ -335,7 +400,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Casual Leave Limit:</strong> CL can be availed for a maximum of 2 days at a time.
+                <strong>Casual Leave Limit:</strong> CL can be availed for a
+                maximum of 2 days at a time.
               </span>
             </div>
           )}
@@ -344,7 +410,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Medical Certificate Required:</strong> A medical certificate is mandatory for Sick Leave exceeding 2 days.
+                <strong>Medical Certificate Required:</strong> A medical
+                certificate is mandatory for Sick Leave exceeding 2 days.
               </span>
             </div>
           )}
@@ -382,37 +449,82 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               Leave Type <span className="text-[#C62828]">*</span>
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {leaveTypes.map((type) => {
-                const isSelected = type.id === selectedPolicy?.id;
-                const used = leaveRequests
-                  .filter(
-                    (l) =>
-                      (l.employeeId === employeeId || l.employeeId === user?.employeeId) &&
-                      l.leaveTypeId === type.id &&
-                      l.status === "APPROVED"
-                  )
-                  .reduce((sum, l) => sum + (l.days || 0), 0);
-                const remaining = Math.max(0, type.annualQuota - used);
-
-                return (
-                  <button
-                    key={type.id}
-                    type="button"
-                    onClick={() => setLeaveTypeId(type.id)}
-                    className={cn(
-                      "p-2.5 rounded-xl border text-left transition-all",
-                      isSelected
-                        ? "border-[#111312] bg-[#A3E635] text-[#111312] shadow-xs font-semibold ring-2 ring-[#111312]/20"
-                        : "border-[#DDE3EA] bg-white text-[#1B2430] hover:border-[#80B6A1] hover:bg-[#F7F9FB]"
-                    )}
-                  >
-                    <div className="text-xs font-semibold truncate">{type.name}</div>
-                    <div className={cn("text-[11px] mt-0.5", isSelected ? "text-emerald-100" : "text-[#697586]")}>
-                      {remaining}d left
-                    </div>
-                  </button>
+              {(() => {
+                const aelType = leaveTypes.find(
+                  (t) =>
+                    t.code === "AEL" ||
+                    t.name.toLowerCase().includes("accumulated"),
                 );
-              })}
+                const aelUsed = aelType
+                  ? leaveRequests
+                      .filter(
+                        (l) =>
+                          (l.employeeId === employeeId ||
+                            l.employeeId === user?.employeeId) &&
+                          l.leaveTypeId === aelType.id &&
+                          l.status === "APPROVED",
+                      )
+                      .reduce((sum, l) => sum + (l.days || 0), 0)
+                  : 0;
+                const aelRemaining = aelType
+                  ? Math.max(0, aelType.annualQuota - aelUsed)
+                  : 0;
+
+                return leaveTypes.map((type) => {
+                  const isSelected = type.id === selectedPolicy?.id;
+                  const used = leaveRequests
+                    .filter(
+                      (l) =>
+                        (l.employeeId === employeeId ||
+                          l.employeeId === user?.employeeId) &&
+                        l.leaveTypeId === type.id &&
+                        l.status === "APPROVED",
+                    )
+                    .reduce((sum, l) => sum + (l.days || 0), 0);
+                  const remaining = Math.max(0, type.annualQuota - used);
+                  const isElBlocked = type.code === "EL" && aelRemaining > 0;
+
+                  return (
+                    <button
+                      key={type.id}
+                      type="button"
+                      disabled={isElBlocked}
+                      title={
+                        isElBlocked
+                          ? "Use your Accumulated Earned Leave (AEL) balance before applying for EL."
+                          : undefined
+                      }
+                      onClick={() => {
+                        if (!isElBlocked) setLeaveTypeId(type.id);
+                      }}
+                      className={cn(
+                        "p-2.5 rounded-xl border text-left transition-all",
+                        isElBlocked
+                          ? "border-[#DDE3EA] bg-gray-50 text-[#9AA4B2] opacity-60 cursor-not-allowed"
+                          : isSelected
+                            ? "border-[#111312] bg-[#A3E635] text-[#111312] shadow-xs font-semibold ring-2 ring-[#111312]/20"
+                            : "border-[#DDE3EA] bg-white text-[#1B2430] hover:border-[#80B6A1] hover:bg-[#F7F9FB]",
+                      )}
+                    >
+                      <div className="text-xs font-semibold truncate">
+                        {type.name}
+                      </div>
+                      <div
+                        className={cn(
+                          "text-[11px] mt-0.5",
+                          isElBlocked
+                            ? "text-[#B06000]"
+                            : isSelected
+                              ? "text-emerald-100"
+                              : "text-[#697586]",
+                        )}
+                      >
+                        {isElBlocked ? "Use AEL first" : `${remaining}d left`}
+                      </div>
+                    </button>
+                  );
+                });
+              })()}
             </div>
           </div>
 
@@ -432,7 +544,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                     ? "opacity-40 cursor-not-allowed text-[#697586]"
                     : duration === "FULL_DAY"
                       ? "bg-white text-[#111312] shadow-xs font-bold"
-                      : "text-[#697586] hover:text-[#1B2430]"
+                      : "text-[#697586] hover:text-[#1B2430]",
                 )}
               >
                 Full Day
@@ -447,7 +559,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                     ? "opacity-40 cursor-not-allowed text-[#697586]"
                     : duration === "FIRST_HALF"
                       ? "bg-white text-[#111312] shadow-xs font-bold"
-                      : "text-[#697586] hover:text-[#1B2430]"
+                      : "text-[#697586] hover:text-[#1B2430]",
                 )}
               >
                 First Half
@@ -462,7 +574,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                     ? "opacity-40 cursor-not-allowed text-[#697586]"
                     : duration === "SECOND_HALF"
                       ? "bg-white text-[#111312] shadow-xs font-bold"
-                      : "text-[#697586] hover:text-[#1B2430]"
+                      : "text-[#697586] hover:text-[#1B2430]",
                 )}
               >
                 Second Half
@@ -503,7 +615,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                   "w-full h-9 px-3 text-xs border rounded-xl focus:outline-none transition-all",
                   duration !== "FULL_DAY"
                     ? "bg-[#F7F9FB] border-[#DDE3EA] text-[#697586] cursor-not-allowed"
-                    : "bg-white border-[#DDE3EA] text-[#1B2430] focus:border-[#111312]"
+                    : "bg-white border-[#DDE3EA] text-[#1B2430] focus:border-[#111312]",
                 )}
               />
             </div>
@@ -512,15 +624,34 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
           {/* Compact summary */}
           <div className="flex items-center justify-between text-xs py-2 px-3 bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl">
             <span className="text-[#697586]">
-              Duration: <strong className="text-[#1B2430] font-semibold">{requestedDays} {requestedDays === 1 ? "day" : "days"}</strong>
+              Duration:{" "}
+              <strong className="text-[#1B2430] font-semibold">
+                {requestedDays} {requestedDays === 1 ? "day" : "days"}
+              </strong>
             </span>
             <span className="text-[#DDE3EA]">•</span>
             <span className="text-[#697586]">
-              Available: <strong className="text-[#1B2430] font-semibold">{availableQuota} days</strong>
+              Available:{" "}
+              <strong className="text-[#1B2430] font-semibold">
+                {availableQuota} days
+              </strong>
             </span>
             <span className="text-[#DDE3EA]">•</span>
-            <span className={cn(projectedBalance < 0 ? "text-[#C62828] font-semibold" : "text-[#697586]")}>
-              Remaining: <strong className={projectedBalance < 0 ? "text-[#C62828]" : "text-[#1B2430]"}>{projectedBalance} days</strong>
+            <span
+              className={cn(
+                projectedBalance < 0
+                  ? "text-[#C62828] font-semibold"
+                  : "text-[#697586]",
+              )}
+            >
+              Remaining:{" "}
+              <strong
+                className={
+                  projectedBalance < 0 ? "text-[#C62828]" : "text-[#1B2430]"
+                }
+              >
+                {projectedBalance} days
+              </strong>
               {projectedBalance < 0 && " (Exceeded)"}
             </span>
           </div>
@@ -531,7 +662,9 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               <label className="text-xs font-semibold text-[#1B2430]">
                 Reason <span className="text-[#C62828]">*</span>
               </label>
-              <span className="text-[11px] text-[#697586]">{reason.length}/250</span>
+              <span className="text-[11px] text-[#697586]">
+                {reason.length}/250
+              </span>
             </div>
             <textarea
               value={reason}
@@ -551,8 +684,12 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               <div className="flex items-center justify-between px-3 py-1.5 bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-xs">
                 <div className="flex items-center gap-2 truncate">
                   <Paperclip className="w-3.5 h-3.5 text-[#697586] shrink-0" />
-                  <span className="font-semibold text-[#1B2430] truncate">{attachment.name}</span>
-                  <span className="text-[#697586] shrink-0">({formatFileSize(attachment.size)})</span>
+                  <span className="font-semibold text-[#1B2430] truncate">
+                    {attachment.name}
+                  </span>
+                  <span className="text-[#697586] shrink-0">
+                    ({formatFileSize(attachment.size)})
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -610,9 +747,14 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 isSubmitting ||
                 !reason.trim() ||
                 (duration === "FULL_DAY" && toDate < fromDate) ||
-                (isInProbation && ["CL", "EL", "SL"].includes((selectedPolicy?.code || "").toUpperCase())) ||
+                (isInProbation &&
+                  ["CL", "EL", "SL"].includes(
+                    (selectedPolicy?.code || "").toUpperCase(),
+                  )) ||
                 (selectedPolicy?.code === "CL" && requestedDays > 2) ||
-                (selectedPolicy?.code === "SL" && requestedDays > 2 && !attachment)
+                (selectedPolicy?.code === "SL" &&
+                  requestedDays > 2 &&
+                  !attachment)
               }
               className="text-xs bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl shadow-xs"
             >

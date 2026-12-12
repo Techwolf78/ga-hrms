@@ -173,7 +173,7 @@ export function LeavePoliciesPage() {
                 <div className="flex justify-between items-center">
                   <span className="text-[#697586]">Compensation:</span>
                   <Badge variant={policy.isPaid ? "success" : "neutral"} size="sm">
-                    {policy.isPaid ? "Paid Leave" : "Loss of Pay (Unpaid)"}
+                    {policy.isPaid ? "Paid Leave" : "Leave Without Pay (Unpaid)"}
                   </Badge>
                 </div>
 
@@ -244,7 +244,7 @@ export function LeavePoliciesPage() {
           <div className="p-3 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] text-xs text-[#697586] space-y-1">
             <div className="flex justify-between font-medium">
               <span>Policy Mode:</span>
-              <span className="text-[#1B2430] font-semibold">{editingPolicy?.isPaid ? "Paid Leave" : "Loss of Pay"}</span>
+              <span className="text-[#1B2430] font-semibold">{editingPolicy?.isPaid ? "Paid Leave" : "Leave Without Pay"}</span>
             </div>
             <div className="flex justify-between font-medium">
               <span>Encashable:</span>

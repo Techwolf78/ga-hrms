@@ -111,7 +111,9 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   const rejectedRequests = leaveRequests.filter((l) => l.status === "REJECTED").length;
 
   // Chart data: Leave by type (Corporate)
-  const leaveByTypeData = leaveTypes.map((type) => {
+  const leaveByTypeData = leaveTypes
+    .filter((type) => type.code !== "LWP" && type.code !== "LOP")
+    .map((type) => {
     const count = leaveRequests.filter((l) => l.leaveTypeId === type.id && l.status === "APPROVED").length;
     return {
       name: type.code,
@@ -130,7 +132,9 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   const myBalances = useMemo(() => {
     const targetId = currentEmployee?.id || user?.employeeId || "EMP-1004";
     const targetCode = currentEmployee?.employeeCode || "EMP-1004";
-    return leaveTypes.map((lt) => {
+    return leaveTypes
+      .filter((lt) => lt.code !== "LWP" && lt.code !== "LOP")
+      .map((lt) => {
       const used = leaveRequests
         .filter((l) => (l.employeeId === targetId || l.employeeId === targetCode) && l.leaveTypeId === lt.id && l.status === "APPROVED")
         .reduce((sum, l) => sum + (l.days || 1), 0);

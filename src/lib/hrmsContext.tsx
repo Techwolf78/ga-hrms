@@ -1722,6 +1722,20 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       storage.set(STORAGE_KEYS.ATTENDANCE, updatedAttendance);
       setAttendance(updatedAttendance);
 
+      if (input.photoDataUrl && getAuthToken()) {
+        void apiRequest<{ id: string; url: string }>("/attendance/selfie-upload", {
+          method: "POST",
+          body: JSON.stringify({
+            employeeId: resolvedEmpId,
+            fileName: `selfie-${dateStr}-${punch.id}.jpg`,
+            mimeType: "image/jpeg",
+            dataUrl: input.photoDataUrl,
+          }),
+        }).catch(() => {
+          // Non-blocking: local preview remains intact if upload fails
+        });
+      }
+
       recordAuditLog(
         `Geo-Selfie Punch ${input.type}`,
         "ATTENDANCE",
