@@ -27,6 +27,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useHrms } from "../../lib/hrmsContext";
+import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { Button } from "../../components/ui/Button";
 import {
   Card,
@@ -39,7 +40,7 @@ import { KpiCard } from "../../components/ui/KpiCard";
 import { formatCompactINR, formatINR } from "../../lib/utils";
 
 export function PayrollDashboardPage() {
-  const { payroll, departments, employees } = useHrms();
+  const { payroll, departments, employees, isHydrating } = useHrms();
   const navigate = useNavigate();
 
   // Metrics for October (latest finalized run)
@@ -113,6 +114,10 @@ export function PayrollDashboardPage() {
       date: "31 Aug 2026",
     },
   ];
+
+  if (isHydrating) {
+    return <PageSkeleton />;
+  }
 
   return (
     <div className="space-y-4">

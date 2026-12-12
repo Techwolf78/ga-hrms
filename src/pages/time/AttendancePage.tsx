@@ -17,6 +17,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { useAuth } from "../../lib/authContext";
 import { AttendanceRecord } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
@@ -32,7 +33,7 @@ import { ImportAttendanceLogsModal } from "./components/ImportAttendanceLogsModa
 import { apiRequest } from "../../lib/apiClient";
 
 export function AttendancePage() {
-  const { employees, regularizations, attendance, isAttendanceLoading } = useHrms();
+  const { employees, regularizations, attendance, isAttendanceLoading, isHydrating } = useHrms();
   const { user } = useAuth();
 
   const role = user?.role || "SUPER_ADMIN";
@@ -260,6 +261,10 @@ export function AttendancePage() {
     }
     return "Monthly attendance calendar, shift timings, and regularization requests.";
   }, [role]);
+
+  if (isHydrating) {
+    return <PageSkeleton />;
+  }
 
   return (
     <div className="space-y-4">

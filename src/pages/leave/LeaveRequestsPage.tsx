@@ -18,6 +18,7 @@ import {
   User,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { useAuth } from "../../lib/authContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
@@ -31,7 +32,7 @@ export interface LeaveRequestsPageProps {
 }
 
 export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) {
-  const { leaveRequests, leaveTypes, employees, departments, branches, approveLeave, rejectLeave } = useHrms();
+  const { leaveRequests, leaveTypes, employees, departments, branches, approveLeave, rejectLeave, isHydrating } = useHrms();
   const { user } = useAuth();
 
   const role = user?.role || "EMPLOYEE";
@@ -147,6 +148,10 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
     setSelectedDept("ALL");
     setSearchQuery("");
   };
+
+  if (isHydrating) {
+    return <PageSkeleton />;
+  }
 
   return (
     <div className="space-y-4">

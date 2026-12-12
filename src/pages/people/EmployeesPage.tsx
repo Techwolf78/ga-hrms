@@ -31,6 +31,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { Employee, EmploymentStatus } from "../../types/hrms";
@@ -60,6 +61,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     getCandidateDossier,
     sendEmployeeCredentials,
     sendBulkCredentials,
+    isHydrating,
   } = useHrms();
   const { user } = useAuth();
   const { success, info } = useToast();
@@ -379,6 +381,10 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
         return <Badge variant="neutral" size="sm">{status}</Badge>;
     }
   };
+
+  if (isHydrating) {
+    return <PageSkeleton />;
+  }
 
   return (
     <div className="space-y-3">

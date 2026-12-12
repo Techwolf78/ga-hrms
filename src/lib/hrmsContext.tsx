@@ -217,6 +217,7 @@ interface HrmsContextType {
   branches: Branch[];
   attendance: AttendanceRecord[];
   isAttendanceLoading: boolean;
+  isHydrating: boolean;
   regularizations: AttendanceRegularization[];
   leaveTypes: LeaveType[];
   leaveRequests: LeaveRequest[];
@@ -394,6 +395,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [employeeAppraisals, setEmployeeAppraisals] = useState<EmployeeAppraisalRecord[]>(() =>
     storage.get<EmployeeAppraisalRecord[]>("ga_hrms_employee_appraisals", [])
   );
+  const [isHydrating, setIsHydrating] = useState<boolean>(() =>
+    Boolean(user?.id && getAuthToken())
+  );
 
   // Hydrate organization, employees, onboarding & appraisal state from backend API when authenticated
   useEffect(() => {
@@ -409,10 +413,12 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAttendance([]);
       setRegularizations([]);
       setLeaveRequests([]);
+      setIsHydrating(false);
       return;
     }
     let cancelled = false;
     async function loadFromBackend() {
+      setIsHydrating(true);
       try {
         const org = await apiRequest<{
           company: Company | null;
@@ -593,6 +599,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         storage.set("ga_hrms_employee_appraisals", records || []);
       } catch {
         // Backend offline or not yet migrated; keep localStorage/seed fallback
+      } finally {
+        if (!cancelled) {
+          setIsHydrating(false);
+        }
       }
     }
     void loadFromBackend();
@@ -3025,6 +3035,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       branches,
       attendance,
       isAttendanceLoading,
+      isHydrating,
       regularizations,
       leaveTypes,
       leaveRequests,
@@ -3123,6 +3134,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       branches,
       attendance,
       isAttendanceLoading,
+      isHydrating,
       regularizations,
       leaveTypes,
       leaveRequests,
