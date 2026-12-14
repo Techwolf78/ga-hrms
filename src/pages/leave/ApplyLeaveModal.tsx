@@ -23,6 +23,7 @@ type LeaveDuration = "FULL_DAY" | "FIRST_HALF" | "SECOND_HALF";
 interface UploadedFile {
   name: string;
   size: number;
+  url?: string;
 }
 
 export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
