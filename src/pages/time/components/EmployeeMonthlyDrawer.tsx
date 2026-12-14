@@ -169,8 +169,10 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
 
     for (const item of dayEntries) {
       const st = item.record?.status;
-      if (st === "PRESENT") present++;
-      else if (st === "LATE") {
+      if (st === "PRESENT") {
+        present++;
+        if ((item.record?.lateMinutes ?? 0) > 0) late++;
+      } else if (st === "LATE") {
         present++;
         late++;
       } else if (st === "HALF_DAY") halfDay++;
@@ -492,8 +494,23 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
               <Clock className="w-4 h-4 text-[#1F8476]" />
               <span className="text-xs font-bold text-text-primary">{selectedDay}</span>
               {selectedRecord && (
-                <Badge variant={selectedRecord.status === "PRESENT" ? "success" : "neutral"} size="sm">
-                  {selectedRecord.status}
+                <Badge
+                  variant={
+                    selectedRecord.status === "LATE" || (selectedRecord.lateMinutes ?? 0) > 0
+                      ? "warning"
+                      : selectedRecord.status === "PRESENT"
+                      ? "success"
+                      : selectedRecord.status === "ABSENT"
+                      ? "danger"
+                      : "neutral"
+                  }
+                  size="sm"
+                >
+                  {selectedRecord.status === "LATE" || (selectedRecord.status === "PRESENT" && (selectedRecord.lateMinutes ?? 0) > 0)
+                    ? "Present | Late"
+                    : selectedRecord.status === "PRESENT"
+                    ? "Present"
+                    : selectedRecord.status.replace(/_/g, " ")}
                 </Badge>
               )}
             </div>
