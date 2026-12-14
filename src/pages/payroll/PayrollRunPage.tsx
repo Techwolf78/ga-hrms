@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../../lib/apiClient";
 import {
   Receipt,
   CheckCircle2,
@@ -18,33 +19,111 @@ import { Avatar } from "../../components/ui/Avatar";
 import { formatINR, formatCompactINR, calculateSalaryComponents } from "../../lib/utils";
 
 export function PayrollRunPage() {
-  const { employees, salaryStructures, processPayrollRun } = useHrms();
+  const { employees, salaryStructures, attendanceRecords, processPayrollRun } = useHrms();
   const navigate = useNavigate();
 
   const [selectedMonth, setSelectedMonth] = useState("2026-11");
   const [selectedEmpIds, setSelectedEmpIds] = useState<string[]>(employees.map((e) => e.id));
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [previewRows, setPreviewRows] = useState<Record<string, any> | null>(null);
 
-  // Helper to compute payroll deductions based on salary structure or ₹25k statutory ceiling
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ rows: Array<Record<string, any>> }>(`/payroll/preview?month=${selectedMonth}`)
+      .then((res) => {
+        if (!active || !res?.rows) return;
+        const map: Record<string, any> = {};
+        for (const r of res.rows) {
+          map[r.employeeId] = r;
+        }
+        setPreviewRows(map);
+      })
+      .catch(() => {
+        if (active) setPreviewRows(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedMonth]);
+
+  const [yearStr, monthStr] = selectedMonth.split("-");
+  const monthDays = new Date(Number(yearStr), Number(monthStr), 0).getDate() || 30;
+
+  // Helper to compute full payroll breakdown (prefers backend /payroll/preview, falls back to local)
   const getEmployeePayrollComponents = (emp: (typeof employees)[0]) => {
+    const backendRow = previewRows?.[emp.id];
+    if (backendRow) {
+      return {
+        ctc: backendRow.ctc,
+        gross: backendRow.gross,
+        monthDays: backendRow.monthDays,
+        presentDays: backendRow.presentDays,
+        payableAsPerAttendance: backendRow.payableAsPerAttendance,
+        basic: backendRow.basic,
+        hra: backendRow.hra,
+        specialAllowance: backendRow.specialAllowance,
+        incentive: backendRow.incentive,
+        grossSalary: backendRow.grossSalary,
+        pt: backendRow.pt,
+        esic: backendRow.esic,
+        pf: backendRow.pf,
+        tds: backendRow.tds,
+        deduction: backendRow.deduction,
+        totalDeduction: backendRow.totalDeduction,
+        net: backendRow.netSalaryPayable,
+      };
+    }
+
     const s = salaryStructures.find(
       (str) => str.employeeId === emp.id || str.employeeId === emp.employeeCode
     );
-    if (s) {
-      return {
-        pf: s.pfEmployee,
-        pt: s.professionalTax,
-        tds: s.tdsMonthly,
-        net: emp.monthlyCtc - (s.pfEmployee + s.professionalTax + s.tdsMonthly),
-      };
-    }
-    const comp = calculateSalaryComponents(emp.monthlyCtc);
+    const gross = s?.grossSalary ?? emp.monthlyCtc ?? 0;
+    const ctc = emp.annualCtc ?? gross * 12;
+    const comp = calculateSalaryComponents(gross);
+
+    const empAttendance = attendanceRecords.filter(
+      (a) => a.employeeId === emp.id && a.date.startsWith(selectedMonth)
+    );
+    const presentDays =
+      empAttendance.length > 0
+        ? empAttendance.filter((a) => a.status === "PRESENT" || a.status === "HALF_DAY").length
+        : monthDays;
+
+    const payableAsPerAttendance =
+      monthDays > 0 ? Math.round((gross / monthDays) * presentDays) : gross;
+    const basic = s?.basic ?? comp.basic;
+    const hra = s?.hra ?? comp.hra;
+    const specialAllowance = s?.specialAllowance ?? comp.specialAllowance;
+    const incentive = emp.performanceBonusAmount ?? 0;
+    const grossSalary = payableAsPerAttendance + incentive;
+
+    const pt = s?.professionalTax ?? comp.professionalTax;
+    const esic = (s as any)?.esicEmployee ?? (comp as any).esicEmployee ?? 0;
+    const pf = s?.pfEmployee ?? comp.pfEmployee;
+    const tds = s?.tdsMonthly ?? comp.tdsMonthly;
+    const deduction = 0;
+    const totalDeduction = pt + esic + pf + tds + deduction;
+    const net = Math.max(0, grossSalary - totalDeduction);
+
     return {
-      pf: comp.pfEmployee,
-      pt: comp.professionalTax,
-      tds: comp.tdsMonthly,
-      net: comp.netSalary,
+      ctc,
+      gross,
+      monthDays,
+      presentDays,
+      payableAsPerAttendance,
+      basic,
+      hra,
+      specialAllowance,
+      incentive,
+      grossSalary,
+      pt,
+      esic,
+      pf,
+      tds,
+      deduction,
+      totalDeduction,
+      net,
     };
   };
 
@@ -214,21 +293,36 @@ export function PayrollRunPage() {
 
             <div className="overflow-x-auto max-h-[520px]">
               <table className="w-full text-left text-sm border-collapse">
-                <thead className="sticky top-0 bg-gray-50/90 backdrop-blur-xs border-b border-gray-200 text-[11px] uppercase tracking-wider text-gray-500 font-semibold z-10">
+                <thead className="sticky top-0 bg-gray-50/90 backdrop-blur-xs border-b border-gray-200 text-[11px] uppercase tracking-wider text-gray-500 font-semibold z-10 whitespace-nowrap">
                   <tr>
-                    <th className="py-3 px-4 w-10"></th>
-                    <th className="py-3 px-4">Employee</th>
-                    <th className="py-3 px-4">Gross CTC</th>
-                    <th className="py-3 px-4 text-rose-700">EPF 12% (₹25k Cap)</th>
-                    <th className="py-3 px-4 text-rose-700">PT (MH)</th>
-                    <th className="py-3 px-4 text-rose-700">TDS</th>
-                    <th className="py-3 px-4 text-right font-bold text-gray-950">Net Pay</th>
+                    <th className="py-3 px-3 w-10"></th>
+                    <th className="py-3 px-3">Employee Code</th>
+                    <th className="py-3 px-3">Name</th>
+                    <th className="py-3 px-3">Gender</th>
+                    <th className="py-3 px-3">Status</th>
+                    <th className="py-3 px-3">CTC</th>
+                    <th className="py-3 px-3">Gross</th>
+                    <th className="py-3 px-3">Month days</th>
+                    <th className="py-3 px-3">Present days</th>
+                    <th className="py-3 px-3">Payable as per attendance</th>
+                    <th className="py-3 px-3">Basic</th>
+                    <th className="py-3 px-3">HRA</th>
+                    <th className="py-3 px-3">Special allowance</th>
+                    <th className="py-3 px-3">Incentive</th>
+                    <th className="py-3 px-3">Gross salary</th>
+                    <th className="py-3 px-3 text-rose-700">Profession Tax (PT)</th>
+                    <th className="py-3 px-3 text-rose-700">Employee&apos;s State Insurance Corporation (ESIC)</th>
+                    <th className="py-3 px-3 text-rose-700">Provident Fund (PF)</th>
+                    <th className="py-3 px-3 text-rose-700">TDS</th>
+                    <th className="py-3 px-3 text-rose-700">Deduction</th>
+                    <th className="py-3 px-3 text-rose-700">Total deduction</th>
+                    <th className="py-3 px-3 text-right font-bold text-gray-950">Net Salary Payable</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-gray-100 whitespace-nowrap">
                   {employees.map((emp) => {
                     const isSelected = selectedEmpIds.includes(emp.id);
-                    const { pf, pt, tds, net } = getEmployeePayrollComponents(emp);
+                    const c = getEmployeePayrollComponents(emp);
 
                     return (
                       <tr
@@ -237,7 +331,7 @@ export function PayrollRunPage() {
                           isSelected ? "" : "opacity-40"
                         }`}
                       >
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-3">
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -245,33 +339,43 @@ export function PayrollRunPage() {
                             className="rounded border-gray-300 text-gray-950 focus:ring-gray-950/20 w-4 h-4 cursor-pointer accent-gray-950"
                           />
                         </td>
-
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2.5">
+                        <td className="py-3 px-3 font-mono text-gray-600">{emp.employeeCode}</td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-2">
                             <Avatar
                               src={emp.avatar}
                               name={`${emp.firstName} ${emp.lastName}`}
                               size="xs"
                             />
-                            <div>
-                              <span className="font-semibold text-gray-950 block text-xs">
-                                {emp.firstName} {emp.lastName}
-                              </span>
-                              <span className="text-[11px] text-gray-500 font-mono">
-                                {emp.employeeCode}
-                              </span>
-                            </div>
+                            <span className="font-semibold text-gray-950">
+                              {emp.firstName} {emp.lastName}
+                            </span>
                           </div>
                         </td>
-
-                        <td className="py-3 px-4 font-semibold text-gray-950 font-mono">
-                          {formatINR(emp.monthlyCtc)}
+                        <td className="py-3 px-3 text-gray-600">{emp.gender}</td>
+                        <td className="py-3 px-3">
+                          <Badge variant={emp.status === "ACTIVE" ? "success" : "warning"}>
+                            {emp.status}
+                          </Badge>
                         </td>
-                        <td className="py-3 px-4 text-rose-600 font-mono">-{formatINR(pf)}</td>
-                        <td className="py-3 px-4 text-rose-600 font-mono">-{formatINR(pt)}</td>
-                        <td className="py-3 px-4 text-rose-600 font-mono">-{formatINR(tds)}</td>
-                        <td className="py-3 px-4 text-right font-bold text-gray-950 font-mono text-xs">
-                          {formatINR(net)}
+                        <td className="py-3 px-3 font-mono text-gray-950">{formatINR(c.ctc)}</td>
+                        <td className="py-3 px-3 font-mono font-semibold text-gray-950">{formatINR(c.gross)}</td>
+                        <td className="py-3 px-3 font-mono text-gray-700">{c.monthDays}</td>
+                        <td className="py-3 px-3 font-mono text-gray-700">{c.presentDays}</td>
+                        <td className="py-3 px-3 font-mono text-gray-950">{formatINR(c.payableAsPerAttendance)}</td>
+                        <td className="py-3 px-3 font-mono text-gray-700">{formatINR(c.basic)}</td>
+                        <td className="py-3 px-3 font-mono text-gray-700">{formatINR(c.hra)}</td>
+                        <td className="py-3 px-3 font-mono text-gray-700">{formatINR(c.specialAllowance)}</td>
+                        <td className="py-3 px-3 font-mono text-emerald-700">{formatINR(c.incentive)}</td>
+                        <td className="py-3 px-3 font-mono font-semibold text-gray-950">{formatINR(c.grossSalary)}</td>
+                        <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.pt)}</td>
+                        <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.esic)}</td>
+                        <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.pf)}</td>
+                        <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.tds)}</td>
+                        <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.deduction)}</td>
+                        <td className="py-3 px-3 text-rose-700 font-mono font-semibold">-{formatINR(c.totalDeduction)}</td>
+                        <td className="py-3 px-3 text-right font-bold text-gray-950 font-mono text-xs">
+                          {formatINR(c.net)}
                         </td>
                       </tr>
                     );

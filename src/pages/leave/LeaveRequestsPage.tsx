@@ -51,8 +51,8 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
       (isManager
         ? employees.find((e) => e.employeeCode === "EMP-1003") || employees[2]
         : isEmployee
-        ? employees.find((e) => e.employeeCode === "EMP-1004") || employees[3]
-        : null)
+          ? employees.find((e) => e.employeeCode === "EMP-1004") || employees[3]
+          : null)
     );
   }, [employees, user, isManager, isEmployee]);
 
@@ -164,17 +164,17 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
             {isEmployee
               ? "My Leave Applications"
               : isManager
-              ? managerTab === "TEAM"
-                ? "Team Leave Requests"
-                : "My Personal Leaves"
-              : "Corporate Leave Register & Sanctions"}
+                ? managerTab === "TEAM"
+                  ? "Team Leave Requests"
+                  : "My Personal Leaves"
+                : "Corporate Leave Register & Sanctions"}
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5 truncate hidden sm:block">
             {isEmployee
               ? "Track your submitted leave requests, approval progress, and manager remarks."
               : isManager
-              ? "Review time-off applications from direct reports and balance weekly shift coverage."
-              : "Pan-organization leave processing, policy enforcement, and statutory absence logs."}
+                ? "Review time-off applications from direct reports and balance weekly shift coverage."
+                : "Pan-organization leave processing, policy enforcement, and statutory absence logs."}
           </p>
         </div>
 
@@ -198,11 +198,10 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
         <div className="border-b border-[#DDE3EA] flex gap-6 text-xs font-semibold">
           <button
             onClick={() => setManagerTab("TEAM")}
-            className={`pb-3 transition-colors flex items-center gap-2 ${
-              managerTab === "TEAM"
+            className={`pb-3 transition-colors flex items-center gap-2 ${managerTab === "TEAM"
                 ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                 : "text-[#697586] hover:text-[#1B2430]"
-            }`}
+              }`}
           >
             <Users className="w-4 h-4" />
             <span>Direct Reports Requests ({directReports.length} Members)</span>
@@ -210,11 +209,10 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
 
           <button
             onClick={() => setManagerTab("MY_LEAVES")}
-            className={`pb-3 transition-colors flex items-center gap-2 ${
-              managerTab === "MY_LEAVES"
+            className={`pb-3 transition-colors flex items-center gap-2 ${managerTab === "MY_LEAVES"
                 ? "text-[#111312] border-b-2 border-[#111312] font-bold"
                 : "text-[#697586] hover:text-[#1B2430]"
-            }`}
+              }`}
           >
             <CalendarCheck2 className="w-4 h-4" />
             <span>My Own Leave History</span>
@@ -228,11 +226,10 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <div
           onClick={() => setSelectedStatus(selectedStatus === "PENDING" ? "ALL" : "PENDING")}
-          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs ${
-            selectedStatus === "PENDING"
+          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs ${selectedStatus === "PENDING"
               ? "bg-[#FEF7E0]/70 border-[#FEEFC3] ring-2 ring-[#E69F00]/20"
               : "bg-white border-[#DDE3EA] hover:border-[#80B6A1]"
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#697586]">
@@ -252,11 +249,10 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
 
         <div
           onClick={() => setSelectedStatus(selectedStatus === "APPROVED" ? "ALL" : "APPROVED")}
-          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs ${
-            selectedStatus === "APPROVED"
+          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs ${selectedStatus === "APPROVED"
               ? "bg-[#E6F4EA]/70 border-[#CEEAD6] ring-2 ring-[#188038]/20"
               : "bg-white border-[#DDE3EA] hover:border-[#80B6A1]"
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#697586]">Approved Requests</span>
@@ -272,11 +268,10 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
 
         <div
           onClick={() => setSelectedStatus(selectedStatus === "REJECTED" ? "ALL" : "REJECTED")}
-          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs ${
-            selectedStatus === "REJECTED"
+          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs ${selectedStatus === "REJECTED"
               ? "bg-[#FCE8E6]/70 border-[#FAD2CF] ring-2 ring-[#C62828]/20"
               : "bg-white border-[#DDE3EA] hover:border-[#80B6A1]"
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#697586]">Rejected</span>
@@ -314,8 +309,8 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
               isEmployee
                 ? "Search by reason or leave type..."
                 : isManager
-                ? "Search direct report name or reason..."
-                : "Search employee name, code, or reason..."
+                  ? "Search direct report name or reason..."
+                  : "Search employee name, code, or reason..."
             }
             className="w-full h-8.5 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
           />
@@ -497,8 +492,8 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                             req.status === "APPROVED"
                               ? "success"
                               : req.status === "REJECTED"
-                              ? "danger"
-                              : "warning"
+                                ? "danger"
+                                : "warning"
                           }
                           size="sm"
                           dot
@@ -506,8 +501,8 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                           {req.status === "PENDING"
                             ? "Pending"
                             : req.status === "APPROVED"
-                            ? "Approved"
-                            : "Rejected"}
+                              ? "Approved"
+                              : "Rejected"}
                         </Badge>
                       </td>
 
