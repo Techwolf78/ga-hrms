@@ -41,6 +41,7 @@ import { Avatar } from "../../components/ui/Avatar";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { exportToCsv } from "../../lib/utils";
 import { CtcCalculatorModal } from "./CtcCalculatorModal";
+import { TestEmailModal } from "../../components/people/TestEmailModal";
 import { DossierReviewDrawer } from "../../components/onboarding/DossierReviewDrawer";
 
 export interface EmployeesPageProps {
@@ -113,6 +114,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
   // CTC Calculator Modal (Admin only)
   const [isCtcCalculatorOpen, setIsCtcCalculatorOpen] = useState(false);
+  const [isTestEmailOpen, setIsTestEmailOpen] = useState(false);
 
   // Review Dossier Slide-over Drawer
   const [reviewingEmployee, setReviewingEmployee] = useState<Employee | null>(null);
@@ -432,6 +434,16 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
               >
                 <Mail className="w-3.5 h-3.5 text-[#111312] shrink-0" />
                 <span>{isSendingCreds ? "Sending..." : "Send Creds"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsTestEmailOpen(true)}
+                className="h-9 px-3.5 text-xs font-medium text-[#111312] bg-white hover:bg-[#F7F8FA] border border-[#E6E8EC] hover:border-[#111312]/40 hover:text-[#111312] rounded-full inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer active:scale-[0.98]"
+                title="Send a test onboarding email to a developer address"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#111312] shrink-0" />
+                <span>Test Mail</span>
               </button>
 
               <button
@@ -1264,6 +1276,14 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
           isOpen={isCtcCalculatorOpen}
           onClose={() => setIsCtcCalculatorOpen(false)}
           initialGross={25000}
+        />
+      )}
+
+      {/* Test Email Modal (Admin only) */}
+      {(isSuperAdmin || isHrAdmin) && (
+        <TestEmailModal
+          isOpen={isTestEmailOpen}
+          onClose={() => setIsTestEmailOpen(false)}
         />
       )}
 
