@@ -771,13 +771,13 @@ export function EmployeeProfilePage() {
                       <div>
                         <span className="text-[11px] text-[#697586] font-medium">Monthly CTC</span>
                         <p className="text-xl font-bold text-[#1B2430]">
-                          {formatINR(employee.monthlyCtc)}
+                          {formatINR(salary?.monthlyCtc || employee.monthlyCtc)}
                         </p>
                       </div>
                       <div className="flex justify-between text-xs pt-2 border-t border-[#DDE3EA]">
                         <span className="text-[#697586]">Annual CTC:</span>
                         <span className="font-semibold text-[#1B2430]">
-                          {formatINR(employee.annualCtc)}
+                          {formatINR(salary?.annualCtc || employee.annualCtc)}
                         </span>
                       </div>
                       <div className="flex justify-between text-xs">
