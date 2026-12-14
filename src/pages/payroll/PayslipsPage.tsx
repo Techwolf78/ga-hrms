@@ -324,12 +324,12 @@ export function PayslipsPage() {
                 </span>
               </div>
               <p className="text-2xl font-bold text-[#1B2430] mt-2 font-mono">
-                {formatINR(latestSlip?.netSalary || 68500)}
+                {formatINR(latestSlip?.netSalary ?? 0)}
               </p>
               <div className="mt-2 flex items-center gap-1.5">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#188038]" />
                 <span className="text-[11px] text-[#188038] font-medium">
-                  {latestSlip?.monthName || "November 2026"} • Disbursed
+                  {latestSlip ? `${latestSlip.monthName} • Disbursed` : "No statements yet"}
                 </span>
               </div>
             </div>
@@ -345,7 +345,7 @@ export function PayslipsPage() {
                 </span>
               </div>
               <p className="text-2xl font-bold text-[#1B2430] mt-2 font-mono">
-                {formatINR(ytdGross || 624000)}
+                {formatINR(ytdGross)}
               </p>
               <p className="text-[11px] text-[#697586] mt-2">
                 FY 2026–27 Cumulative Disbursal
@@ -363,7 +363,7 @@ export function PayslipsPage() {
                 </span>
               </div>
               <p className="text-2xl font-bold text-[#1B2430] mt-2 font-mono">
-                {formatINR(ytdDeductions || 76000)}
+                {formatINR(ytdDeductions)}
               </p>
               <p className="text-[11px] text-[#697586] mt-2">
                 EPF, ESIC, PT & Monthly TDS
