@@ -28,20 +28,20 @@ export function AttendancePolicySettingsView() {
   })?.attendancePolicy;
 
   const DEFAULT_DAY_SCHEDULES: Record<string, { enabled: boolean; startTime: string; endTime: string }> = {
-    MON: { enabled: true, startTime: "10:00", endTime: "19:30" },
-    TUE: { enabled: true, startTime: "10:00", endTime: "19:30" },
-    WED: { enabled: true, startTime: "10:00", endTime: "19:30" },
-    THU: { enabled: true, startTime: "10:00", endTime: "19:30" },
-    FRI: { enabled: true, startTime: "10:00", endTime: "19:30" },
-    SAT: { enabled: true, startTime: "10:00", endTime: "18:00" },
-    SUN: { enabled: false, startTime: "10:00", endTime: "18:00" },
+    MON: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    TUE: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    WED: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    THU: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    FRI: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    SAT: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    SUN: { enabled: false, startTime: "00:00", endTime: "00:00" },
   };
 
-  // Form states for attendance policy
-  const [standardHours, setStandardHours] = useState(settings?.dailyStandardHours ?? 8.5);
-  const [halfDayHours, setHalfDayHours] = useState(4.5);
-  const [gracePeriodMins, setGracePeriodMins] = useState(settings?.gracePeriodMinutes ?? 15);
-  const [lateMarkAllowedTill, setLateMarkAllowedTill] = useState(existingPolicy?.lateMarkAllowedTill ?? "11:00");
+  // Form states for attendance policy (zeroed when not yet configured in UI)
+  const [standardHours, setStandardHours] = useState(settings?.dailyStandardHours ?? 0);
+  const [halfDayHours, setHalfDayHours] = useState(0);
+  const [gracePeriodMins, setGracePeriodMins] = useState(settings?.gracePeriodMinutes ?? 0);
+  const [lateMarkAllowedTill, setLateMarkAllowedTill] = useState(existingPolicy?.lateMarkAllowedTill ?? "");
   const [daySchedules, setDaySchedules] = useState<Record<string, { enabled: boolean; startTime: string; endTime: string }>>(
     existingPolicy?.daySchedules ?? DEFAULT_DAY_SCHEDULES
   );
