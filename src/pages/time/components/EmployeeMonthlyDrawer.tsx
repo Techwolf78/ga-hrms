@@ -169,8 +169,10 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
 
     for (const item of dayEntries) {
       const st = item.record?.status;
-      if (st === "PRESENT") present++;
-      else if (st === "LATE") {
+      if (st === "PRESENT") {
+        present++;
+        if ((item.record?.lateMinutes ?? 0) > 0) late++;
+      } else if (st === "LATE") {
         present++;
         late++;
       } else if (st === "HALF_DAY") halfDay++;
