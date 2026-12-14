@@ -20,10 +20,31 @@ export function AttendancePolicySettingsView() {
   const [periodLocked, setPeriodLocked] = useState(false);
   const [showLockConfirm, setShowLockConfirm] = useState(false);
 
+  const existingPolicy = (settings as unknown as {
+    attendancePolicy?: {
+      lateMarkAllowedTill?: string;
+      daySchedules?: Record<string, { enabled: boolean; startTime: string; endTime: string }>;
+    };
+  })?.attendancePolicy;
+
+  const DEFAULT_DAY_SCHEDULES: Record<string, { enabled: boolean; startTime: string; endTime: string }> = {
+    MON: { enabled: true, startTime: "10:00", endTime: "19:30" },
+    TUE: { enabled: true, startTime: "10:00", endTime: "19:30" },
+    WED: { enabled: true, startTime: "10:00", endTime: "19:30" },
+    THU: { enabled: true, startTime: "10:00", endTime: "19:30" },
+    FRI: { enabled: true, startTime: "10:00", endTime: "19:30" },
+    SAT: { enabled: true, startTime: "10:00", endTime: "18:00" },
+    SUN: { enabled: false, startTime: "10:00", endTime: "18:00" },
+  };
+
   // Form states for attendance policy
-  const [standardHours, setStandardHours] = useState(8.5);
+  const [standardHours, setStandardHours] = useState(settings?.dailyStandardHours ?? 8.5);
   const [halfDayHours, setHalfDayHours] = useState(4.5);
-  const [gracePeriodMins, setGracePeriodMins] = useState(15);
+  const [gracePeriodMins, setGracePeriodMins] = useState(settings?.gracePeriodMinutes ?? 15);
+  const [lateMarkAllowedTill, setLateMarkAllowedTill] = useState(existingPolicy?.lateMarkAllowedTill ?? "11:00");
+  const [daySchedules, setDaySchedules] = useState<Record<string, { enabled: boolean; startTime: string; endTime: string }>>(
+    existingPolicy?.daySchedules ?? DEFAULT_DAY_SCHEDULES
+  );
   const [lateMarksPenalty, setLateMarksPenalty] = useState(3);
   const [allowWebPunch, setAllowWebPunch] = useState(true);
   const [requireLocation, setRequireLocation] = useState(false);
@@ -31,7 +52,15 @@ export function AttendancePolicySettingsView() {
   const [overtimeRateMultiplier, setOvertimeRateMultiplier] = useState(1.5);
 
   const handleSavePolicy = () => {
-    toast.success("Attendance policy rules updated successfully.");
+    updateSettings({
+      dailyStandardHours: Number(standardHours),
+      gracePeriodMinutes: Number(gracePeriodMins),
+      attendancePolicy: {
+        lateMarkAllowedTill,
+        daySchedules,
+      },
+    } as Partial<typeof settings>);
+    toast.success("Attendance policy & day-wise shift rules saved.");
   };
 
   const handleTogglePeriodLock = () => {
@@ -114,6 +143,81 @@ export function AttendancePolicySettingsView() {
         >
           {periodLocked ? "Reopen Period" : "Lock Period for Payroll"}
         </Button>
+      </div>
+
+      {/* Day-wise Shift Timings & Late Mark Cutoff */}
+      <div className="bg-white p-4 rounded-card border border-surface-border shadow-card space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-surface-border pb-2">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-text-primary">
+              Day-Wise Shift Timings &amp; Late Mark Cutoff
+            </h3>
+            <p className="text-[11px] text-text-secondary">
+              Configure shift start/end per day and the cutoff time after which late marks become Half Day.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <label className="font-medium text-text-primary whitespace-nowrap">Late Mark Allowed Till:</label>
+            <input
+              type="time"
+              value={lateMarkAllowedTill}
+              onChange={(e) => setLateMarkAllowedTill(e.target.value)}
+              className="h-8 px-2 text-xs border border-surface-border rounded-lg bg-surface-muted font-mono"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          {(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const).map((day) => {
+            const cfg = daySchedules[day] || { enabled: day !== "SUN", startTime: "10:00", endTime: "19:30" };
+            return (
+              <div key={day} className="p-2.5 rounded-xl border border-surface-border bg-surface-muted/40 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-text-primary">{day}</span>
+                  <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cfg.enabled}
+                      onChange={(e) =>
+                        setDaySchedules((prev) => ({
+                          ...prev,
+                          [day]: { ...cfg, enabled: e.target.checked },
+                        }))
+                      }
+                    />
+                    <span>{cfg.enabled ? "Working" : "Off"}</span>
+                  </label>
+                </div>
+                {cfg.enabled && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      type="time"
+                      value={cfg.startTime}
+                      onChange={(e) =>
+                        setDaySchedules((prev) => ({
+                          ...prev,
+                          [day]: { ...cfg, startTime: e.target.value },
+                        }))
+                      }
+                      className="h-7 px-1.5 text-[11px] border border-surface-border rounded bg-white font-mono"
+                    />
+                    <input
+                      type="time"
+                      value={cfg.endTime}
+                      onChange={(e) =>
+                        setDaySchedules((prev) => ({
+                          ...prev,
+                          [day]: { ...cfg, endTime: e.target.value },
+                        }))
+                      }
+                      className="h-7 px-1.5 text-[11px] border border-surface-border rounded bg-white font-mono"
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Policy Settings Grid */}
