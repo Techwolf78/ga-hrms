@@ -23,16 +23,40 @@ import { Modal } from "../../components/ui/Modal";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { useToast } from "../../lib/toastContext";
+import { AttendancePolicySettingsView } from "./components/AttendancePolicySettingsView";
 
 export function ShiftsPage() {
-  const { shifts, employees, designations, addShift, updateShift, deleteShift, updateEmployee } = useHrms();
+  const { shifts, employees, designations, settings, updateSettings, addShift, updateShift, deleteShift, updateEmployee } = useHrms();
   const { user } = useAuth();
-  const { success: toastSuccess } = useToast();
+  const { success: toastSuccess, error: toastError } = useToast();
 
   const role = user?.role || "EMPLOYEE";
   const isAdmin = role === "SUPER_ADMIN" || role === "HR_ADMIN";
   const isManager = role === "MANAGER";
   const isEmployee = role === "EMPLOYEE";
+
+  const existingPolicy = (settings as unknown as {
+    attendancePolicy?: {
+      lateMarkAllowedTill?: string;
+      daySchedules?: Record<string, { enabled: boolean; startTime: string; endTime: string }>;
+    };
+  })?.attendancePolicy;
+
+  const ZERO_DAY_SCHEDULES: Record<string, { enabled: boolean; startTime: string; endTime: string }> = {
+    MON: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    TUE: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    WED: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    THU: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    FRI: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    SAT: { enabled: false, startTime: "00:00", endTime: "00:00" },
+    SUN: { enabled: false, startTime: "00:00", endTime: "00:00" },
+  };
+
+  const [gracePeriodMins, setGracePeriodMins] = useState(settings?.gracePeriodMinutes ?? 0);
+  const [lateMarkAllowedTill, setLateMarkAllowedTill] = useState(existingPolicy?.lateMarkAllowedTill ?? "");
+  const [daySchedules, setDaySchedules] = useState<Record<string, { enabled: boolean; startTime: string; endTime: string }>>(
+    existingPolicy?.daySchedules ?? ZERO_DAY_SCHEDULES
+  );
 
   // Current employee & direct reports
   const currentEmployee =
@@ -66,10 +90,15 @@ export function ShiftsPage() {
   const [halfDayThresholdHours, setHalfDayThresholdHours] = useState(4.5);
 
   const handleCreate = () => {
-    if (!name || !code) return;
+    if (!name.trim() || !code.trim()) return;
+    const normalizedCode = code.trim().toUpperCase();
+    if (shifts.some((s) => s.code.toUpperCase() === normalizedCode)) {
+      toastError(`Shift code "${normalizedCode}" already exists. Use a unique code or edit the existing shift.`);
+      return;
+    }
     addShift({
-      name,
-      code: code.toUpperCase(),
+      name: name.trim(),
+      code: normalizedCode,
       startTime,
       endTime,
       graceMinutes: Number(graceMinutes),
@@ -397,6 +426,7 @@ export function ShiftsPage() {
             setEditingShift(null);
           }}
           title={editingShift ? "Edit Shift Policy" : "Create New Shift Policy"}
+          size="xl"
           description="Define shift parameters, start/end hours, and late punch grace periods."
         >
           <div className="space-y-4">
@@ -445,25 +475,172 @@ export function ShiftsPage() {
               />
             </div>
 
-            <div className="pt-4 flex justify-end gap-2.5">
+            <div className="pt-2 border-t border-[#DDE3EA] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-[#111312]">Day-Wise Shift Timings</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const mon = daySchedules.MON || { enabled: true, startTime, endTime };
+                      setDaySchedules((prev) => ({
+                        ...prev,
+                        TUE: { ...mon },
+                        WED: { ...mon },
+                        THU: { ...mon },
+                        FRI: { ...mon },
+                      }));
+                    }}
+                    className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#F7F9FB] hover:bg-[#DDE3EA] border border-[#DDE3EA] text-[#111312] cursor-pointer"
+                  >
+                    Copy Mon → Tue–Fri
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const mon = daySchedules.MON || { enabled: true, startTime, endTime };
+                      setDaySchedules((prev) => ({
+                        ...prev,
+                        TUE: { ...mon },
+                        WED: { ...mon },
+                        THU: { ...mon },
+                        FRI: { ...mon },
+                        SAT: { ...mon },
+                      }));
+                    }}
+                    className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#F7F9FB] hover:bg-[#DDE3EA] border border-[#DDE3EA] text-[#111312] cursor-pointer"
+                  >
+                    Copy Mon → Sat
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label className="font-medium text-[#111312] whitespace-nowrap">Late Mark Till:</label>
+                  <select
+                    value={lateMarkAllowedTill}
+                    onChange={(e) => setLateMarkAllowedTill(e.target.value)}
+                    className="h-8 px-2 text-xs border border-[#DDE3EA] rounded-lg bg-[#F7F9FB] font-mono"
+                  >
+                    <option value="">None</option>
+                    <option value="09:30">09:30 AM</option>
+                    <option value="10:00">10:00 AM</option>
+                    <option value="10:15">10:15 AM</option>
+                    <option value="10:30">10:30 AM</option>
+                    <option value="10:45">10:45 AM</option>
+                    <option value="11:00">11:00 AM</option>
+                    <option value="11:30">11:30 AM</option>
+                    <option value="12:00">12:00 PM</option>
+                    <option value="12:30">12:30 PM</option>
+                    <option value="13:00">01:00 PM</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                {(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const).map((day) => {
+                  const cfg = daySchedules[day] || { enabled: false, startTime: "00:00", endTime: "00:00" };
+                  return (
+                    <div key={day} className="p-2.5 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#111312] w-8">{day}</span>
+                        <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={cfg.enabled}
+                            onChange={(e) =>
+                              setDaySchedules((prev) => ({
+                                ...prev,
+                                [day]: { ...cfg, enabled: e.target.checked },
+                              }))
+                            }
+                          />
+                          <span>{cfg.enabled ? "On" : "Off"}</span>
+                        </label>
+                      </div>
+                      {cfg.enabled && (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="time"
+                            value={cfg.startTime}
+                            onChange={(e) =>
+                              setDaySchedules((prev) => ({
+                                ...prev,
+                                [day]: { ...cfg, startTime: e.target.value },
+                              }))
+                            }
+                            className="h-8 px-2 text-xs border border-[#DDE3EA] rounded-lg bg-white font-mono"
+                          />
+                          <span className="text-[#697586]">–</span>
+                          <input
+                            type="time"
+                            value={cfg.endTime}
+                            onChange={(e) =>
+                              setDaySchedules((prev) => ({
+                                ...prev,
+                                [day]: { ...cfg, endTime: e.target.value },
+                              }))
+                            }
+                            className="h-8 px-2 text-xs border border-[#DDE3EA] rounded-lg bg-white font-mono"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-4 flex items-center justify-between gap-2.5">
               <Button
                 variant="outline"
                 size="sm"
+                type="button"
                 onClick={() => {
-                  setIsAddOpen(false);
-                  setEditingShift(null);
+                  setName("General Corporate Shift");
+                  setCode("GEN-01");
+                  setStartTime("10:00");
+                  setEndTime("19:00");
+                  setGraceMinutes(5);
+                  setHalfDayThresholdHours(4.5);
+                  setLateMarkAllowedTill("11:00");
+                  setDaySchedules({
+                    MON: { enabled: true, startTime: "10:00", endTime: "19:30" },
+                    TUE: { enabled: true, startTime: "10:00", endTime: "19:00" },
+                    WED: { enabled: true, startTime: "10:00", endTime: "19:00" },
+                    THU: { enabled: true, startTime: "10:00", endTime: "19:00" },
+                    FRI: { enabled: true, startTime: "10:00", endTime: "19:30" },
+                    SAT: { enabled: true, startTime: "10:00", endTime: "18:00" },
+                    SUN: { enabled: false, startTime: "00:00", endTime: "00:00" },
+                  });
                 }}
               >
-                Cancel
+                Load Default Template
               </Button>
+              <div className="flex items-center gap-2.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setIsAddOpen(false);
+                    setEditingShift(null);
+                  }}
+                >
+                  Cancel
+                </Button>
               <Button
                 variant="primary"
                 size="sm"
                 className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
-                onClick={editingShift ? handleUpdate : handleCreate}
+                onClick={() => {
+                  updateSettings({
+                    gracePeriodMinutes: Number(graceMinutes),
+                    attendancePolicy: { lateMarkAllowedTill, daySchedules },
+                  } as Partial<typeof settings>);
+                  if (editingShift) handleUpdate();
+                  else handleCreate();
+                }}
               >
                 Save Shift Policy
               </Button>
+              </div>
             </div>
           </div>
         </Modal>
@@ -528,6 +705,7 @@ export function ShiftsPage() {
           </div>
         </Modal>
       )}
+      {isAdmin && <AttendancePolicySettingsView />}
     </div>
   );
 }

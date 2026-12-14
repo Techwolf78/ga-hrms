@@ -39,6 +39,7 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
     setIsRefreshing(true);
     try {
       await queryClient.invalidateQueries();
+      window.location.reload();
     } finally {
       setTimeout(() => setIsRefreshing(false), 500);
     }
