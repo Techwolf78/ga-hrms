@@ -20,7 +20,7 @@ export function MoreAppsLauncher() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const { jobs, assets, performanceGoals } = useHrms();
+  const { jobs, assets, appraisalCycles } = useHrms();
 
   const isAuthorized = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
 
@@ -58,7 +58,7 @@ export function MoreAppsLauncher() {
 
   const openJobsCount = jobs.filter((j) => j.status === "OPEN").length;
   const availableAssetsCount = assets.filter((a) => a.status === "AVAILABLE").length;
-  const activeOkrsCount = performanceGoals.length;
+  const activeCyclesCount = appraisalCycles.filter((c) => c.status === "ACTIVE").length;
 
   const appModules = [
     {
@@ -87,11 +87,11 @@ export function MoreAppsLauncher() {
     },
     {
       id: "performance",
-      title: "Performance & OKRs",
-      description: "Company & departmental goals, key results & 360 appraisal cycles.",
+      title: "Performance & Appraisals",
+      description: "KRA/KPI assignments, templates & multi-level appraisal cycles.",
       path: "/performance",
       icon: Target,
-      badgeText: `${activeOkrsCount} Active Goals`,
+      badgeText: `${activeCyclesCount} Active Cycles`,
       badgeColor: "bg-[#FEF7E0] text-[#1B2430] border-[#FEEFC3]",
       gradient: "from-[#166C61] to-[#032D42] text-white",
       hoverBorder: "hover:border-[#80B6A1] hover:bg-[#F7F9FB]",

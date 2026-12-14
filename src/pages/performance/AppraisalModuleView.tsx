@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertTriangle,
   Award,
   Calendar,
   CheckCircle2,
   ClipboardList,
   Download,
-  FileCheck2,
+  HelpCircle,
+  LayoutDashboard,
   Lock,
   Plus,
+  RotateCcw,
   ShieldCheck,
-  Star,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -24,13 +26,23 @@ import {
   getRatingLabel,
 } from "../../lib/appraisalEngine";
 import { EmployeeAppraisalRecord } from "../../types/hrms";
+import { KraTemplatesTab } from "./KraTemplatesTab";
+import { KraAssignmentModal } from "./KraAssignmentModal";
 
-type PortalTab = "EMPLOYEE" | "MANAGER" | "HR" | "MANAGEMENT";
+type PortalTab =
+  | "OVERVIEW"
+  | "TEMPLATES"
+  | "ASSIGNMENTS"
+  | "EMPLOYEE"
+  | "MANAGER"
+  | "HR"
+  | "MANAGEMENT";
 
 export function AppraisalModuleView() {
   const {
     employees,
     departments,
+    designations,
     appraisalCycles,
     kraAssignments,
     employeeAppraisals,
@@ -38,7 +50,9 @@ export function AppraisalModuleView() {
     leaveRequests,
     createAppraisalCycle,
     updateCycleStatus,
-    assignEmployeeKra,
+    acknowledgeKraAssignment,
+    clarifyKraAssignment,
+    reopenSelfAssessment,
     submitAppraisalStep,
     submitHrEvaluation,
     submitFinalDecision,
@@ -47,20 +61,81 @@ export function AppraisalModuleView() {
   const { user } = useAuth();
 
   const role = user?.role || "EMPLOYEE";
-  const isAdmin = role === "SUPER_ADMIN" || role === "HR_ADMIN";
+  const isSuperAdmin = role === "SUPER_ADMIN";
+  const isHrAdmin = role === "HR_ADMIN";
+  const isAdmin = isSuperAdmin || isHrAdmin;
   const isManager = role === "MANAGER";
 
-  const currentEmployee =
-    employees.find(
-      (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId
-    ) || employees[0];
+  const currentEmployee = useMemo(
+    () =>
+      employees.find(
+        (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId
+      ) || null,
+    [employees, user]
+  );
 
   const [portalTab, setPortalTab] = useState<PortalTab>(
-    isAdmin ? "HR" : isManager ? "MANAGER" : "EMPLOYEE"
+    isAdmin ? "OVERVIEW" : isManager ? "MANAGER" : "EMPLOYEE"
   );
   const [selectedCycleId, setSelectedCycleId] = useState<string>(
-    appraisalCycles[0]?.id || "cycle-2026-h2"
+    appraisalCycles[0]?.id || ""
   );
+
+  useEffect(() => {
+    if (
+      appraisalCycles.length > 0 &&
+      (!selectedCycleId || !appraisalCycles.some((c) => c.id === selectedCycleId))
+    ) {
+      const active = appraisalCycles.find((c) => c.status === "ACTIVE");
+      setSelectedCycleId(active?.id || appraisalCycles[0].id);
+    }
+  }, [appraisalCycles, selectedCycleId]);
+
+  const activeCycle = useMemo(
+    () => appraisalCycles.find((c) => c.id === selectedCycleId),
+    [appraisalCycles, selectedCycleId]
+  );
+
+  // Subordinates (reporting hierarchy + headed department members if Department Head)
+  const subordinateIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!currentEmployee) return set;
+    const selfIds = [currentEmployee.id, currentEmployee.employeeCode];
+    const visited = new Set<string>(selfIds);
+    const queue = [...selfIds];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      for (const e of employees) {
+        if (e.managerId === cur && !visited.has(e.id)) {
+          visited.add(e.id);
+          set.add(e.id);
+          set.add(e.employeeCode);
+          queue.push(e.id, e.employeeCode);
+        }
+      }
+    }
+    const headedDeptIds = new Set(
+      departments
+        .filter((d) => d.headEmployeeId && selfIds.includes(d.headEmployeeId))
+        .map((d) => d.id)
+    );
+    if (headedDeptIds.size > 0) {
+      for (const e of employees) {
+        if (headedDeptIds.has(e.departmentId) && !visited.has(e.id)) {
+          set.add(e.id);
+          set.add(e.employeeCode);
+        }
+      }
+    }
+    return set;
+  }, [employees, departments, currentEmployee]);
+
+  const scopedEmployees = useMemo(() => {
+    const active = employees.filter((e) => e.status === "ACTIVE");
+    if (isAdmin) return active;
+    if (isManager) return active.filter((e) => subordinateIds.has(e.id));
+    return currentEmployee ? [currentEmployee] : [];
+  }, [employees, isAdmin, isManager, subordinateIds, currentEmployee]);
 
   // Modals
   const [isCycleModalOpen, setIsCycleModalOpen] = useState(false);
@@ -69,12 +144,18 @@ export function AppraisalModuleView() {
   const [startDate, setStartDate] = useState("2026-07-01");
   const [endDate, setEndDate] = useState("2026-12-31");
 
+  const [kraModalEmpId, setKraModalEmpId] = useState<string | undefined>(undefined);
   const [isKraModalOpen, setIsKraModalOpen] = useState(false);
-  const [kraEmpId, setKraEmpId] = useState(employees[1]?.id || employees[0]?.id || "");
-  const [kraTitle, setKraTitle] = useState("");
-  const [kraKpi, setKraKpi] = useState("");
-  const [kraTarget, setKraTarget] = useState("");
-  const [kraWeight, setKraWeight] = useState(25);
+
+  const [isClarifyModalOpen, setIsClarifyModalOpen] = useState(false);
+  const [clarifyNote, setClarifyNote] = useState("");
+
+  const [reopenTarget, setReopenTarget] = useState<EmployeeAppraisalRecord | null>(null);
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopenStepOrder, setReopenStepOrder] = useState(1);
+
+  const [assignmentSearch, setAssignmentSearch] = useState("");
+  const [assignmentDeptFilter, setAssignmentDeptFilter] = useState("ALL");
 
   const [activeRecord, setActiveRecord] = useState<EmployeeAppraisalRecord | null>(null);
   const [reviewRating, setReviewRating] = useState(4);
@@ -99,17 +180,58 @@ export function AppraisalModuleView() {
   );
 
   const myRecord = useMemo(
-    () => cycleRecords.find((r) => r.employeeId === currentEmployee?.id),
+    () =>
+      currentEmployee
+        ? cycleRecords.find(
+            (r) =>
+              r.employeeId === currentEmployee.id ||
+              r.employeeId === currentEmployee.employeeCode
+          )
+        : undefined,
     [cycleRecords, currentEmployee]
   );
 
-  const myKras = useMemo(
+  const myAssignment = useMemo(
     () =>
-      kraAssignments.find(
-        (k) => k.employeeId === currentEmployee?.id && k.cycleId === selectedCycleId
-      )?.items || [],
+      currentEmployee
+        ? kraAssignments.find(
+            (k) =>
+              k.cycleId === selectedCycleId &&
+              (k.employeeId === currentEmployee.id ||
+                k.employeeId === currentEmployee.employeeCode)
+          )
+        : undefined,
     [kraAssignments, currentEmployee, selectedCycleId]
   );
+
+  const myKras = myAssignment?.items || [];
+
+  const getEmployeeAssignment = (empId: string, empCode: string) =>
+    kraAssignments.find(
+      (k) =>
+        k.cycleId === selectedCycleId &&
+        (k.employeeId === empId || k.employeeId === empCode)
+    );
+
+  const missingKraEmployees = useMemo(() => {
+    return scopedEmployees.filter((e) => {
+      const a = getEmployeeAssignment(e.id, e.employeeCode);
+      return !a || a.items.length === 0;
+    });
+  }, [scopedEmployees, kraAssignments, selectedCycleId]);
+
+  const deptCoverage = useMemo(() => {
+    const map = new Map<string, { name: string; total: number; assigned: number }>();
+    for (const e of scopedEmployees) {
+      const deptName = departments.find((d) => d.id === e.departmentId)?.name || "General";
+      const cur = map.get(e.departmentId) || { name: deptName, total: 0, assigned: 0 };
+      cur.total += 1;
+      const a = getEmployeeAssignment(e.id, e.employeeCode);
+      if (a && a.items.length > 0) cur.assigned += 1;
+      map.set(e.departmentId, cur);
+    }
+    return Array.from(map.entries()).map(([id, v]) => ({ id, ...v }));
+  }, [scopedEmployees, departments, kraAssignments, selectedCycleId]);
 
   const teamPendingRecords = useMemo(
     () =>
@@ -118,7 +240,9 @@ export function AppraisalModuleView() {
           (s) =>
             s.stageRole === "MANAGER" &&
             s.status === "ACTIVE" &&
-            (isAdmin || s.reviewerEmployeeId === currentEmployee?.id)
+            (isAdmin ||
+              s.reviewerEmployeeId === currentEmployee?.id ||
+              s.reviewerEmployeeId === currentEmployee?.employeeCode)
         )
       ),
     [cycleRecords, currentEmployee, isAdmin]
@@ -138,6 +262,22 @@ export function AppraisalModuleView() {
     () => cycleRecords.filter((r) => r.status === "APPROVED"),
     [cycleRecords]
   );
+
+  const filteredAssignmentsList = useMemo(() => {
+    const q = assignmentSearch.trim().toLowerCase();
+    return scopedEmployees.filter((e) => {
+      if (assignmentDeptFilter !== "ALL" && e.departmentId !== assignmentDeptFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const fullName = `${e.firstName} ${e.lastName}`.toLowerCase();
+      return (
+        fullName.includes(q) ||
+        e.employeeCode.toLowerCase().includes(q) ||
+        e.email.toLowerCase().includes(q)
+      );
+    });
+  }, [scopedEmployees, assignmentSearch, assignmentDeptFilter]);
 
   const handleExportCsv = () => {
     const headers = [
@@ -173,35 +313,50 @@ export function AppraisalModuleView() {
     const present = recs.filter((a) => a.status === "PRESENT" || a.status === "LATE").length;
     const late = recs.filter((a) => a.status === "LATE").length;
     const absent = recs.filter((a) => a.status === "ABSENT").length;
-    const pct = recs.length > 0 ? Math.round((present / recs.length) * 100) : 96;
+    const pct = recs.length > 0 ? Math.round((present / recs.length) * 100) : 100;
     const leaves = (leaveRequests || [])
       .filter((l) => l.employeeId === empId && l.status === "APPROVED")
       .reduce((sum, l) => sum + l.days, 0);
     return { pct, late, absent, leaves };
   };
 
+  const openAssignModal = (empId?: string) => {
+    setKraModalEmpId(empId);
+    setIsKraModalOpen(true);
+  };
+
+  const tabs = [
+    ...(isAdmin || isManager
+      ? [
+          { id: "OVERVIEW" as PortalTab, label: "Overview", icon: LayoutDashboard },
+          { id: "ASSIGNMENTS" as PortalTab, label: "KRA Assignments", icon: ClipboardList },
+        ]
+      : []),
+    ...(isAdmin ? [{ id: "TEMPLATES" as PortalTab, label: "KRA Templates", icon: Plus }] : []),
+    { id: "EMPLOYEE" as PortalTab, label: "My Performance", icon: UserCheck },
+    ...(isManager || isAdmin
+      ? [{ id: "MANAGER" as PortalTab, label: "Team Appraisals", icon: Users }]
+      : []),
+    ...(isAdmin ? [{ id: "HR" as PortalTab, label: "HR & Cycles", icon: ShieldCheck }] : []),
+    ...(isSuperAdmin
+      ? [{ id: "MANAGEMENT" as PortalTab, label: "Management Review", icon: Award }]
+      : []),
+  ];
+
   return (
     <div className="space-y-4">
-      {/* Top Portal Switcher & Cycle Selector */}
+      {/* Top Role-Gated Navigation & Cycle Selector */}
       <div className="bg-white p-3.5 rounded-2xl border border-[#DDE3EA] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="inline-flex p-1 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] gap-1 overflow-x-auto">
-          {[
-            { id: "EMPLOYEE" as PortalTab, label: "Employee Portal", icon: UserCheck },
-            { id: "MANAGER" as PortalTab, label: "Manager Portal", icon: Users },
-            ...(isAdmin
-              ? [
-                  { id: "HR" as PortalTab, label: "HR Portal", icon: ShieldCheck },
-                  { id: "MANAGEMENT" as PortalTab, label: "Management Portal", icon: Award },
-                ]
-              : []),
-          ].map((tab) => {
+          {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = portalTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setPortalTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? "bg-[#111312] text-white shadow-xs"
                     : "text-[#697586] hover:text-[#111312]"
@@ -214,42 +369,280 @@ export function AppraisalModuleView() {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Calendar className="w-4 h-4 text-[#697586]" />
           <select
             value={selectedCycleId}
             onChange={(e) => setSelectedCycleId(e.target.value)}
             className="h-9 px-3 text-xs font-semibold bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#111312]"
           >
-            {appraisalCycles.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.status})
-              </option>
-            ))}
+            {appraisalCycles.length === 0 ? (
+              <option value="">No Cycles Yet</option>
+            ) : (
+              appraisalCycles.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.status})
+                </option>
+              ))
+            )}
           </select>
           {isAdmin && (
-            <Button size="sm" variant="secondary" leftIcon={<Download className="w-3.5 h-3.5" />} onClick={handleExportCsv}>
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={handleExportCsv}
+            >
               Export CSV
             </Button>
           )}
         </div>
       </div>
 
-      {/* EMPLOYEE PORTAL */}
+      {/* OVERVIEW TAB (Admin / Manager) */}
+      {portalTab === "OVERVIEW" && (isAdmin || isManager) && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Department Coverage */}
+            <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA] space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-[#111312]">Department KRA Coverage</h3>
+                  <p className="text-xs text-[#697586]">
+                    {scopedEmployees.length - missingKraEmployees.length} of {scopedEmployees.length} employees have KRAs assigned
+                  </p>
+                </div>
+                <Button size="sm" variant="primary" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => openAssignModal()}>
+                  Assign KRA
+                </Button>
+              </div>
+              <div className="space-y-2.5">
+                {deptCoverage.map((d) => {
+                  const pct = d.total > 0 ? Math.round((d.assigned / d.total) * 100) : 0;
+                  return (
+                    <div key={d.id} className="space-y-1">
+                      <div className="flex justify-between text-xs font-semibold text-[#111312]">
+                        <span>{d.name}</span>
+                        <span>{d.assigned} / {d.total}</span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-[#F0F4F8] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#111312]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Missing KRA Exceptions */}
+            <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA] space-y-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className={`w-4 h-4 ${missingKraEmployees.length > 0 ? "text-amber-500" : "text-emerald-600"}`} />
+                <div>
+                  <h3 className="text-sm font-bold text-[#111312]">
+                    Missing KRA Exceptions ({missingKraEmployees.length})
+                  </h3>
+                  <p className="text-xs text-[#697586]">
+                    Employees without KRAs will not receive appraisal forms when a cycle activates.
+                  </p>
+                </div>
+              </div>
+
+              {missingKraEmployees.length === 0 ? (
+                <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
+                  All scoped active employees have KRAs assigned for this cycle.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {missingKraEmployees.map((emp) => (
+                    <div
+                      key={emp.id}
+                      className="p-2.5 rounded-xl bg-amber-50/50 border border-amber-200 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#111312] truncate">
+                          {emp.firstName} {emp.lastName} ({emp.employeeCode})
+                        </div>
+                        <div className="text-[11px] text-[#697586] truncate">
+                          {departments.find((d) => d.id === emp.departmentId)?.name} •{" "}
+                          {designations.find((d) => d.id === emp.designationId)?.title || "Employee"}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => openAssignModal(emp.id)}
+                      >
+                        Assign KRA
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* KRA TEMPLATES TAB (Admin only) */}
+      {portalTab === "TEMPLATES" && isAdmin && <KraTemplatesTab />}
+
+      {/* EMPLOYEE KRA ASSIGNMENTS TAB (Admin / Manager) */}
+      {portalTab === "ASSIGNMENTS" && (isAdmin || isManager) && (
+        <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#111312]">Employee KRA / KPI Assignments</h3>
+              <p className="text-xs text-[#697586]">
+                Assign from templates, validate 100% weightage, and track employee acknowledgement or revisions.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="text"
+                value={assignmentSearch}
+                onChange={(e) => setAssignmentSearch(e.target.value)}
+                placeholder="Search employee..."
+                className="h-9 px-3 text-xs border border-[#DDE3EA] rounded-lg bg-[#F7F9FB]"
+              />
+              {isAdmin && (
+                <select
+                  value={assignmentDeptFilter}
+                  onChange={(e) => setAssignmentDeptFilter(e.target.value)}
+                  className="h-9 px-3 text-xs border border-[#DDE3EA] rounded-lg bg-[#F7F9FB]"
+                >
+                  <option value="ALL">All Departments</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-[#F7F9FB] border-b border-[#DDE3EA] text-[11px] uppercase tracking-wider text-[#697586]">
+                  <th className="py-2.5 px-3">Employee</th>
+                  <th className="py-2.5 px-3">Department</th>
+                  <th className="py-2.5 px-3">KRAs</th>
+                  <th className="py-2.5 px-3">Status &amp; Version</th>
+                  <th className="py-2.5 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDE3EA]">
+                {filteredAssignmentsList.map((emp) => {
+                  const assignment = getEmployeeAssignment(emp.id, emp.employeeCode);
+                  const count = assignment?.items.length || 0;
+                  const status = assignment?.status || (count > 0 ? "DRAFT" : "MISSING");
+                  const isSelf =
+                    currentEmployee &&
+                    (emp.id === currentEmployee.id || emp.employeeCode === currentEmployee.employeeCode);
+
+                  return (
+                    <tr key={emp.id} className="hover:bg-[#F7F9FB]">
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-[#111312]">
+                          {emp.firstName} {emp.lastName}
+                        </div>
+                        <div className="text-[11px] text-[#697586]">{emp.employeeCode}</div>
+                      </td>
+                      <td className="py-3 px-3 text-[#697586]">
+                        {departments.find((d) => d.id === emp.departmentId)?.name || "-"}
+                      </td>
+                      <td className="py-3 px-3">
+                        {count > 0 ? (
+                          <span>{count} item(s)</span>
+                        ) : (
+                          <span className="text-amber-600 font-semibold">Pending</span>
+                        )}
+                        {assignment?.clarificationNote && (
+                          <div className="text-[11px] text-amber-700 mt-0.5">
+                            Clarification: "{assignment.clarificationNote}"
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-3">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F7F9FB] border border-[#DDE3EA]">
+                          {status} {assignment?.version ? `• v${assignment.version}` : ""}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        {(!isSelf || isAdmin) && selectedCycleId && (
+                          <Button
+                            size="sm"
+                            variant={count > 0 ? "secondary" : "primary"}
+                            onClick={() => openAssignModal(emp.id)}
+                          >
+                            {status === "LOCKED" || status === "ACKNOWLEDGED"
+                              ? "Revise / View"
+                              : count > 0
+                              ? "Edit KRAs"
+                              : "Assign KRA"}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MY PERFORMANCE TAB (Employee / All roles self-view) */}
       {portalTab === "EMPLOYEE" && (
         <div className="space-y-4">
           <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA]">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
               <div>
-                <h3 className="text-sm font-bold text-[#111312]">My Assigned KRAs & KPIs</h3>
-                <p className="text-xs text-[#697586]">Assigned by your Reporting Manager for this cycle.</p>
+                <h3 className="text-sm font-bold text-[#111312]">My Assigned KRAs &amp; KPIs</h3>
+                <p className="text-xs text-[#697586]">
+                  {myAssignment
+                    ? `Version v${myAssignment.version || 1} • Status: ${myAssignment.status || "PUBLISHED"}`
+                    : "Assigned by your Reporting Manager for this cycle."}
+                </p>
               </div>
-              {myRecord && (
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F7F9FB] border border-[#DDE3EA] text-[#111312]">
-                  Status: {myRecord.status.replace(/_/g, " ")}
-                </span>
-              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                {myAssignment &&
+                  myAssignment.status === "PUBLISHED" &&
+                  !myAssignment.acknowledgedAt && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={<HelpCircle className="w-3.5 h-3.5" />}
+                        onClick={() => setIsClarifyModalOpen(true)}
+                      >
+                        Request Clarification
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => void acknowledgeKraAssignment(selectedCycleId)}
+                      >
+                        Acknowledge KRAs
+                      </Button>
+                    </>
+                  )}
+                {myRecord && (
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F7F9FB] border border-[#DDE3EA] text-[#111312]">
+                    Appraisal: {myRecord.status.replace(/_/g, " ")}
+                  </span>
+                )}
+              </div>
             </div>
+
+            {myAssignment?.clarificationNote && (
+              <div className="mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                Clarification Note Sent: "{myAssignment.clarificationNote}"
+              </div>
+            )}
 
             {myKras.length === 0 ? (
               <p className="text-xs text-[#697586] py-4">No KRAs assigned yet for this cycle.</p>
@@ -264,7 +657,9 @@ export function AppraisalModuleView() {
                       </span>
                     </div>
                     <p className="text-[11px] text-[#4B5D6B]">{k.kpiDescription}</p>
-                    <p className="text-[11px] font-semibold text-[#111312] mt-2">Target: {k.targetMetric}</p>
+                    <p className="text-[11px] font-semibold text-[#111312] mt-2">
+                      Target: {k.targetMetric}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -292,44 +687,49 @@ export function AppraisalModuleView() {
               </div>
             </div>
           ) : (
-            <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA] flex items-center justify-between">
+            <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Lock className="w-4 h-4 text-[#697586]" />
+                <Lock className="w-4 h-4 text-[#697586] shrink-0" />
                 <div>
-                  <div className="text-xs font-bold text-[#111312]">Appraisal In Progress</div>
+                  <div className="text-xs font-bold text-[#111312]">
+                    {activeCycle?.status === "ACTIVE" ? "Appraisal Cycle Active" : "No Active Appraisal"}
+                  </div>
                   <div className="text-[11px] text-[#697586]">
                     Intermediate manager, HR, and management ratings remain confidential until final publication.
                   </div>
                 </div>
               </div>
-              {myRecord && (
-                <a
-                  href={`/performance/self-assessment?recordId=${myRecord.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+              {myRecord && activeCycle?.status === "ACTIVE" && (
+                <Link
+                  to={`/performance/self-assessment?recordId=${myRecord.id}`}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111312] text-white hover:bg-[#1F8476] transition-colors shrink-0"
                 >
                   {myRecord.status === "SELF_ASSESSMENT_PENDING"
                     ? "Open Self-Assessment Form"
                     : "View Submitted Self-Assessment"}
-                </a>
+                </Link>
               )}
             </div>
           )}
         </div>
       )}
 
-      {/* MANAGER PORTAL */}
-      {portalTab === "MANAGER" && (
+      {/* TEAM APPRAISALS TAB (Manager / Admin) */}
+      {portalTab === "MANAGER" && (isManager || isAdmin) && (
         <div className="space-y-4">
           <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA] flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-[#111312]">Team KRA Assignment & Reviews</h3>
+              <h3 className="text-sm font-bold text-[#111312]">Team KRA Assignment &amp; Reviews</h3>
               <p className="text-xs text-[#697586]">
                 Assign KRAs to direct reports and complete pending Level 1..N manager reviews.
               </p>
             </div>
-            <Button size="sm" variant="primary" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => setIsKraModalOpen(true)}>
+            <Button
+              size="sm"
+              variant="primary"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => openAssignModal()}
+            >
               Assign KRA / KPI
             </Button>
           </div>
@@ -372,7 +772,7 @@ export function AppraisalModuleView() {
         </div>
       )}
 
-      {/* HR PORTAL */}
+      {/* HR & CYCLES TAB (Admin only) */}
       {portalTab === "HR" && isAdmin && (
         <div className="space-y-4">
           <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA] flex items-center justify-between">
@@ -380,7 +780,12 @@ export function AppraisalModuleView() {
               <h3 className="text-sm font-bold text-[#111312]">Appraisal Cycle Configuration</h3>
               <p className="text-xs text-[#697586]">Create, activate, pause, or close appraisal cycles.</p>
             </div>
-            <Button size="sm" variant="primary" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => setIsCycleModalOpen(true)}>
+            <Button
+              size="sm"
+              variant="primary"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => setIsCycleModalOpen(true)}
+            >
               New Appraisal Cycle
             </Button>
           </div>
@@ -399,12 +804,12 @@ export function AppraisalModuleView() {
                     {c.status}
                   </span>
                   {c.status !== "ACTIVE" && (
-                    <Button size="sm" variant="secondary" onClick={() => updateCycleStatus(c.id, "ACTIVE")}>
+                    <Button size="sm" variant="secondary" onClick={() => void updateCycleStatus(c.id, "ACTIVE")}>
                       Activate
                     </Button>
                   )}
                   {c.status === "ACTIVE" && (
-                    <Button size="sm" variant="secondary" onClick={() => updateCycleStatus(c.id, "CLOSED")}>
+                    <Button size="sm" variant="secondary" onClick={() => void updateCycleStatus(c.id, "CLOSED")}>
                       Close
                     </Button>
                   )}
@@ -472,11 +877,42 @@ export function AppraisalModuleView() {
               </div>
             </div>
           )}
+
+          {/* Cycle Records & Authorized Reopen */}
+          {cycleRecords.length > 0 && (
+            <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA]">
+              <h4 className="text-xs font-bold text-[#111312] mb-3">
+                All Cycle Records ({cycleRecords.length})
+              </h4>
+              <div className="space-y-2">
+                {cycleRecords.map((rec) => (
+                  <div key={rec.id} className="p-2.5 rounded-xl border border-[#DDE3EA] flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-[#111312]">{rec.employeeName}</span>
+                      <span className="text-[#697586] ml-2">({rec.status.replace(/_/g, " ")})</span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      leftIcon={<RotateCcw className="w-3 h-3" />}
+                      onClick={() => {
+                        setReopenTarget(rec);
+                        setReopenReason("");
+                        setReopenStepOrder(1);
+                      }}
+                    >
+                      Reopen
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* MANAGEMENT PORTAL */}
-      {portalTab === "MANAGEMENT" && isAdmin && (
+      {/* MANAGEMENT REVIEW TAB (Super Admin only) */}
+      {portalTab === "MANAGEMENT" && isSuperAdmin && (
         <div className="bg-white p-4 rounded-2xl border border-[#DDE3EA]">
           <h3 className="text-sm font-bold text-[#111312] mb-1">
             Pending Final Management Reviews ({managementPendingRecords.length})
@@ -509,7 +945,7 @@ export function AppraisalModuleView() {
                         setReviewComments("");
                       }}
                     >
-                      Final Review & Approve
+                      Final Review &amp; Approve
                     </Button>
                   </div>
                 );
@@ -554,59 +990,118 @@ export function AppraisalModuleView() {
                 setIsCycleModalOpen(false);
               }}
             >
-              Create & Activate
+              Create &amp; Activate
             </Button>
           </div>
         </div>
       </Modal>
 
-      {/* Assign KRA Modal */}
-      <Modal isOpen={isKraModalOpen} onClose={() => setIsKraModalOpen(false)} title="Assign KRA / KPI">
+      {/* KRA Assignment & Versioning Modal */}
+      {selectedCycleId && (
+        <KraAssignmentModal
+          isOpen={isKraModalOpen}
+          onClose={() => setIsKraModalOpen(false)}
+          cycleId={selectedCycleId}
+          initialEmployeeId={kraModalEmpId}
+          selectableEmployees={
+            isAdmin
+              ? scopedEmployees
+              : scopedEmployees.filter(
+                  (e) =>
+                    e.id !== currentEmployee?.id &&
+                    e.employeeCode !== currentEmployee?.employeeCode
+                )
+          }
+          assignedByEmployeeId={currentEmployee?.id || user?.employeeId || "HR"}
+        />
+      )}
+
+      {/* Employee Clarification Modal */}
+      <Modal
+        isOpen={isClarifyModalOpen}
+        onClose={() => setIsClarifyModalOpen(false)}
+        title="Request KRA Clarification"
+      >
         <div className="space-y-3">
-          <div>
-            <label className="block text-xs font-semibold text-[#111312] mb-1">Employee</label>
-            <select
-              value={kraEmpId}
-              onChange={(e) => setKraEmpId(e.target.value)}
-              className="w-full h-9 px-3 text-xs border border-[#DDE3EA] rounded-lg"
-            >
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.firstName} {e.lastName} ({e.employeeCode})
-                </option>
-              ))}
-            </select>
-          </div>
-          <Input label="KRA Title" value={kraTitle} onChange={(e) => setKraTitle(e.target.value)} placeholder="e.g. API Performance & Uptime" />
-          <Input label="KPI Description" value={kraKpi} onChange={(e) => setKraKpi(e.target.value)} placeholder="Measurable outcome" />
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Target Metric" value={kraTarget} onChange={(e) => setKraTarget(e.target.value)} placeholder="e.g. 99.95% uptime" />
-            <Input label="Weightage (%)" type="number" value={kraWeight} onChange={(e) => setKraWeight(Number(e.target.value))} />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" size="sm" onClick={() => setIsKraModalOpen(false)}>Cancel</Button>
+          <Input
+            label="Clarification Note for Reporting Manager / HR"
+            value={clarifyNote}
+            onChange={(e) => setClarifyNote(e.target.value)}
+            placeholder="Describe which target or weightage needs clarification..."
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setIsClarifyModalOpen(false)}>
+              Cancel
+            </Button>
             <Button
               variant="primary"
               size="sm"
-              onClick={() => {
-                if (!kraTitle.trim()) return;
-                assignEmployeeKra(kraEmpId, selectedCycleId, {
-                  kraTitle: kraTitle.trim(),
-                  kpiDescription: kraKpi.trim(),
-                  targetMetric: kraTarget.trim(),
-                  weightage: kraWeight,
-                  assignedByEmployeeId: currentEmployee?.id || "EMP-1001",
-                });
-                setKraTitle("");
-                setKraKpi("");
-                setKraTarget("");
-                setIsKraModalOpen(false);
+              onClick={async () => {
+                if (!clarifyNote.trim()) return;
+                const ok = await clarifyKraAssignment(selectedCycleId, clarifyNote.trim());
+                if (ok) {
+                  setClarifyNote("");
+                  setIsClarifyModalOpen(false);
+                }
               }}
             >
-              Assign KRA
+              Send Request
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Authorized Reopen Modal */}
+      <Modal
+        isOpen={Boolean(reopenTarget)}
+        onClose={() => setReopenTarget(null)}
+        title={reopenTarget ? `Reopen Appraisal — ${reopenTarget.employeeName}` : "Reopen Appraisal"}
+      >
+        {reopenTarget && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">Reopen Step</label>
+              <select
+                value={reopenStepOrder}
+                onChange={(e) => setReopenStepOrder(Number(e.target.value))}
+                className="w-full h-9 px-3 text-xs border border-[#DDE3EA] rounded-lg bg-white"
+              >
+                {reopenTarget.workflowSteps.map((s) => (
+                  <option key={s.stepOrder} value={s.stepOrder}>
+                    Step {s.stepOrder}: {s.levelLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Input
+              label="Authorized Reason (Required for Audit Log)"
+              value={reopenReason}
+              onChange={(e) => setReopenReason(e.target.value)}
+              placeholder="e.g. Employee requested target correction before manager review"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" size="sm" onClick={() => setReopenTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={reopenReason.trim().length < 5}
+                onClick={async () => {
+                  const ok = await reopenSelfAssessment(
+                    reopenTarget.id,
+                    user?.name || "HR Admin",
+                    reopenReason.trim(),
+                    reopenStepOrder
+                  );
+                  if (ok) setReopenTarget(null);
+                }}
+              >
+                Confirm Reopen
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Assessment / HR / Management Review Modal */}
@@ -617,7 +1112,6 @@ export function AppraisalModuleView() {
       >
         {activeRecord && (
           <div className="space-y-4">
-            {/* Prior Assessments */}
             {activeRecord.assessments.length > 0 && (
               <div className="space-y-2">
                 <div className="text-xs font-bold text-[#111312]">Submitted Assessments</div>
@@ -633,7 +1127,6 @@ export function AppraisalModuleView() {
               </div>
             )}
 
-            {/* Discussion Meeting Report (for HR / Management visibility) */}
             {activeRecord.meetingDetails?.report && (
               <div className="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200 text-xs space-y-1">
                 <div className="flex justify-between font-bold text-emerald-900">
@@ -655,7 +1148,6 @@ export function AppraisalModuleView() {
               </div>
             )}
 
-            {/* HR Evaluation View or Form */}
             {activeRecord.status === "HR_REVIEW_PENDING" ? (
               <div className="space-y-3">
                 {(() => {
@@ -811,4 +1303,3 @@ export function AppraisalModuleView() {
     </div>
   );
 }
-

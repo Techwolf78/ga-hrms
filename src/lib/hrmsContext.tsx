@@ -25,8 +25,8 @@ import {
   JobPosting,
   Candidate,
   CompanyAsset,
-  PerformanceGoal,
-  AppraisalReview,
+  KraTemplate,
+  KraAssignmentStatus,
   AppraisalCycle,
   AppraisalCycleStatus,
   EmployeeKraAssignment,
@@ -42,7 +42,7 @@ import {
   SelfAssessmentFormResponse,
 } from "../types/hrms";
 import { storage, STORAGE_KEYS } from "./storage";
-import { buildDynamicWorkflowSteps, getStatusForActiveStep } from "./appraisalEngine";
+import { getStatusForActiveStep } from "./appraisalEngine";
 import { apiRequest, getAuthToken } from "./apiClient";
 import { useAuth } from "./authContext";
 import { useToast } from "./toastContext";
@@ -233,19 +233,40 @@ interface HrmsContextType {
   jobs: JobPosting[];
   candidates: Candidate[];
   assets: CompanyAsset[];
-  performanceGoals: PerformanceGoal[];
-  appraisalReviews: AppraisalReview[];
+  kraTemplates: KraTemplate[];
   appraisalCycles: AppraisalCycle[];
   kraAssignments: EmployeeKraAssignment[];
   employeeAppraisals: EmployeeAppraisalRecord[];
 
   // Performance & Appraisal Module Actions
+  createKraTemplate: (template: Omit<KraTemplate, "id" | "createdAt" | "updatedAt">) => Promise<KraTemplate | null>;
+  updateKraTemplate: (id: string, updates: Partial<KraTemplate>) => Promise<KraTemplate | null>;
+  duplicateKraTemplate: (id: string) => Promise<KraTemplate | null>;
+  deleteKraTemplate: (id: string) => Promise<boolean>;
   createAppraisalCycle: (cycle: Omit<AppraisalCycle, "id" | "createdAt">) => AppraisalCycle;
-  updateCycleStatus: (cycleId: string, status: AppraisalCycleStatus) => void;
+  updateCycleStatus: (cycleId: string, status: AppraisalCycleStatus) => Promise<void>;
   assignEmployeeKra: (employeeId: string, cycleId: string, item: Omit<KraKpiItem, "id" | "assignedDate">) => void;
+  saveKraAssignment: (payload: {
+    employeeId: string;
+    cycleId: string;
+    items: KraKpiItem[];
+    status: KraAssignmentStatus;
+    templateId?: string | null;
+    effectiveFrom?: string | null;
+    effectiveTo?: string | null;
+  }) => Promise<boolean>;
+  reviseKraAssignment: (payload: {
+    employeeId: string;
+    cycleId: string;
+    items: KraKpiItem[];
+    reason: string;
+    publish?: boolean;
+  }) => Promise<boolean>;
+  acknowledgeKraAssignment: (cycleId: string) => Promise<boolean>;
+  clarifyKraAssignment: (cycleId: string, note: string) => Promise<boolean>;
   submitAppraisalStep: (recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">) => Promise<boolean>;
   saveSelfAssessmentDraft: (recordId: string, draft: SelfAssessmentFormResponse) => Promise<void>;
-  reopenSelfAssessment: (recordId: string, actorName: string) => Promise<void>;
+  reopenSelfAssessment: (recordId: string, actorName: string, reason?: string, targetStepOrder?: number) => Promise<boolean>;
   saveMeetingDetails: (recordId: string, details: Partial<AppraisalMeetingDetails> & { actorName?: string }) => Promise<boolean>;
   submitHrEvaluation: (recordId: string, evaluation: Omit<AppraisalHrEvaluation, "evaluatedAt">) => void;
   submitFinalDecision: (recordId: string, decision: Omit<AppraisalFinalDecision, "decidedAt">) => void;
@@ -309,9 +330,6 @@ interface HrmsContextType {
   addAsset: (asset: Omit<CompanyAsset, "id">) => CompanyAsset;
   allocateAsset: (assetId: string, employeeId: string, employeeName: string) => void;
   returnAsset: (assetId: string) => void;
-  addGoal: (goal: Omit<PerformanceGoal, "id">) => PerformanceGoal;
-  updateGoalProgress: (id: string, progress: number) => void;
-  submitAppraisalReview: (reviewId: string, managerRating: number, feedback: string) => void;
 
   // Dynamic Onboarding Engine State & Actions
   onboardingConfig: OnboardingConfig;
@@ -377,11 +395,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [jobs, setJobs] = useState<JobPosting[]>(() => storage.get<JobPosting[]>(STORAGE_KEYS.JOBS, []));
   const [candidates, setCandidates] = useState<Candidate[]>(() => storage.get<Candidate[]>(STORAGE_KEYS.CANDIDATES, []));
   const [assets, setAssets] = useState<CompanyAsset[]>(() => storage.get<CompanyAsset[]>(STORAGE_KEYS.ASSETS, []));
-  const [performanceGoals, setPerformanceGoals] = useState<PerformanceGoal[]>(() =>
-    storage.get<PerformanceGoal[]>(STORAGE_KEYS.GOALS, [])
-  );
-  const [appraisalReviews, setAppraisalReviews] = useState<AppraisalReview[]>(() =>
-    storage.get<AppraisalReview[]>(STORAGE_KEYS.APPRAISALS, [])
+  const [kraTemplates, setKraTemplates] = useState<KraTemplate[]>(() =>
+    storage.get<KraTemplate[]>("ga_hrms_kra_templates", [])
   );
 
   const [appraisalCycles, setAppraisalCycles] = useState<AppraisalCycle[]>(() =>
@@ -585,10 +600,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       try {
-        const [cycles, kras, records] = await Promise.all([
+        const [cycles, kras, records, templates] = await Promise.all([
           apiRequest<AppraisalCycle[]>("/appraisals/cycles"),
           apiRequest<EmployeeKraAssignment[]>("/appraisals/kra-assignments"),
           apiRequest<EmployeeAppraisalRecord[]>("/appraisals/records"),
+          apiRequest<KraTemplate[]>("/appraisals/templates"),
         ]);
         if (cancelled) return;
         setAppraisalCycles(cycles || []);
@@ -597,6 +613,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         storage.set("ga_hrms_kra_assignments", kras || []);
         setEmployeeAppraisals(records || []);
         storage.set("ga_hrms_employee_appraisals", records || []);
+        setKraTemplates(templates || []);
+        storage.set("ga_hrms_kra_templates", templates || []);
       } catch {
         // Backend offline or not yet migrated; keep localStorage/seed fallback
       } finally {
@@ -641,19 +659,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (assets.length > 0 && storage.get<CompanyAsset[]>(STORAGE_KEYS.ASSETS, []).length === 0) {
       storage.set(STORAGE_KEYS.ASSETS, assets);
     }
-    if (performanceGoals.length > 0 && storage.get<PerformanceGoal[]>(STORAGE_KEYS.GOALS, []).length === 0) {
-      storage.set(STORAGE_KEYS.GOALS, performanceGoals);
-    }
-    if (appraisalReviews.length > 0 && storage.get<AppraisalReview[]>(STORAGE_KEYS.APPRAISALS, []).length === 0) {
-      storage.set(STORAGE_KEYS.APPRAISALS, appraisalReviews);
-    }
     if (!storage.get<OnboardingConfig | null>(STORAGE_KEYS.ONBOARDING_CONFIG, null)) {
       storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, onboardingConfig);
     }
     if (storage.get<CandidateDossier[]>(STORAGE_KEYS.ONBOARDING_DOSSIERS, []).length === 0) {
       storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, onboardingDossiers);
     }
-  }, [jobs, candidates, assets, performanceGoals, appraisalReviews, onboardingConfig, onboardingDossiers]);
+  }, [jobs, candidates, assets, onboardingConfig, onboardingDossiers]);
 
   // Subscribe to storage changes
   useEffect(() => {
@@ -680,8 +692,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         case STORAGE_KEYS.JOBS: setJobs(value); break;
         case STORAGE_KEYS.CANDIDATES: setCandidates(value); break;
         case STORAGE_KEYS.ASSETS: setAssets(value); break;
-        case STORAGE_KEYS.GOALS: setPerformanceGoals(value); break;
-        case STORAGE_KEYS.APPRAISALS: setAppraisalReviews(value); break;
         case "*":
           // Storage cleared
           window.location.reload();
@@ -2042,52 +2052,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     recordAuditLog(`Asset Returned`, "SYSTEM", `Asset ${targetAsset?.assetTag} returned to IT Stock`, user || undefined);
   }, [assets, user, toast]);
 
-  // --- PERFORMANCE & OKRs ACTIONS ---
-  const addGoal = useCallback((goalData: Omit<PerformanceGoal, "id">): PerformanceGoal => {
-    const newGoal: PerformanceGoal = {
-      ...goalData,
-      id: `goal-${Date.now()}`,
-    };
-    const updated = [newGoal, ...performanceGoals];
-    storage.set(STORAGE_KEYS.GOALS, updated);
-    setPerformanceGoals(updated);
-    toast.success(`Objective / OKR "${newGoal.title}" created.`);
-    return newGoal;
-  }, [performanceGoals, toast]);
-
-  const updateGoalProgress = useCallback((id: string, progress: number) => {
-    const safeProgress = Math.min(100, Math.max(0, progress));
-    const updated = performanceGoals.map((g) => {
-      if (g.id === id) {
-        const status = safeProgress === 100 ? ("COMPLETED" as const) : safeProgress > 0 ? ("IN_PROGRESS" as const) : ("NOT_STARTED" as const);
-        return { ...g, progressPercent: safeProgress, status };
-      }
-      return g;
-    });
-    storage.set(STORAGE_KEYS.GOALS, updated);
-    setPerformanceGoals(updated);
-    toast.info(`Goal progress updated to ${safeProgress}%.`);
-  }, [performanceGoals, toast]);
-
-  const submitAppraisalReview = useCallback((reviewId: string, managerRating: number, feedback: string) => {
-    const updated = appraisalReviews.map((r) => {
-      if (r.id === reviewId) {
-        return {
-          ...r,
-          managerRating,
-          feedback,
-          status: "COMPLETED" as const,
-          submittedDate: new Date().toISOString().split("T")[0],
-        };
-      }
-      return r;
-    });
-    storage.set(STORAGE_KEYS.APPRAISALS, updated);
-    setAppraisalReviews(updated);
-    toast.success("Manager appraisal review successfully submitted.");
-    recordAuditLog(`Appraisal Review Submitted`, "EMPLOYEE", `Review ID: ${reviewId}, Rating: ${managerRating}★`, user || undefined);
-  }, [appraisalReviews, user, toast]);
-
   // --- DYNAMIC ONBOARDING ENGINE METHODS ---
   const getCandidateDossier = useCallback(
     (employeeId: string) => {
@@ -2639,6 +2603,78 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   // --- PERFORMANCE & DYNAMIC APPRAISAL MODULE ---
+  const createKraTemplate = useCallback(async (template: Omit<KraTemplate, "id" | "createdAt" | "updatedAt">): Promise<KraTemplate | null> => {
+    try {
+      const created = await apiRequest<KraTemplate>("/appraisals/templates", {
+        method: "POST",
+        body: JSON.stringify(template),
+      });
+      setKraTemplates((prev) => {
+        const next = [created, ...prev];
+        storage.set("ga_hrms_kra_templates", next);
+        return next;
+      });
+      toast?.success(`KRA template "${created.name}" created.`);
+      return created;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to create KRA template.");
+      return null;
+    }
+  }, [toast]);
+
+  const updateKraTemplate = useCallback(async (id: string, updates: Partial<KraTemplate>): Promise<KraTemplate | null> => {
+    try {
+      const updated = await apiRequest<KraTemplate>(`/appraisals/templates/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(updates),
+      });
+      setKraTemplates((prev) => {
+        const next = prev.map((t) => (t.id === id ? updated : t));
+        storage.set("ga_hrms_kra_templates", next);
+        return next;
+      });
+      toast?.success(`KRA template "${updated.name}" updated.`);
+      return updated;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to update KRA template.");
+      return null;
+    }
+  }, [toast]);
+
+  const duplicateKraTemplate = useCallback(async (id: string): Promise<KraTemplate | null> => {
+    try {
+      const copy = await apiRequest<KraTemplate>(`/appraisals/templates/${id}/duplicate`, {
+        method: "POST",
+      });
+      setKraTemplates((prev) => {
+        const next = [copy, ...prev];
+        storage.set("ga_hrms_kra_templates", next);
+        return next;
+      });
+      toast?.success(`Duplicated template as "${copy.name}".`);
+      return copy;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to duplicate KRA template.");
+      return null;
+    }
+  }, [toast]);
+
+  const deleteKraTemplate = useCallback(async (id: string): Promise<boolean> => {
+    try {
+      await apiRequest(`/appraisals/templates/${id}`, { method: "DELETE" });
+      setKraTemplates((prev) => {
+        const next = prev.filter((t) => t.id !== id);
+        storage.set("ga_hrms_kra_templates", next);
+        return next;
+      });
+      toast?.success("KRA template deleted.");
+      return true;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to delete KRA template.");
+      return false;
+    }
+  }, [toast]);
+
   const createAppraisalCycle = useCallback((cycle: Omit<AppraisalCycle, "id" | "createdAt">) => {
     const newCycle: AppraisalCycle = {
       ...cycle,
@@ -2646,46 +2682,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       createdAt: new Date().toISOString().split("T")[0],
     };
 
-    const eligible = employees.filter((e) => {
-      if (e.status !== "ACTIVE") return false;
-      if (cycle.eligibleDepartmentIds.length > 0 && !cycle.eligibleDepartmentIds.includes(e.departmentId)) return false;
-      if (cycle.eligibleBranchIds.length > 0 && !cycle.eligibleBranchIds.includes(e.branchId)) return false;
-      return true;
-    });
-
-    const buildRecordsForCycle = (cycleId: string): EmployeeAppraisalRecord[] =>
-      eligible.map((emp) => {
-        const steps = buildDynamicWorkflowSteps(emp, employees);
-        const desig = designations.find((d) => d.id === emp.designationId);
-        return {
-          id: `apr-${cycleId}-${emp.id}`,
-          cycleId,
-          employeeId: emp.id,
-          employeeName: `${emp.firstName} ${emp.lastName}`,
-          departmentId: emp.departmentId,
-          designationTitle: desig?.title || "Team Member",
-          status: cycle.status === "ACTIVE" ? "SELF_ASSESSMENT_PENDING" : "NOT_STARTED",
-          workflowSteps: steps,
-          assessments: [],
-          auditLogs: [
-            {
-              id: `aud-${Date.now()}-${emp.id}`,
-              action: "Appraisal Record Initialized",
-              actorName: "System",
-              timestamp: new Date().toISOString(),
-            },
-          ],
-        };
-      });
-
-    const localRecords = buildRecordsForCycle(newCycle.id);
     const updatedCycles = [newCycle, ...appraisalCycles];
-    const updatedRecords = [...localRecords, ...employeeAppraisals];
     setAppraisalCycles(updatedCycles);
     storage.set("ga_hrms_appraisal_cycles", updatedCycles);
-    setEmployeeAppraisals(updatedRecords);
-    storage.set("ga_hrms_employee_appraisals", updatedRecords);
-    toast?.success(`Appraisal cycle "${newCycle.name}" created with ${localRecords.length} employees.`);
 
     void (async () => {
       try {
@@ -2693,42 +2692,137 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           method: "POST",
           body: JSON.stringify(cycle),
         });
-        const backendRecords = await Promise.all(
-          buildRecordsForCycle(createdCycle.id).map((rec) =>
-            apiRequest<EmployeeAppraisalRecord>("/appraisals/records", {
-              method: "POST",
-              body: JSON.stringify(rec),
-            })
-          )
-        );
+        const records = await apiRequest<EmployeeAppraisalRecord[]>("/appraisals/records");
         setAppraisalCycles((prev) => {
           const next = [createdCycle, ...prev.filter((c) => c.id !== newCycle.id && c.id !== createdCycle.id)];
           storage.set("ga_hrms_appraisal_cycles", next);
           return next;
         });
-        setEmployeeAppraisals((prev) => {
-          const next = [...backendRecords, ...prev.filter((r) => r.cycleId !== newCycle.id && r.cycleId !== createdCycle.id)];
-          storage.set("ga_hrms_employee_appraisals", next);
-          return next;
-        });
-      } catch {
-        // Keep local fallback when backend is unavailable
+        setEmployeeAppraisals(records || []);
+        storage.set("ga_hrms_employee_appraisals", records || []);
+        toast?.success(`Appraisal cycle "${createdCycle.name}" created.`);
+      } catch (err: any) {
+        toast?.error(err?.message || "Failed to create appraisal cycle on server.");
       }
     })();
 
     return newCycle;
-  }, [appraisalCycles, employees, designations, employeeAppraisals, toast]);
-
-  const updateCycleStatus = useCallback((cycleId: string, status: AppraisalCycleStatus) => {
-    const updated = appraisalCycles.map((c) => (c.id === cycleId ? { ...c, status } : c));
-    setAppraisalCycles(updated);
-    storage.set("ga_hrms_appraisal_cycles", updated);
-    toast?.success(`Cycle status updated to ${status}`);
-    void apiRequest(`/appraisals/cycles/${cycleId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    }).catch(() => {});
   }, [appraisalCycles, toast]);
+
+  const updateCycleStatus = useCallback(async (cycleId: string, status: AppraisalCycleStatus): Promise<void> => {
+    try {
+      const updatedCycle = await apiRequest<AppraisalCycle>(`/appraisals/cycles/${cycleId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setAppraisalCycles((prev) => {
+        const next = prev.map((c) => (c.id === cycleId ? updatedCycle : c));
+        storage.set("ga_hrms_appraisal_cycles", next);
+        return next;
+      });
+      if (status === "ACTIVE") {
+        const records = await apiRequest<EmployeeAppraisalRecord[]>("/appraisals/records");
+        setEmployeeAppraisals(records || []);
+        storage.set("ga_hrms_employee_appraisals", records || []);
+      }
+      toast?.success(`Cycle status updated to ${status}.`);
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to update cycle status.");
+    }
+  }, [toast]);
+
+  const saveKraAssignment = useCallback(async (payload: {
+    employeeId: string;
+    cycleId: string;
+    items: KraKpiItem[];
+    status: KraAssignmentStatus;
+    templateId?: string | null;
+    effectiveFrom?: string | null;
+    effectiveTo?: string | null;
+  }): Promise<boolean> => {
+    try {
+      const saved = await apiRequest<EmployeeKraAssignment>("/appraisals/kra-assignments", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      setKraAssignments((prev) => {
+        const exists = prev.some((k) => k.id === saved.id || (k.employeeId === saved.employeeId && k.cycleId === saved.cycleId));
+        const next = exists
+          ? prev.map((k) => (k.id === saved.id || (k.employeeId === saved.employeeId && k.cycleId === saved.cycleId) ? saved : k))
+          : [saved, ...prev];
+        storage.set("ga_hrms_kra_assignments", next);
+        return next;
+      });
+      toast?.success(payload.status === "PUBLISHED" ? "KRA assignment published." : "KRA draft saved.");
+      return true;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to save KRA assignment.");
+      return false;
+    }
+  }, [toast]);
+
+  const reviseKraAssignment = useCallback(async (payload: {
+    employeeId: string;
+    cycleId: string;
+    items: KraKpiItem[];
+    reason: string;
+    publish?: boolean;
+  }): Promise<boolean> => {
+    try {
+      const revised = await apiRequest<EmployeeKraAssignment>("/appraisals/kra-assignments/revise", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setKraAssignments((prev) => {
+        const next = prev.map((k) => (k.id === revised.id ? revised : k));
+        storage.set("ga_hrms_kra_assignments", next);
+        return next;
+      });
+      toast?.success(`KRA revised to v${revised.version || 2}.`);
+      return true;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to revise KRA assignment.");
+      return false;
+    }
+  }, [toast]);
+
+  const acknowledgeKraAssignment = useCallback(async (cycleId: string): Promise<boolean> => {
+    try {
+      const updated = await apiRequest<EmployeeKraAssignment>("/appraisals/kra-assignments/acknowledge", {
+        method: "POST",
+        body: JSON.stringify({ cycleId }),
+      });
+      setKraAssignments((prev) => {
+        const next = prev.map((k) => (k.id === updated.id ? updated : k));
+        storage.set("ga_hrms_kra_assignments", next);
+        return next;
+      });
+      toast?.success("KRA objectives acknowledged and locked.");
+      return true;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to acknowledge KRA.");
+      return false;
+    }
+  }, [toast]);
+
+  const clarifyKraAssignment = useCallback(async (cycleId: string, note: string): Promise<boolean> => {
+    try {
+      const updated = await apiRequest<EmployeeKraAssignment>("/appraisals/kra-assignments/clarify", {
+        method: "POST",
+        body: JSON.stringify({ cycleId, note }),
+      });
+      setKraAssignments((prev) => {
+        const next = prev.map((k) => (k.id === updated.id ? updated : k));
+        storage.set("ga_hrms_kra_assignments", next);
+        return next;
+      });
+      toast?.success("Clarification request sent to your reporting manager & HR.");
+      return true;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to submit clarification request.");
+      return false;
+    }
+  }, [toast]);
 
   const assignEmployeeKra = useCallback((employeeId: string, cycleId: string, item: Omit<KraKpiItem, "id" | "assignedDate">) => {
     const newItem: KraKpiItem = {
@@ -2738,19 +2832,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     const existing = kraAssignments.find((k) => k.employeeId === employeeId && k.cycleId === cycleId);
     const nextItems = existing ? [...existing.items, newItem] : [newItem];
-    const updated = existing
-      ? kraAssignments.map((k) =>
-          k.id === existing.id ? { ...k, items: nextItems } : k
-        )
-      : [...kraAssignments, { id: `kra-assign-${Date.now()}`, employeeId, cycleId, items: nextItems }];
-    setKraAssignments(updated);
-    storage.set("ga_hrms_kra_assignments", updated);
-    toast?.success(`KRA "${item.kraTitle}" assigned.`);
-    void apiRequest("/appraisals/kra-assignments", {
-      method: "PUT",
-      body: JSON.stringify({ employeeId, cycleId, items: nextItems }),
-    }).catch(() => {});
-  }, [kraAssignments, toast]);
+    void saveKraAssignment({
+      employeeId,
+      cycleId,
+      items: nextItems,
+      status: "DRAFT",
+    });
+  }, [kraAssignments, saveKraAssignment]);
 
   const submitAppraisalStep = useCallback(async (recordId: string, assessment: Omit<AppraisalAssessment, "id" | "submittedAt">): Promise<boolean> => {
     try {
@@ -2843,46 +2931,24 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     toast?.success("Self-assessment draft saved.");
   }, [employeeAppraisals, toast]);
 
-  const reopenSelfAssessment = useCallback(async (recordId: string, actorName: string): Promise<void> => {
-    const now = new Date().toISOString();
-    let patchedPayload: Partial<EmployeeAppraisalRecord> | null = null;
-    const updated = employeeAppraisals.map((rec) => {
-      if (rec.id !== recordId) return rec;
-      const existingSelf = rec.assessments.find((a) => a.stageRole === "EMPLOYEE");
-      const updatedSteps = rec.workflowSteps.map((s) => {
-        if (s.stepOrder === 1) return { ...s, status: "ACTIVE" as const, submittedAt: undefined };
-        return { ...s, status: "PENDING" as const };
+  const reopenSelfAssessment = useCallback(async (recordId: string, _actorName: string, reason = "Reopened for authorized correction", targetStepOrder = 1): Promise<boolean> => {
+    try {
+      const updated = await apiRequest<EmployeeAppraisalRecord>(`/appraisals/records/${recordId}/reopen`, {
+        method: "POST",
+        body: JSON.stringify({ reason, targetStepOrder }),
       });
-      const nextRec: EmployeeAppraisalRecord = {
-        ...rec,
-        status: "SELF_ASSESSMENT_PENDING" as const,
-        workflowSteps: updatedSteps,
-        assessments: rec.assessments.filter((a) => a.stageRole !== "EMPLOYEE"),
-        selfAssessmentDraft: existingSelf?.selfAssessmentData || rec.selfAssessmentDraft,
-        auditLogs: [
-          ...rec.auditLogs,
-          { id: `aud-${Date.now()}`, action: "Self-Assessment Reopened", actorName, timestamp: now },
-        ],
-      };
-      patchedPayload = {
-        status: nextRec.status,
-        workflowSteps: nextRec.workflowSteps,
-        assessments: nextRec.assessments,
-        selfAssessmentDraft: nextRec.selfAssessmentDraft,
-        auditLogs: nextRec.auditLogs,
-      };
-      return nextRec;
-    });
-    setEmployeeAppraisals(updated);
-    storage.set("ga_hrms_employee_appraisals", updated);
-    if (patchedPayload) {
-      await apiRequest(`/appraisals/records/${recordId}`, {
-        method: "PATCH",
-        body: JSON.stringify(patchedPayload),
-      }).catch(() => {});
+      setEmployeeAppraisals((prev) => {
+        const next = prev.map((r) => (r.id === recordId ? updated : r));
+        storage.set("ga_hrms_employee_appraisals", next);
+        return next;
+      });
+      toast?.success("Assessment reopened successfully.");
+      return true;
+    } catch (err: any) {
+      toast?.error(err?.message || "Failed to reopen assessment.");
+      return false;
     }
-    toast?.success("Self-assessment reopened for employee editing.");
-  }, [employeeAppraisals, toast]);
+  }, [toast]);
 
   const saveMeetingDetails = useCallback(async (recordId: string, details: Partial<AppraisalMeetingDetails> & { actorName?: string }): Promise<boolean> => {
     try {
@@ -3078,14 +3144,21 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       jobs,
       candidates,
       assets,
-      performanceGoals,
-      appraisalReviews,
+      kraTemplates,
       appraisalCycles,
       kraAssignments,
       employeeAppraisals,
+      createKraTemplate,
+      updateKraTemplate,
+      duplicateKraTemplate,
+      deleteKraTemplate,
       createAppraisalCycle,
       updateCycleStatus,
       assignEmployeeKra,
+      saveKraAssignment,
+      reviseKraAssignment,
+      acknowledgeKraAssignment,
+      clarifyKraAssignment,
       submitAppraisalStep,
       saveSelfAssessmentDraft,
       reopenSelfAssessment,
@@ -3149,9 +3222,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addAsset,
       allocateAsset,
       returnAsset,
-      addGoal,
-      updateGoalProgress,
-      submitAppraisalReview,
     }),
     [
       company,
@@ -3177,14 +3247,21 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       jobs,
       candidates,
       assets,
-      performanceGoals,
-      appraisalReviews,
+      kraTemplates,
       appraisalCycles,
       kraAssignments,
       employeeAppraisals,
+      createKraTemplate,
+      updateKraTemplate,
+      duplicateKraTemplate,
+      deleteKraTemplate,
       createAppraisalCycle,
       updateCycleStatus,
       assignEmployeeKra,
+      saveKraAssignment,
+      reviseKraAssignment,
+      acknowledgeKraAssignment,
+      clarifyKraAssignment,
       submitAppraisalStep,
       saveSelfAssessmentDraft,
       reopenSelfAssessment,
@@ -3248,9 +3325,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addAsset,
       allocateAsset,
       returnAsset,
-      addGoal,
-      updateGoalProgress,
-      submitAppraisalReview,
     ]
   );
 

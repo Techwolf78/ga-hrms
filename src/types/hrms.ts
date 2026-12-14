@@ -726,6 +726,34 @@ export interface AppraisalCycle {
   createdAt: string;
 }
 
+export type KraTemplateScope = 'ORGANIZATION' | 'DEPARTMENT' | 'DESIGNATION';
+
+export type KraTemplateStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+
+export type KraAssignmentStatus = 'DRAFT' | 'PUBLISHED' | 'ACKNOWLEDGED' | 'LOCKED';
+
+export interface KraTemplateItem {
+  id: string;
+  kraTitle: string;
+  kpiDescription: string;
+  targetMetric: string;
+  weightage: number;
+}
+
+export interface KraTemplate {
+  id: string;
+  name: string;
+  description: string;
+  scope: KraTemplateScope;
+  departmentId?: string | null;
+  designationId?: string | null;
+  status: KraTemplateStatus;
+  items: KraTemplateItem[];
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface KraKpiItem {
   id: string;
   kraTitle: string;
@@ -736,11 +764,31 @@ export interface KraKpiItem {
   assignedDate: string;
 }
 
+export interface KraAssignmentHistoryEntry {
+  version: number;
+  status: KraAssignmentStatus;
+  items: KraKpiItem[];
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  acknowledgedAt?: string | null;
+  archivedAt: string;
+  reason?: string;
+  revisedBy?: string;
+}
+
 export interface EmployeeKraAssignment {
   id: string;
   employeeId: string;
   cycleId: string;
+  version?: number;
+  status?: KraAssignmentStatus;
+  templateId?: string | null;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  acknowledgedAt?: string | null;
+  clarificationNote?: string | null;
   items: KraKpiItem[];
+  history?: KraAssignmentHistoryEntry[];
 }
 
 export type AppraisalStageRole = 'EMPLOYEE' | 'MANAGER' | 'HR' | 'MANAGEMENT';
@@ -879,6 +927,12 @@ export interface EmployeeAppraisalRecord {
   departmentId: string;
   designationTitle: string;
   status: AppraisalWorkflowStatus;
+  kraSnapshot?: {
+    version: number;
+    status: KraAssignmentStatus;
+    items: KraKpiItem[];
+    snapshottedAt: string;
+  };
   workflowSteps: AppraisalWorkflowStep[];
   assessments: AppraisalAssessment[];
   selfAssessmentDraft?: SelfAssessmentFormResponse;
