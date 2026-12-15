@@ -14,6 +14,7 @@ import {
   Send,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
@@ -21,6 +22,8 @@ import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Ca
 
 export function SettingsPage() {
   const { settings, updateSettings, resetAllData } = useHrms();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const toast = useToast();
 
   const [companyName, setCompanyName] = useState(settings.companyName || "");
@@ -44,6 +47,7 @@ export function SettingsPage() {
   const [esicEnabled, setEsicEnabled] = useState(settings.esicEnabled ?? true);
   const [ptEnabled, setPtEnabled] = useState(settings.ptEnabled ?? true);
   const [compactMode, setCompactMode] = useState(settings.compactMode ?? false);
+  const [allowWebPunchIn, setAllowWebPunchIn] = useState(settings.allowWebPunchIn ?? false);
   const [isSaved, setIsSaved] = useState(false);
 
   const handleSave = () => {
@@ -65,6 +69,7 @@ export function SettingsPage() {
       esicEnabled,
       ptEnabled,
       compactMode,
+      allowWebPunchIn,
     });
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2500);
@@ -183,6 +188,30 @@ export function SettingsPage() {
                 onChange={(e) => setGracePeriod(Number(e.target.value))}
                 helperText="Buffer after scheduled shift start before marking employee as late."
               />
+
+              {isSuperAdmin && (
+                <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">Allow Web Punch In</p>
+                    <p className="text-xs text-gray-500">
+                      When disabled, employees can only mark attendance via biometric devices or regularization.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAllowWebPunchIn(!allowWebPunchIn)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                      allowWebPunchIn ? "bg-[#A3E635]" : "bg-gray-200"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        allowWebPunchIn ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
             </CardContent>
           </Card>
 

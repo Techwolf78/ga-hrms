@@ -443,6 +443,7 @@ export interface CompanySettings {
   ptEnabled: boolean;
   theme: 'light' | 'dark' | 'system';
   compactMode: boolean;
+  allowWebPunchIn?: boolean;
 }
 
 // ----------------------------------------------------

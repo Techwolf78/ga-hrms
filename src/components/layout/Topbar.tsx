@@ -188,7 +188,7 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
       {/* Right: Quick Punch, Role Switcher, Notifications, User Menu */}
       <div className="flex items-center gap-2.5 shrink-0">
         {/* Quick Punch-In / Punch-Out Widget */}
-        {user?.employeeId && (
+        {user?.employeeId && settings?.allowWebPunchIn && (
           <button
             onClick={handlePunchToggle}
             className={cn(

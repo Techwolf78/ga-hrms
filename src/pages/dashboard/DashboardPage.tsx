@@ -33,7 +33,10 @@ import {
 } from "recharts";
 import { useAuth } from "../../lib/authContext";
 import { useHrms } from "../../lib/hrmsContext";
-import { getApplicableHolidaysForEmployee, getUpcomingHolidays } from "../../lib/holidayUtils";
+import {
+  getApplicableHolidaysForEmployee,
+  getUpcomingHolidays,
+} from "../../lib/holidayUtils";
 import { Button } from "../../components/ui/Button";
 import {
   Card,
@@ -179,29 +182,43 @@ export function DashboardPage({
     (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId,
   );
 
+  const currentEmpId = user?.employeeId || currentUserEmployee?.id;
   const todayStr = new Date().toLocaleDateString("en-CA");
   const userTodayAttendance = attendance.find(
-    (a) =>
-      a.employeeId === (user?.employeeId || currentUserEmployee?.id) &&
-      a.date === todayStr,
+    (a) => currentEmpId && a.employeeId === currentEmpId && a.date === todayStr,
   );
   const isPunchedIn =
     !!userTodayAttendance?.firstIn && !userTodayAttendance?.lastOut;
 
   // Employee scope
-  const myLeaves = leaveRequests.filter(
-    (l) =>
-      l.employeeId ===
-      (user?.employeeId || currentUserEmployee?.id || "EMP-1004"),
-  );
-  const myRecentAttendance = attendance
-    .filter(
-      (a) =>
-        a.employeeId ===
-        (user?.employeeId || currentUserEmployee?.id || "EMP-1004"),
-    )
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 5);
+  const myLeaves = currentEmpId
+    ? leaveRequests.filter((l) => l.employeeId === currentEmpId)
+    : [];
+  const myRegularizations = currentEmpId
+    ? regularizations.filter((r) => r.employeeId === currentEmpId)
+    : [];
+  const myRecentAttendance = currentEmpId
+    ? attendance
+        .filter((a) => a.employeeId === currentEmpId)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 5)
+    : [];
+  const currentMonthPrefix = todayStr.slice(0, 7);
+  const myMonthAttendance = currentEmpId
+    ? attendance.filter(
+        (a) =>
+          a.employeeId === currentEmpId &&
+          a.date.startsWith(currentMonthPrefix),
+      )
+    : [];
+  const myMonthPresentCount = myMonthAttendance.filter(
+    (a) =>
+      a.status === "PRESENT" || a.status === "LATE" || a.status === "HALF_DAY",
+  ).length;
+  const approvedLeaveCount = myLeaves.filter(
+    (l) => l.status === "APPROVED",
+  ).length;
+  const remainingLeaveBalance = Math.max(0, 14 - approvedLeaveCount);
 
   // Manager scope
   const myTeamEmployees = employees.filter((e) => {
@@ -269,8 +286,17 @@ export function DashboardPage({
     ? teamPendingLeaves.length + teamPendingRegs.length
     : pendingLeaves.length + pendingRegs.length;
 
-  const latestPayroll = payroll.filter((p) => p.month === "2026-10");
+  const latestPayrollMonth =
+    payroll.length > 0
+      ? [...payroll].sort((a, b) => b.month.localeCompare(a.month))[0].month
+      : "";
+  const latestPayroll = latestPayrollMonth
+    ? payroll.filter((p) => p.month === latestPayrollMonth)
+    : [];
   const totalDisbursed = latestPayroll.reduce((sum, p) => sum + p.netSalary, 0);
+  const activeEmployeesCount = employees.filter(
+    (e) => e.status === "ACTIVE" || !e.status,
+  ).length;
 
   const uniqueDates = Array.from(new Set(attendance.map((a) => a.date)))
     .filter((d) => d <= todayStr)
@@ -278,14 +304,33 @@ export function DashboardPage({
   const [trendRange, setTrendRange] = React.useState<7 | 15 | 30>(7);
   const lastNDates = uniqueDates.slice(-trendRange);
 
-  const last7DaysAttendance = (lastNDates.length > 0 ? lastNDates : [todayStr]).map((dateStr) => {
+  const last7DaysAttendance = (
+    lastNDates.length > 0 ? lastNDates : [todayStr]
+  ).map((dateStr) => {
     const dayRecords = attendance.filter((a) => a.date === dateStr);
     const dayPresent = dayRecords.filter(
-      (a) => a.status === "PRESENT" || a.status === "LATE" || a.status === "HALF_DAY"
+      (a) =>
+        a.status === "PRESENT" ||
+        a.status === "LATE" ||
+        a.status === "HALF_DAY",
     ).length;
-    const rate = totalEmployees > 0 ? Math.round((dayPresent / totalEmployees) * 100) : 0;
+    const rate =
+      totalEmployees > 0 ? Math.round((dayPresent / totalEmployees) * 100) : 0;
     const [, m, d] = dateStr.split("-");
-    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthNames = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
     const label = `${Number(d)} ${monthNames[Number(m) - 1] || m}`;
     return {
       day: label,
@@ -454,6 +499,17 @@ export function DashboardPage({
         <div className="flex items-center gap-2.5 flex-wrap">
           {isSuperAdmin && (
             <>
+              {onOpenApplyLeave && (
+                <Button
+                  onClick={onOpenApplyLeave}
+                  variant="outline"
+                  size="md"
+                  className={OUTLINE_PILL}
+                  leftIcon={<CalendarPlus className="w-4 h-4 text-[#111312]" />}
+                >
+                  Apply Leave
+                </Button>
+              )}
               <Button
                 onClick={() => navigate("/admin/users-roles")}
                 variant="outline"
@@ -538,31 +594,6 @@ export function DashboardPage({
 
           {isEmployee && (
             <>
-              {user?.employeeId && (
-                <Button
-                  onClick={() =>
-                    punchAttendance(
-                      user.employeeId!,
-                      isPunchedIn ? "OUT" : "IN",
-                    )
-                  }
-                  variant="outline"
-                  size="md"
-                  className={OUTLINE_PILL}
-                  leftIcon={<Clock className="w-4 h-4 text-[#111312]" />}
-                >
-                  {isPunchedIn ? "Punch Out" : "Punch In"}
-                </Button>
-              )}
-              <Button
-                onClick={() => navigate("/payroll/payslips")}
-                variant="outline"
-                size="md"
-                className={OUTLINE_PILL}
-                leftIcon={<WalletCards className="w-4 h-4 text-[#111312]" />}
-              >
-                My Payslips
-              </Button>
               {onOpenApplyLeave && (
                 <Button
                   onClick={onOpenApplyLeave}
@@ -592,8 +623,11 @@ export function DashboardPage({
               label="Total Workforce"
               value={totalEmployees}
               icon={<Users className="w-5 h-5" />}
-              trend={{ value: "+4.2%", isPositive: true, label: "vs last mo" }}
-              subtitle="Pune HQ + 4 branches"
+              trend={{
+                value: `${activeEmployeesCount} active`,
+                isPositive: true,
+              }}
+              subtitle={`${departments.length} departments`}
               onClick={() => navigate("/people/employees")}
             />
             <BentoKpi
@@ -622,7 +656,10 @@ export function DashboardPage({
               label={isSuperAdmin ? "Payroll Disbursed" : "Monthly Payroll"}
               value={formatCompactINR(totalDisbursed)}
               icon={<WalletCards className="w-5 h-5" />}
-              trend={{ value: "Oct locked", isPositive: true }}
+              trend={{
+                value: latestPayrollMonth || "No runs",
+                isPositive: latestPayroll.length > 0,
+              }}
               subtitle={`${latestPayroll.length} payslips`}
               onClick={() => navigate("/payroll/dashboard")}
             />
@@ -703,22 +740,25 @@ export function DashboardPage({
             />
             <BentoKpi
               label="Leave Balance"
-              value="14 Days"
+              value={`${remainingLeaveBalance} Days`}
               icon={<CalendarCheck2 className="w-5 h-5" />}
-              trend={{ value: "CL + PL", isPositive: true }}
+              trend={{
+                value: `${approvedLeaveCount} used`,
+                isPositive: remainingLeaveBalance > 0,
+              }}
               subtitle={`${myLeaves.filter((l) => l.status === "PENDING").length} pending`}
               onClick={() => navigate("/leave/overview")}
             />
             <BentoKpi
-              label="Latest Net Pay"
-              value={formatCompactINR(
-                payroll.find((p) => p.employeeId === currentUserEmployee?.id)
-                  ?.netSalary || 85000,
-              )}
-              icon={<WalletCards className="w-5 h-5" />}
-              trend={{ value: "Oct 2026", isPositive: true }}
-              subtitle="Credited"
-              onClick={() => navigate("/payroll/payslips")}
+              label="Monthly Attendance"
+              value={`${myMonthPresentCount} Days`}
+              icon={<CheckCircle2 className="w-5 h-5" />}
+              trend={{
+                value: `${myMonthAttendance.length} logged`,
+                isPositive: myMonthPresentCount > 0,
+              }}
+              subtitle="This month"
+              onClick={() => navigate("/time/attendance")}
             />
             <BentoKpi
               label="Department"
@@ -758,7 +798,8 @@ export function DashboardPage({
                       {trendRange}-Day Attendance Trend
                     </CardTitle>
                     <p className="text-xs text-[#68707D] mt-0.5">
-                      Daily workforce turnout % across the last {trendRange} recorded days
+                      Daily workforce turnout % across the last {trendRange}{" "}
+                      recorded days
                     </p>
                   </div>
                   <div className="flex items-center gap-3 flex-wrap">
@@ -828,7 +869,10 @@ export function DashboardPage({
                           tickFormatter={(v) => `${v}%`}
                         />
                         <Tooltip
-                          formatter={(value: number) => [`${value}%`, "Turnout"]}
+                          formatter={(value: number) => [
+                            `${value}%`,
+                            "Turnout",
+                          ]}
                           contentStyle={{
                             borderRadius: "16px",
                             border: "1px solid #E6E8EC",
@@ -858,7 +902,8 @@ export function DashboardPage({
                       My Team Roster Today
                     </CardTitle>
                     <p className="text-xs text-[#68707D] mt-0.5">
-                      Live attendance status for your {myTeamEmployees.length} direct reports
+                      Live attendance status for your {myTeamEmployees.length}{" "}
+                      direct reports
                     </p>
                   </div>
                   <button
@@ -870,15 +915,22 @@ export function DashboardPage({
                 </CardHeader>
                 <CardContent className="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {myTeamEmployees.slice(0, 6).map((member) => {
-                    const att = teamTodayAttendance.find((a) => a.employeeId === member.id);
+                    const att = teamTodayAttendance.find(
+                      (a) => a.employeeId === member.id,
+                    );
                     const statusLabel = att?.firstIn
                       ? `In ${att.firstIn}`
                       : att?.status || "Not In";
-                    const isIn = att?.status === "PRESENT" || att?.status === "LATE" || att?.status === "HALF_DAY";
+                    const isIn =
+                      att?.status === "PRESENT" ||
+                      att?.status === "LATE" ||
+                      att?.status === "HALF_DAY";
                     return (
                       <div
                         key={member.id}
-                        onClick={() => navigate(`/people/employees/${member.id}`)}
+                        onClick={() =>
+                          navigate(`/people/employees/${member.id}`)
+                        }
                         className="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#F7F8FA] border border-[#E6E8EC] hover:border-[#A3E635]/60 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -892,7 +944,8 @@ export function DashboardPage({
                               {member.firstName} {member.lastName}
                             </p>
                             <p className="text-[11px] text-[#68707D] truncate">
-                              {member.workMode || "ON_SITE"} · {member.employeeCode}
+                              {member.workMode || "ON_SITE"} ·{" "}
+                              {member.employeeCode}
                             </p>
                           </div>
                         </div>
@@ -906,79 +959,91 @@ export function DashboardPage({
               </Card>
             )}
 
-            <Card className={CARD_SURFACE}>
-              <CardHeader className="border-b border-[#F0F2F5]">
-                <div>
-                  <CardTitle className="text-[#111312]">
-                    Department Headcount Distribution
-                  </CardTitle>
-                  <p className="text-xs text-[#68707D] mt-0.5">
-                    Staffing levels across active operational units
-                  </p>
-                </div>
-                <button
-                  onClick={() => navigate("/people/departments")}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#111312] hover:text-[#3F6212] transition-colors"
-                >
-                  View Depts <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </CardHeader>
-              <CardContent className="pt-4">
-                <div className="h-52 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={departmentData}
-                      layout="vertical"
-                      margin={{ top: 0, right: 16, left: -10, bottom: 0 }}
-                    >
-                      <XAxis
-                        type="number"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: "#68707D", fontSize: 12 }}
-                      />
-                      <YAxis
-                        dataKey="name"
-                        type="category"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{
-                          fill: "#111312",
-                          fontSize: 12,
-                          fontWeight: 600,
-                        }}
-                      />
-                      <Tooltip
-                        cursor={{ fill: "#F7F8FA" }}
-                        contentStyle={{
-                          borderRadius: "16px",
-                          border: "1px solid #E6E8EC",
-                          boxShadow: "0 8px 24px rgba(17,19,18,0.08)",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Bar
-                        dataKey="employees"
-                        fill="#111312"
-                        radius={[0, 10, 10, 0]}
-                        barSize={18}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
+            {isSuperOrHr && (
+              <Card className={CARD_SURFACE}>
+                <CardHeader className="border-b border-[#F0F2F5]">
+                  <div>
+                    <CardTitle className="text-[#111312]">
+                      Department Headcount Distribution
+                    </CardTitle>
+                    <p className="text-xs text-[#68707D] mt-0.5">
+                      Staffing levels across active operational units
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => navigate("/people/departments")}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#111312] hover:text-[#3F6212] transition-colors"
+                  >
+                    View Depts <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </CardHeader>
+                <CardContent className="pt-4">
+                  <div className="h-52 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={departmentData}
+                        layout="vertical"
+                        margin={{ top: 0, right: 16, left: -10, bottom: 0 }}
+                      >
+                        <XAxis
+                          type="number"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fill: "#68707D", fontSize: 12 }}
+                        />
+                        <YAxis
+                          dataKey="name"
+                          type="category"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{
+                            fill: "#111312",
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "#F7F8FA" }}
+                          contentStyle={{
+                            borderRadius: "16px",
+                            border: "1px solid #E6E8EC",
+                            boxShadow: "0 8px 24px rgba(17,19,18,0.08)",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Bar
+                          dataKey="employees"
+                          fill="#111312"
+                          radius={[0, 10, 10, 0]}
+                          barSize={18}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* HRMS Quick Operations Strip (light outer container, dark inner cards) */}
             {(isSuperOrHr || isManager) && (
               <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 border border-[#E6E8EC] shadow-[0_2px_16px_rgba(17,19,18,0.03)]">
                 <div className="flex items-center justify-between mb-3.5">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#111312]">Operations Command</h3>
-                    <p className="text-[11px] text-[#68707D]">Jump directly to active HR workflows</p>
+                    <h3 className="text-sm font-semibold text-[#111312]">
+                      Operations Command
+                    </h3>
+                    <p className="text-[11px] text-[#68707D]">
+                      Jump directly to active HR workflows
+                    </p>
                   </div>
                   <button
-                    onClick={() => navigate(isManager ? "/time/regularization" : "/admin/audit-logs")}
+                    onClick={() =>
+                      navigate(
+                        isManager
+                          ? "/time/regularization"
+                          : "/admin/audit-logs",
+                      )
+                    }
                     className="px-3 py-1 rounded-full bg-[#F7F8FA] border border-[#E6E8EC] text-[11px] font-medium text-[#111312] hover:border-[#A3E635] transition-colors"
                   >
                     {isManager ? "Punch Approvals ›" : "Audit Trail ›"}
@@ -1040,19 +1105,27 @@ export function DashboardPage({
                         "rounded-2xl p-3.5 border cursor-pointer transition-all flex flex-col justify-between group",
                         op.highlight
                           ? "bg-gradient-to-b from-[#1E2712] to-[#0D0F0E] border-[#A3E635]/50 hover:border-[#A3E635]"
-                          : "bg-[#0D0F0E] border-[#1F2421] hover:border-[#A3E635]/40"
+                          : "bg-[#0D0F0E] border-[#1F2421] hover:border-[#A3E635]/40",
                       )}
                     >
                       <div>
-                        <p className="text-[11px] font-medium text-white/60">{op.title}</p>
-                        <p className="text-base font-semibold text-white mt-0.5">{op.value}</p>
+                        <p className="text-[11px] font-medium text-white/60">
+                          {op.title}
+                        </p>
+                        <p className="text-base font-semibold text-white mt-0.5">
+                          {op.value}
+                        </p>
                       </div>
                       <div className="mt-3 flex items-center justify-between">
-                        <span className="text-[11px] text-white/50 truncate">{op.sub}</span>
+                        <span className="text-[11px] text-white/50 truncate">
+                          {op.sub}
+                        </span>
                         <span
                           className={cn(
                             "w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5",
-                            op.highlight ? "bg-[#A3E635] text-[#111312]" : "bg-white/10 text-white"
+                            op.highlight
+                              ? "bg-[#A3E635] text-[#111312]"
+                              : "bg-white/10 text-white",
                           )}
                         >
                           <ArrowRight className="w-3 h-3" />
@@ -1171,10 +1244,16 @@ export function DashboardPage({
                         >
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-[#111312] truncate">
-                              {emp ? `${emp.firstName} ${emp.lastName}` : leave.employeeId}
+                              {emp
+                                ? `${emp.firstName} ${emp.lastName}`
+                                : leave.employeeId}
                             </p>
                             <p className="text-[11px] text-[#68707D] truncate">
-                              {leave.days}d {leave.leaveTypeId.replace("lt-", "").toUpperCase()} · {leave.fromDate}
+                              {leave.days}d{" "}
+                              {leave.leaveTypeId
+                                .replace("lt-", "")
+                                .toUpperCase()}{" "}
+                              · {leave.fromDate}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -1205,7 +1284,9 @@ export function DashboardPage({
                         >
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-[#111312] truncate">
-                              {emp ? `${emp.firstName} ${emp.lastName}` : reg.employeeId}
+                              {emp
+                                ? `${emp.firstName} ${emp.lastName}`
+                                : reg.employeeId}
                             </p>
                             <p className="text-[11px] text-[#68707D] truncate">
                               Punch {reg.missingPunchType} · {reg.date}
@@ -1333,6 +1414,105 @@ export function DashboardPage({
                   </span>
                 </div>
               ))}
+            </CardContent>
+          </Card>
+
+          <Card className={cn(CARD_SURFACE, "lg:col-span-6")}>
+            <CardHeader className="border-b border-[#F0F2F5]">
+              <CardTitle className="text-[#111312]">
+                My Leave Requests
+              </CardTitle>
+              <button
+                onClick={() => navigate("/leave/overview")}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#111312] hover:text-[#3F6212]"
+              >
+                View All <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </CardHeader>
+            <CardContent className="pt-3 space-y-2.5">
+              {myLeaves.length === 0 ? (
+                <p className="text-xs text-[#68707D] py-4 text-center">
+                  No leave requests yet.
+                </p>
+              ) : (
+                myLeaves.slice(0, 4).map((leave) => (
+                  <div
+                    key={leave.id}
+                    className="flex items-center justify-between p-3 rounded-2xl bg-[#F7F8FA] border border-[#E6E8EC]"
+                  >
+                    <div>
+                      <p className="text-xs font-semibold text-[#111312]">
+                        {leave.type}
+                      </p>
+                      <p className="text-[11px] text-[#68707D]">
+                        {formatDate(leave.fromDate)} –{" "}
+                        {formatDate(leave.toDate)}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        leave.status === "APPROVED"
+                          ? "lime"
+                          : leave.status === "REJECTED"
+                            ? "danger"
+                            : "warning"
+                      }
+                      size="sm"
+                    >
+                      {leave.status}
+                    </Badge>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className={cn(CARD_SURFACE, "lg:col-span-6")}>
+            <CardHeader className="border-b border-[#F0F2F5]">
+              <CardTitle className="text-[#111312]">
+                My Regularizations
+              </CardTitle>
+              <button
+                onClick={() => navigate("/time/regularization")}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#111312] hover:text-[#3F6212]"
+              >
+                View All <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </CardHeader>
+            <CardContent className="pt-3 space-y-2.5">
+              {myRegularizations.length === 0 ? (
+                <p className="text-xs text-[#68707D] py-4 text-center">
+                  No regularization requests yet.
+                </p>
+              ) : (
+                myRegularizations.slice(0, 4).map((reg) => (
+                  <div
+                    key={reg.id}
+                    className="flex items-center justify-between p-3 rounded-2xl bg-[#F7F8FA] border border-[#E6E8EC]"
+                  >
+                    <div>
+                      <p className="text-xs font-semibold text-[#111312]">
+                        {formatDate(reg.date)}
+                      </p>
+                      <p className="text-[11px] text-[#68707D] truncate max-w-[220px]">
+                        {reg.reason}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        reg.status === "APPROVED"
+                          ? "lime"
+                          : reg.status === "REJECTED"
+                            ? "danger"
+                            : "warning"
+                      }
+                      size="sm"
+                    >
+                      {reg.status}
+                    </Badge>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </div>
