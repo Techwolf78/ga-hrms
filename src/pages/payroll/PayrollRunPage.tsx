@@ -19,7 +19,7 @@ import { Avatar } from "../../components/ui/Avatar";
 import { formatINR, formatCompactINR, calculateSalaryComponents } from "../../lib/utils";
 
 export function PayrollRunPage() {
-  const { employees, salaryStructures, attendanceRecords, payroll, processPayrollRun } = useHrms();
+  const { employees, salaryStructures, attendanceRecords, payroll, processPayrollRun } = useHrms() as any;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -90,7 +90,7 @@ export function PayrollRunPage() {
     const s = salaryStructures.find(
       (str) => str.employeeId === emp.id || str.employeeId === emp.employeeCode
     );
-    const gross = s?.grossSalary ?? emp.monthlyCtc ?? 0;
+    const gross = (s as any)?.grossSalary ?? s?.monthlyCtc ?? emp.monthlyCtc ?? 0;
     const ctc = s?.annualCtc || emp.annualCtc || gross * 12;
     const comp = calculateSalaryComponents(gross);
 
