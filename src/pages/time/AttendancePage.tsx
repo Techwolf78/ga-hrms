@@ -14,6 +14,7 @@ import {
   Camera,
   ExternalLink,
   Upload,
+  Download,
   RefreshCw,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
@@ -31,9 +32,10 @@ import { AdminAttendanceView } from "./components/AdminAttendanceView";
 import { GeoSelfieAttendanceView } from "./components/GeoSelfieAttendanceView";
 import { ImportAttendanceLogsModal } from "./components/ImportAttendanceLogsModal";
 import { apiRequest } from "../../lib/apiClient";
+import { exportMonthlyAttendanceExcel } from "../../lib/attendanceExcelExport";
 
 export function AttendancePage() {
-  const { employees, regularizations, attendance, isAttendanceLoading, isHydrating } = useHrms();
+  const { employees, regularizations, attendance, leaveRequests, salaryStructures, isAttendanceLoading, isHydrating, loadAttendanceMonth } = useHrms();
   const { user } = useAuth();
 
   const role = user?.role || "SUPER_ADMIN";
@@ -60,6 +62,10 @@ export function AttendancePage() {
     new Date().toLocaleDateString("en-CA"),
   );
 
+  React.useEffect(() => {
+    void loadAttendanceMonth(currentDate.slice(0, 7));
+  }, [currentDate, loadAttendanceMonth]);
+
   // Sensor punch timeline detail modal
   const [detailRecord, setDetailRecord] = useState<AttendanceRecord | null>(null);
 
@@ -67,6 +73,8 @@ export function AttendancePage() {
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
+  const [isExportExcelOpen, setIsExportExcelOpen] = useState(false);
+  const [exportMonth, setExportMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
   const handleRecalculate = async () => {
     setIsRecalculating(true);
@@ -295,10 +303,23 @@ export function AttendancePage() {
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
 
-              <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[#111312] whitespace-nowrap">
+              <label className="relative flex items-center gap-1.5 px-2 text-xs font-semibold text-[#111312] whitespace-nowrap cursor-pointer hover:text-[#16665b]">
                 <Calendar className="w-3.5 h-3.5 text-[#111312]" />
                 <span>{formatDate(currentDate)}</span>
-              </div>
+                <input
+                  type="date"
+                  value={currentDate}
+                  onChange={(e) => {
+                    if (e.target.value) setCurrentDate(e.target.value);
+                  }}
+                  onClick={(e) => {
+                    const input = e.currentTarget as HTMLInputElement & { showPicker?: () => void };
+                    input.showPicker?.();
+                  }}
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                  title="Jump to date"
+                />
+              </label>
 
               <button
                 onClick={() => {
@@ -333,6 +354,14 @@ export function AttendancePage() {
                 leftIcon={<Upload className="w-3.5 h-3.5" />}
               >
                 Import Logs
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsExportExcelOpen(true)}
+                leftIcon={<Download className="w-3.5 h-3.5" />}
+              >
+                Export Monthly Excel
               </Button>
             </>
           )}
@@ -640,6 +669,65 @@ export function AttendancePage() {
                 : "INCORRECT_PUNCH"
         }
       />
+      <Modal
+        isOpen={isExportExcelOpen}
+        onClose={() => setIsExportExcelOpen(false)}
+        title="Export Monthly Attendance Excel"
+        size="sm"
+      >
+        <div className="space-y-4 text-xs">
+          <p className="text-text-secondary">
+            Generates the 2-sheet monthly attendance &amp; LWP workbook (<code className="font-mono">CA</code> + <code className="font-mono">Full</code>) for payroll.
+          </p>
+          <div>
+            <label className="block font-semibold text-text-primary mb-1.5">
+              Select Month &amp; Year
+            </label>
+            <input
+              type="month"
+              value={exportMonth}
+              onChange={(e) => setExportMonth(e.target.value)}
+              className="w-full h-9 px-3 text-xs border border-surface-border rounded-lg bg-white font-mono"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setIsExportExcelOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={async () => {
+                const targetMonth = exportMonth || currentDate.slice(0, 7);
+                let monthRecords = attendance;
+                try {
+                  const res = await apiRequest<{ attendanceRecords?: AttendanceRecord[]; records?: AttendanceRecord[] }>(
+                    `/attendance/bootstrap?month=${encodeURIComponent(targetMonth)}`
+                  );
+                  const rows = res?.attendanceRecords ?? res?.records;
+                  if (Array.isArray(rows)) {
+                    monthRecords = rows;
+                  }
+                } catch {
+                  // Fallback to already-loaded attendance if offline
+                }
+                exportMonthlyAttendanceExcel({
+                  monthStr: targetMonth,
+                  employees,
+                  attendance: monthRecords,
+                  leaveRequests,
+                  salaryStructures,
+                });
+                setIsExportExcelOpen(false);
+              }}
+            >
+              Download .xlsx
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
       <ImportAttendanceLogsModal
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}

@@ -312,6 +312,7 @@ interface HrmsContextType {
 
   punchAttendance: (employeeId: string, type: "IN" | "OUT") => void;
   punchGeoSelfieAttendance: (input: GeoSelfiePunchInput) => PunchLog;
+  loadAttendanceMonth: (monthStr: string) => Promise<void>;
   processPayrollRun: (month: string, employeeIds: string[]) => void;
 
   updateLeavePolicy: (id: string, updates: Partial<LeaveType>) => void;
@@ -1417,6 +1418,24 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       body: JSON.stringify({ decision: "REJECTED", rejectionReason: reason }),
     }).catch(() => {});
   }, [leaveRequests, user, toast]);
+
+  const loadAttendanceMonth = useCallback(async (monthStr: string) => {
+    if (!monthStr || !getAuthToken()) return;
+    try {
+      const res = await apiRequest<{ attendanceRecords?: AttendanceRecord[]; records?: AttendanceRecord[] }>(
+        `/attendance/bootstrap?month=${encodeURIComponent(monthStr)}`
+      );
+      const rows = res?.attendanceRecords ?? res?.records;
+      if (!Array.isArray(rows) || rows.length === 0) return;
+      setAttendance((prev) => {
+        const byId = new Map(prev.map((r) => [r.id, r]));
+        for (const r of rows) byId.set(r.id, r);
+        return Array.from(byId.values());
+      });
+    } catch {
+      // Ignore if offline
+    }
+  }, []);
 
   // --- ATTENDANCE REGULARIZATION ---
   const applyRegularization = useCallback(
@@ -3207,6 +3226,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       rejectRegularization,
       punchAttendance,
       punchGeoSelfieAttendance,
+      loadAttendanceMonth,
       processPayrollRun,
       updateLeavePolicy,
       updateSettings,
@@ -3310,6 +3330,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       rejectRegularization,
       punchAttendance,
       punchGeoSelfieAttendance,
+      loadAttendanceMonth,
       processPayrollRun,
       updateLeavePolicy,
       updateSettings,
