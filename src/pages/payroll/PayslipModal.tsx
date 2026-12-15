@@ -175,7 +175,7 @@ export function PayslipModal({ isOpen, onClose, payrollRecord }: PayslipModalPro
             {/* Working & Present Days */}
             <div className="border-t border-black px-4 py-2 flex flex-wrap gap-x-24 gap-y-1 text-[11px] uppercase">
               <span>WORKING DAYS - {payrollRecord.workingDaysInMonth}</span>
-              <span>PRESENT DAYS - {payrollRecord.presentDays + payrollRecord.paidLeaveDays}</span>
+              <span>PRESENT DAYS - {payrollRecord.presentDays}</span>
             </div>
 
             {/* Earnings & Deductions Table */}

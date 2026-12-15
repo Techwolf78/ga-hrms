@@ -11,14 +11,30 @@ export function SalaryStructurePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDept, setSelectedDept] = useState("ALL");
 
-  const filtered = employees.filter((e) => {
-    const matchesDept = selectedDept === "ALL" || e.departmentId === selectedDept;
-    const name = `${e.firstName} ${e.lastName}`.toLowerCase();
-    const matchesSearch =
-      name.includes(searchQuery.toLowerCase()) ||
-      e.employeeCode.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesDept && matchesSearch;
-  });
+  const [sortBy, setSortBy] = useState<"name" | "ctc">("ctc");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const filtered = employees
+    .filter((e) => {
+      const matchesDept = selectedDept === "ALL" || e.departmentId === selectedDept;
+      const name = `${e.firstName} ${e.lastName}`.toLowerCase();
+      const matchesSearch =
+        name.includes(searchQuery.toLowerCase()) ||
+        e.employeeCode.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesDept && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === "name") {
+        const na = `${a.firstName} ${a.lastName}`.toLowerCase();
+        const nb = `${b.firstName} ${b.lastName}`.toLowerCase();
+        return sortDir === "asc" ? na.localeCompare(nb) : nb.localeCompare(na);
+      }
+      const sa = salaryStructures.find((item) => item.employeeId === a.id);
+      const sb = salaryStructures.find((item) => item.employeeId === b.id);
+      const ca = sa?.monthlyCtc ?? a.monthlyCtc ?? 0;
+      const cb = sb?.monthlyCtc ?? b.monthlyCtc ?? 0;
+      return sortDir === "asc" ? ca - cb : cb - ca;
+    });
 
   return (
     <div className="space-y-4">
@@ -29,7 +45,7 @@ export function SalaryStructurePage() {
             Salary Structures & Statutory Slabs
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
-            Component decomposition: Basic 50%, HRA 25%, Special Allowance 25%, EPF 12% (revised ₹25,000 statutory ceiling), and State PT.
+            Component decomposition: Basic 50%, HRA 30%, Special Allowance 20%, EPF 12% (revised ₹25,000 statutory ceiling), and State PT.
           </p>
         </div>
       </div>
@@ -82,10 +98,33 @@ export function SalaryStructurePage() {
           <table className="w-full text-left text-sm border-collapse">
             <thead>
               <tr className="bg-[#F7F9FB] border-b border-[#EDF1F6] text-[11px] uppercase tracking-wider text-[#697586] font-semibold">
-                <th className="py-3 px-4">Employee</th>
-                <th className="py-3 px-4">Monthly CTC</th>
+                <th className="py-3 px-3 w-12">S.No.</th>
+                <th
+                  onClick={() => {
+                    if (sortBy === "name") setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+                    else {
+                      setSortBy("name");
+                      setSortDir("asc");
+                    }
+                  }}
+                  className="py-3 px-4 cursor-pointer select-none hover:text-gray-950"
+                >
+                  Employee {sortBy === "name" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                </th>
+                <th
+                  onClick={() => {
+                    if (sortBy === "ctc") setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+                    else {
+                      setSortBy("ctc");
+                      setSortDir("desc");
+                    }
+                  }}
+                  className="py-3 px-4 cursor-pointer select-none hover:text-gray-950"
+                >
+                  Monthly CTC {sortBy === "ctc" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                </th>
                 <th className="py-3 px-4">Basic (50%)</th>
-                <th className="py-3 px-4">HRA (25%)</th>
+                <th className="py-3 px-4">HRA (30%)</th>
                 <th className="py-3 px-4">Special Allowance</th>
                 <th className="py-3 px-4 text-rose-700">PF 12% (₹25k Cap)</th>
                 <th className="py-3 px-4 text-rose-700">PT (MH)</th>
@@ -96,23 +135,26 @@ export function SalaryStructurePage() {
             <tbody className="divide-y divide-gray-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-14 text-center text-gray-400 text-xs">
+                  <td colSpan={10} className="py-14 text-center text-gray-400 text-xs">
                     No employees found matching selected parameters.
                   </td>
                 </tr>
               ) : (
-                filtered.map((emp) => {
+                filtered.map((emp, idx) => {
                   const s = salaryStructures.find((item) => item.employeeId === emp.id);
-                  const basic = s?.basic || Math.round(emp.monthlyCtc * 0.5);
-                  const hra = s?.hra || Math.round(emp.monthlyCtc * 0.25);
-                  const special = s?.specialAllowance || Math.round(emp.monthlyCtc * 0.25);
-                  const pf = s?.pfEmployee || Math.min(3000, Math.round(basic * 0.12));
-                  const pt = s?.professionalTax || 200;
-                  const tds = s?.tdsMonthly || Math.round(emp.monthlyCtc * 0.08);
-                  const net = emp.monthlyCtc - (pf + pt + tds);
+                  const basic = s?.basic ?? Math.round(emp.monthlyCtc * 0.5);
+                  const hra = s?.hra ?? Math.round(emp.monthlyCtc * 0.3);
+                  const special = s?.specialAllowance ?? Math.round(emp.monthlyCtc * 0.2);
+                  const pf = s?.pfEmployee ?? Math.min(3000, Math.round(basic * 0.12));
+                  const pt = s?.professionalTax ?? 200;
+                  const esic = s?.esicEmployee ?? 0;
+                  const tds = s?.tdsMonthly ?? 0;
+                  const otherDed = s?.otherDeductions ?? 0;
+                  const net = emp.monthlyCtc - (pf + pt + esic + tds + otherDed);
 
                   return (
                     <tr key={emp.id} className="hover:bg-gray-50/70 transition-colors text-xs">
+                      <td className="py-3.5 px-3 text-gray-500 font-mono">{idx + 1}</td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
                           <Avatar

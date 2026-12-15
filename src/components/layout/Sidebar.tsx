@@ -350,6 +350,7 @@ export function Sidebar({
           items: [
             { label: "Payroll Overview", path: "/payroll/dashboard", icon: WalletCards },
             { label: "Salary Slabs", path: "/payroll/salary-structures", icon: Coins },
+            { label: "Attendance Correction", path: "/payroll/attendance-correction", icon: CalendarCheck2 },
             { label: "Execute Pay Run", path: "/payroll/runs", icon: Receipt },
             { label: "Corporate Payslips", path: "/payroll/payslips", icon: FileSpreadsheet },
           ],
@@ -439,6 +440,7 @@ export function Sidebar({
         items: [
           { label: "Payroll Overview", path: "/payroll/dashboard", icon: WalletCards },
           { label: "Salary Slabs", path: "/payroll/salary-structures", icon: Coins },
+          { label: "Attendance Correction", path: "/payroll/attendance-correction", icon: CalendarCheck2 },
           { label: "Execute Pay Run", path: "/payroll/runs", icon: Receipt },
           { label: "Corporate Payslips", path: "/payroll/payslips", icon: FileSpreadsheet },
         ],

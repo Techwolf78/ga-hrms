@@ -1785,7 +1785,8 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const newPayrollRecords: PayrollRecord[] = employeeIds.map((empId) => {
         const emp = employees.find((e) => e.id === empId);
         const comp = calculateSalaryComponents(emp?.monthlyCtc || 100000);
-        const workingDaysInMonth = 22;
+        const [yNum, mNum] = month.split("-").map(Number);
+        const workingDaysInMonth = new Date(yNum, mNum, 0).getDate() || 30;
 
         // Late Arrival Policy (leave_policy_2027.pdf):
         // 1st & 2nd late = 0 deduction; 3rd late = 1 day; 4th+ = 0.5 day each
@@ -1822,8 +1823,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       });
 
-      // Filter out existing records for this month and append new ones
-      const existingFiltered = payroll.filter((p) => p.month !== month);
+      // Keep existing records for other employees in this month and merge new ones
+      const newEmpIdSet = new Set(employeeIds);
+      const existingFiltered = payroll.filter(
+        (p) => !(p.month === month && newEmpIdSet.has(p.employeeId))
+      );
       const updatedPayroll = [...newPayrollRecords, ...existingFiltered];
       storage.set(STORAGE_KEYS.PAYROLL, updatedPayroll);
       setPayroll(updatedPayroll);
@@ -1837,7 +1841,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         year: 2026,
         issueDate: "2026-11-20",
       }));
-      const existingPayslipsFiltered = payslips.filter((ps) => !ps.payrollRecordId.startsWith(`pay-${month}`));
+      const monthShortName = monthName.split(" ")[0];
+      const existingPayslipsFiltered = payslips.filter(
+        (ps) => !(ps.month === monthShortName && newEmpIdSet.has(ps.employeeId))
+      );
       const updatedPayslips = [...newPayslips, ...existingPayslipsFiltered];
       storage.set(STORAGE_KEYS.PAYSLIPS, updatedPayslips);
       setPayslips(updatedPayslips);
@@ -1856,14 +1863,23 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .then((res) => {
           if (res?.payrollRecords?.length) {
             setPayroll((prev) => {
-              const next = [...res.payrollRecords, ...prev.filter((p) => p.month !== month)];
+              const newEmpIds = new Set(res.payrollRecords.map((r: any) => r.employeeId));
+              const next = [
+                ...res.payrollRecords,
+                ...prev.filter((p) => !(p.month === month && newEmpIds.has(p.employeeId))),
+              ];
               storage.set(STORAGE_KEYS.PAYROLL, next);
               return next;
             });
           }
           if (res?.payslips?.length) {
             setPayslips((prev) => {
-              const next = [...res.payslips, ...prev.filter((ps) => ps.month !== month && ps.month !== monthName.split(" ")[0])];
+              const newPsEmpIds = new Set(res.payslips.map((ps: any) => ps.employeeId));
+              const mShort = monthName.split(" ")[0];
+              const next = [
+                ...res.payslips,
+                ...prev.filter((ps) => !((ps.month === month || ps.month === mShort) && newPsEmpIds.has(ps.employeeId))),
+              ];
               storage.set(STORAGE_KEYS.PAYSLIPS, next);
               return next;
             });

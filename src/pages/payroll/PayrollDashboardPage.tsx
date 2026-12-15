@@ -1,5 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../../lib/apiClient";
 import {
   WalletCards,
   Coins,
@@ -43,8 +44,14 @@ export function PayrollDashboardPage() {
   const { payroll, departments, employees, isHydrating } = useHrms();
   const navigate = useNavigate();
 
-  // Metrics for October (latest finalized run)
-  const octRecords = payroll.filter((p) => p.month === "2026-10");
+  // Metrics for latest finalized run
+  const latestMonth =
+    payroll.length > 0
+      ? [...new Set(payroll.map((p) => p.month))].sort().reverse()[0]
+      : "";
+  const octRecords = latestMonth
+    ? payroll.filter((p) => p.month === latestMonth)
+    : [];
   const totalGross = octRecords.reduce((sum, p) => sum + p.grossSalary, 0);
   const totalDeductions = octRecords.reduce(
     (sum, p) => sum + p.totalDeductions,
@@ -70,50 +77,49 @@ export function PayrollDashboardPage() {
   const tdsTotal = octRecords.reduce((sum, p) => sum + p.tdsDeduction, 0);
 
   const deductionData = [
-    { name: "EPF (12%)", value: pfTotal || 57600, color: "#6366F1" },
-    { name: "TDS (Tax)", value: tdsTotal || 240000, color: "#3B82F6" },
-    { name: "Prof Tax (PT)", value: ptTotal || 6400, color: "#10B981" },
-    { name: "ESIC", value: esicTotal || 3500, color: "#F59E0B" },
+    { name: "EPF (12%)", value: pfTotal, color: "#6366F1" },
+    { name: "TDS (Tax)", value: tdsTotal, color: "#3B82F6" },
+    { name: "Prof Tax (PT)", value: ptTotal, color: "#10B981" },
+    { name: "ESIC", value: esicTotal, color: "#F59E0B" },
   ];
 
-  const payrollRunsList = [
-    {
-      month: "November 2026",
-      period: "2026-11",
-      employees: employees.length,
-      gross: totalGross || 4850000,
-      net: totalNet || 4505000,
-      status: "DRAFT",
-      date: "Pending Execution",
-    },
-    {
-      month: "October 2026",
-      period: "2026-10",
-      employees: octRecords.length || 32,
-      gross: totalGross || 4850000,
-      net: totalNet || 4505000,
-      status: "PROCESSED",
-      date: "31 Oct 2026",
-    },
-    {
-      month: "September 2026",
-      period: "2026-09",
-      employees: 32,
-      gross: 4850000,
-      net: 4505000,
-      status: "LOCKED",
-      date: "30 Sep 2026",
-    },
-    {
-      month: "August 2026",
-      period: "2026-08",
-      employees: 29,
-      gross: 4100000,
-      net: 3750000,
-      status: "LOCKED",
-      date: "31 Aug 2026",
-    },
-  ];
+  const payrollRunsList = Object.values(
+    (payroll ?? []).reduce(
+      (
+        acc: Record<
+          string,
+          {
+            month: string;
+            period: string;
+            employees: number;
+            gross: number;
+            net: number;
+            status: string;
+            date: string;
+          }
+        >,
+        r: any
+      ) => {
+        const period = r.month || "";
+        if (!acc[period]) {
+          acc[period] = {
+            month: r.monthName || period,
+            period,
+            employees: 0,
+            gross: 0,
+            net: 0,
+            status: r.status || "PROCESSED",
+            date: r.processedDate || "Processed",
+          };
+        }
+        acc[period].employees += 1;
+        acc[period].gross += Number(r.grossSalary ?? 0);
+        acc[period].net += Number(r.netSalary ?? 0);
+        return acc;
+      },
+      {}
+    )
+  ).sort((a: any, b: any) => b.period.localeCompare(a.period));
 
   if (isHydrating) {
     return <PageSkeleton />;
@@ -424,15 +430,35 @@ export function PayrollDashboardPage() {
                           Execute Run
                         </Button>
                       ) : (
-                        <button
-                          onClick={() =>
-                            navigate(`/payroll/payslips?month=${run.period}`)
-                          }
-                          className="text-xs font-medium text-gray-900 hover:text-black hover:underline inline-flex items-center gap-1"
-                        >
-                          <span>View Payslips</span>
-                          <ArrowRight className="w-3 h-3 text-gray-400" />
-                        </button>
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!confirm(`Undo payroll run for ${run.month}?`)) return;
+                              try {
+                                await apiRequest("/payroll/undo", {
+                                  method: "POST",
+                                  body: JSON.stringify({ month: run.period }),
+                                });
+                                window.location.reload();
+                              } catch (err: any) {
+                                alert(err?.message || "Failed to undo payroll");
+                              }
+                            }}
+                            className="text-xs font-medium text-rose-600 hover:text-rose-800 hover:underline cursor-pointer"
+                          >
+                            Undo
+                          </button>
+                          <button
+                            onClick={() =>
+                              navigate(`/payroll/payslips?month=${run.period}`)
+                            }
+                            className="text-xs font-medium text-gray-900 hover:text-black hover:underline inline-flex items-center gap-1"
+                          >
+                            <span>View Payslips</span>
+                            <ArrowRight className="w-3 h-3 text-gray-400" />
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>

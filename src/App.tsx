@@ -31,6 +31,8 @@ const LeavePoliciesPage = lazy(() => import("./pages/leave/LeavePoliciesPage").t
 const PayrollDashboardPage = lazy(() => import("./pages/payroll/PayrollDashboardPage").then((m) => ({ default: m.PayrollDashboardPage })));
 const SalaryStructurePage = lazy(() => import("./pages/payroll/SalaryStructurePage").then((m) => ({ default: m.SalaryStructurePage })));
 const PayrollRunPage = lazy(() => import("./pages/payroll/PayrollRunPage").then((m) => ({ default: m.PayrollRunPage })));
+const AttendanceCorrectionPage = lazy(() => import("./pages/payroll/AttendanceCorrectionPage").then((m) => ({ default: m.AttendanceCorrectionPage })));
+const PayrollHistoryPage = lazy(() => import("./pages/payroll/PayrollHistoryPage").then((m) => ({ default: m.PayrollHistoryPage })));
 const PayslipsPage = lazy(() => import("./pages/payroll/PayslipsPage").then((m) => ({ default: m.PayslipsPage })));
 const ReportsPage = lazy(() => import("./pages/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const UsersRolesPage = lazy(() => import("./pages/admin/UsersRolesPage").then((m) => ({ default: m.UsersRolesPage })));
@@ -255,10 +257,26 @@ function MainAppContent() {
             }
           />
           <Route
+            path="/payroll/attendance-correction"
+            element={
+              <RoleRoute allowedRoles={["HR_ADMIN", "SUPER_ADMIN"]}>
+                <AttendanceCorrectionPage />
+              </RoleRoute>
+            }
+          />
+          <Route
             path="/payroll/runs"
             element={
               <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN"]}>
                 <PayrollRunPage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/payroll/history"
+            element={
+              <RoleRoute allowedRoles={["HR_ADMIN", "SUPER_ADMIN"]}>
+                <PayrollHistoryPage />
               </RoleRoute>
             }
           />

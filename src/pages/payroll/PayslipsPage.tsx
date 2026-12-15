@@ -1,7 +1,9 @@
 import React, { useState, useMemo } from "react";
+import { apiRequest } from "../../lib/apiClient";
 import {
   FileSpreadsheet,
   Eye,
+  Mail,
   Download,
   Printer,
   Search,
@@ -177,17 +179,12 @@ export function PayslipsPage() {
   // 3. DATA COMPUTATION - EMPLOYEE / PERSONAL PAYSLIPS
   // =========================================================================
   const myPayrollRecords = useMemo(() => {
-    const targetEmpId = currentEmployee?.id || user?.employeeId || "EMP-1004";
-    const records = payroll.filter((p) => p.employeeId === targetEmpId);
-    if (records.length > 0) return records;
-    // Fallback demo slips for Ananya Iyer or current user
-    return payroll.slice(0, 3).map((p) => ({
-      ...p,
-      employeeId: targetEmpId,
-    }));
+    const targetEmpId = currentEmployee?.id || user?.employeeId;
+    if (!targetEmpId) return [];
+    return payroll.filter((p) => p.employeeId === targetEmpId);
   }, [payroll, currentEmployee?.id, user?.employeeId]);
 
-  const latestSlip = myPayrollRecords[0] || payroll[0];
+  const latestSlip = myPayrollRecords[0];
   const ytdGross = myPayrollRecords.reduce((sum, p) => sum + p.grossSalary, 0);
   const ytdDeductions = myPayrollRecords.reduce((sum, p) => sum + p.totalDeductions, 0);
   const ytdNet = myPayrollRecords.reduce((sum, p) => sum + p.netSalary, 0);
@@ -447,15 +444,35 @@ export function PayslipsPage() {
                         </Badge>
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <Button
-                          onClick={() => setViewingRecord(p)}
-                          variant="outline"
-                          size="sm"
-                          leftIcon={<Eye className="w-3.5 h-3.5 text-[#111312]" />}
-                          className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
-                        >
-                          View Payslip
-                        </Button>
+                        <div className="inline-flex items-center gap-2">
+                          <Button
+                            onClick={async () => {
+                              try {
+                                await apiRequest(`/payroll/payslips/${p.id}/send-email`, {
+                                  method: "POST",
+                                });
+                                alert("Payslip sent to employee email!");
+                              } catch (err: any) {
+                                alert(err?.message || "Failed to send payslip");
+                              }
+                            }}
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Mail className="w-3.5 h-3.5 text-emerald-700" />}
+                            className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-emerald-50 text-emerald-700"
+                          >
+                            Send Payslip
+                          </Button>
+                          <Button
+                            onClick={() => setViewingRecord(p)}
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Eye className="w-3.5 h-3.5 text-[#111312]" />}
+                            className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
+                          >
+                            View Payslip
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -909,15 +926,35 @@ export function PayslipsPage() {
                           </td>
 
                           <td className="py-3.5 px-4 text-right">
-                            <Button
-                              onClick={() => setViewingRecord(p)}
-                              variant="outline"
-                              size="sm"
-                              leftIcon={<Eye className="w-3.5 h-3.5 text-[#111312]" />}
-                              className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
-                            >
-                              View Payslip
-                            </Button>
+                            <div className="inline-flex items-center gap-2">
+                              <Button
+                                onClick={async () => {
+                                  try {
+                                    await apiRequest(`/payroll/payslips/${p.id}/send-email`, {
+                                      method: "POST",
+                                    });
+                                    alert("Payslip sent to employee email!");
+                                  } catch (err: any) {
+                                    alert(err?.message || "Failed to send payslip");
+                                  }
+                                }}
+                                variant="outline"
+                                size="sm"
+                                leftIcon={<Mail className="w-3.5 h-3.5 text-emerald-700" />}
+                                className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-emerald-50 text-emerald-700"
+                              >
+                                Send Payslip
+                              </Button>
+                              <Button
+                                onClick={() => setViewingRecord(p)}
+                                variant="outline"
+                                size="sm"
+                                leftIcon={<Eye className="w-3.5 h-3.5 text-[#111312]" />}
+                                className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#1B2430]"
+                              >
+                                View Payslip
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );

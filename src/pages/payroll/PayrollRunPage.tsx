@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiRequest } from "../../lib/apiClient";
 import {
   Receipt,
@@ -19,14 +19,26 @@ import { Avatar } from "../../components/ui/Avatar";
 import { formatINR, formatCompactINR, calculateSalaryComponents } from "../../lib/utils";
 
 export function PayrollRunPage() {
-  const { employees, salaryStructures, attendanceRecords, processPayrollRun } = useHrms();
+  const { employees, salaryStructures, attendanceRecords, payroll, processPayrollRun } = useHrms();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [selectedMonth, setSelectedMonth] = useState("2026-11");
-  const [selectedEmpIds, setSelectedEmpIds] = useState<string[]>(employees.map((e) => e.id));
+  const [selectedMonth, setSelectedMonth] = useState(searchParams.get("month") || "2026-11");
+  const isAttendanceConfirmed = searchParams.get("confirmed") === "1";
+  const [selectedEmpIds, setSelectedEmpIds] = useState<string[]>(() => {
+    const saved = sessionStorage.getItem(`payroll_selected_emps_${searchParams.get("month") || "2026-11"}`);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch {}
+    }
+    return employees.map((e) => e.id);
+  });
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [previewRows, setPreviewRows] = useState<Record<string, any> | null>(null);
+  const [customIncentives, setCustomIncentives] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
@@ -79,16 +91,19 @@ export function PayrollRunPage() {
       (str) => str.employeeId === emp.id || str.employeeId === emp.employeeCode
     );
     const gross = s?.grossSalary ?? emp.monthlyCtc ?? 0;
-    const ctc = emp.annualCtc ?? gross * 12;
+    const ctc = s?.annualCtc || emp.annualCtc || gross * 12;
     const comp = calculateSalaryComponents(gross);
 
-    const empAttendance = attendanceRecords.filter(
-      (a) => a.employeeId === emp.id && a.date.startsWith(selectedMonth)
+    const empAttendance = (attendanceRecords ?? []).filter(
+      (a) =>
+        (a.employeeId === emp.id || a.employeeId === emp.employeeCode) &&
+        a.date.startsWith(selectedMonth)
     );
-    const presentDays =
-      empAttendance.length > 0
-        ? empAttendance.filter((a) => a.status === "PRESENT" || a.status === "HALF_DAY").length
-        : monthDays;
+    const presentDays = empAttendance.reduce((sum, a) => {
+      if (a.status === "ABSENT") return sum;
+      if (a.status === "HALF_DAY") return sum + 0.5;
+      return sum + 1;
+    }, 0);
 
     const payableAsPerAttendance =
       monthDays > 0 ? Math.round((gross / monthDays) * presentDays) : gross;
@@ -261,6 +276,24 @@ export function PayrollRunPage() {
 
           {/* Employee Selection List */}
           <div className="bg-white rounded-xl border border-gray-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-hidden">
+            {!isAttendanceConfirmed ? (
+              <div className="p-10 text-center space-y-3">
+                <h3 className="text-base font-semibold text-gray-950">
+                  Attendance Not Confirmed Yet
+                </h3>
+                <p className="text-xs text-gray-500 max-w-md mx-auto">
+                  Please review and confirm day-wise attendance in Attendance Correction before executing the payroll run for {selectedMonth}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/payroll/attendance-correction")}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-gray-950 hover:bg-gray-800 rounded-xl transition-colors cursor-pointer"
+                >
+                  Go to Attendance Correction &rarr;
+                </button>
+              </div>
+            ) : (
+            <>
             <div className="p-4 sm:p-5 border-b border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <input
@@ -285,9 +318,20 @@ export function PayrollRunPage() {
                 variant="primary"
                 size="md"
                 isLoading={isProcessing}
+                disabled={
+                  selectedEmpIds.length > 0 &&
+                  selectedEmpIds.every((id) =>
+                    payroll.some((p) => p.month === selectedMonth && p.employeeId === id)
+                  )
+                }
                 leftIcon={<CheckCircle2 className="w-4 h-4" />}
               >
-                Process & Lock Payroll ({selectedEmpIds.length})
+                {selectedEmpIds.length > 0 &&
+                selectedEmpIds.every((id) =>
+                  payroll.some((p) => p.month === selectedMonth && p.employeeId === id)
+                )
+                  ? "Already Processed & Locked"
+                  : `Process & Lock Payroll (${selectedEmpIds.length})`}
               </Button>
             </div>
 
@@ -320,9 +364,23 @@ export function PayrollRunPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 whitespace-nowrap">
-                  {employees.map((emp) => {
+                  {employees
+                    .filter((emp) => {
+                      const saved = sessionStorage.getItem(`payroll_selected_emps_${selectedMonth}`);
+                      if (!saved) return true;
+                      try {
+                        const parsed = JSON.parse(saved);
+                        return Array.isArray(parsed) ? parsed.includes(emp.id) : true;
+                      } catch {
+                        return true;
+                      }
+                    })
+                    .map((emp) => {
                     const isSelected = selectedEmpIds.includes(emp.id);
                     const c = getEmployeePayrollComponents(emp);
+                    const incVal = customIncentives[emp.id] ?? c.incentive;
+                    const adjGross = c.payableAsPerAttendance + incVal;
+                    const adjNet = Math.max(0, adjGross - c.totalDeduction);
 
                     return (
                       <tr
@@ -347,8 +405,22 @@ export function PayrollRunPage() {
                               name={`${emp.firstName} ${emp.lastName}`}
                               size="xs"
                             />
-                            <span className="font-semibold text-gray-950">
+                            <span className="font-semibold text-gray-950 inline-flex items-center gap-1.5">
                               {emp.firstName} {emp.lastName}
+                              {payroll.some((p) => p.month === selectedMonth && p.employeeId === emp.id) ? (
+                                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                                  PAID
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                                  PENDING
+                                </span>
+                              )}
+                              {!isSelected && (
+                                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                  HOLD
+                                </span>
+                              )}
                             </span>
                           </div>
                         </td>
@@ -366,8 +438,22 @@ export function PayrollRunPage() {
                         <td className="py-3 px-3 font-mono text-gray-700">{formatINR(c.basic)}</td>
                         <td className="py-3 px-3 font-mono text-gray-700">{formatINR(c.hra)}</td>
                         <td className="py-3 px-3 font-mono text-gray-700">{formatINR(c.specialAllowance)}</td>
-                        <td className="py-3 px-3 font-mono text-emerald-700">{formatINR(c.incentive)}</td>
-                        <td className="py-3 px-3 font-mono font-semibold text-gray-950">{formatINR(c.grossSalary)}</td>
+                        <td className="py-3 px-3 font-mono text-emerald-700">
+                          <input
+                            type="number"
+                            min={0}
+                            value={incVal}
+                            onChange={(e) =>
+                              setCustomIncentives((prev) => ({
+                                ...prev,
+                                [emp.id]: Math.max(0, Number(e.target.value) || 0),
+                              }))
+                            }
+                            className="w-24 px-2 py-1 text-xs font-mono text-emerald-700 bg-emerald-50/50 border border-emerald-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            title="Bonus / Incentive / Overtime"
+                          />
+                        </td>
+                        <td className="py-3 px-3 font-mono font-semibold text-gray-950">{formatINR(adjGross)}</td>
                         <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.pt)}</td>
                         <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.esic)}</td>
                         <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.pf)}</td>
@@ -383,7 +469,65 @@ export function PayrollRunPage() {
                 </tbody>
               </table>
             </div>
+            </>
+            )}
           </div>
+
+          {isAttendanceConfirmed &&
+            (() => {
+              const saved = sessionStorage.getItem(`payroll_selected_emps_${selectedMonth}`);
+              if (!saved) return null;
+              let parsed: string[] = [];
+              try {
+                parsed = JSON.parse(saved);
+              } catch {
+                return null;
+              }
+              const heldEmployees = employees.filter(
+                (e) =>
+                  !parsed.includes(e.id) &&
+                  !payroll.some((p) => p.month === selectedMonth && p.employeeId === e.id)
+              );
+              if (heldEmployees.length === 0) return null;
+              return (
+                <div className="bg-amber-50/40 rounded-xl border border-amber-200/80 overflow-hidden mt-4">
+                  <div className="p-4 border-b border-amber-200/60 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-semibold text-amber-950">
+                        Employees on Hold ({heldEmployees.length})
+                      </h3>
+                      <p className="text-xs text-amber-700">
+                        These employees were marked HOLD in Attendance Correction and are excluded from this payroll run.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="divide-y divide-amber-100">
+                    {heldEmployees.map((emp) => {
+                      const c = getEmployeePayrollComponents(emp);
+                      return (
+                        <div
+                          key={emp.id}
+                          className="px-4 py-2.5 flex items-center justify-between text-xs bg-white/70"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-mono text-gray-500">{emp.employeeCode}</span>
+                            <span className="font-semibold text-gray-900">
+                              {emp.firstName} {emp.lastName}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">
+                              HOLD
+                            </span>
+                          </div>
+                          <div className="text-gray-600 font-mono">
+                            Present: {c.presentDays} / {c.monthDays} &bull; Est. Net: {formatINR(c.net)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
         </div>
       )}
     </div>
