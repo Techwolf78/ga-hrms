@@ -185,10 +185,10 @@ export function AttendanceCorrectionPage() {
     const explicit =
       overrides[keyById] ??
       overrides[keyByCode] ??
-      attendanceMap[keyById] ??
-      attendanceMap[keyByCode] ??
       leaveDateMap[keyById] ??
-      leaveDateMap[keyByCode];
+      leaveDateMap[keyByCode] ??
+      attendanceMap[keyById] ??
+      attendanceMap[keyByCode];
     if (explicit && explicit !== "-") return explicit;
     if (holidayDates.has(dateStr)) return "H";
     const [y, m, d] = dateStr.split("-").map(Number);
