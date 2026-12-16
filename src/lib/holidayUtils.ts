@@ -132,7 +132,11 @@ export function calculateWorkingDays(
     const d = String(cur.getDate()).padStart(2, "0");
     const dateStr = `${y}-${m}-${d}`;
 
-    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+    const daysInMonth = new Date(y, cur.getMonth() + 1, 0).getDate();
+    const isLastSaturday = dayOfWeek === 6 && cur.getDate() + 7 > daysInMonth;
+    const isWeeklyOff = dayOfWeek === 0 || isLastSaturday;
+
+    if (!isWeeklyOff) {
       const holiday = publicHolidayByDate.get(dateStr);
       if (holiday) {
         excludedHolidays.push(holiday);
