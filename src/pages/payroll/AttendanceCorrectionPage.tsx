@@ -19,7 +19,6 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   WO: "WEEK_OFF",
   H: "HOLIDAY",
 };
-
 const BACKEND_TO_CODE: Record<string, UiCode> = {
   PRESENT: "P",
   ABSENT: "A",

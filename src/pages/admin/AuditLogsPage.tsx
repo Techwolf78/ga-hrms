@@ -21,7 +21,6 @@ export function AuditLogsPage() {
 
     return matchesSearch && matchesModule;
   });
-
   const handleExport = () => {
     const headers = ["Timestamp", "User", "Role", "Action", "Module", "Details", "IP Address", "Status"];
     const rows = filteredLogs.map((l) => [
@@ -31,8 +30,9 @@ export function AuditLogsPage() {
       l.action,
       l.module,
       l.details,
-      l.ipAddress,
+
       l.status,
+      l.ipAddress,
     ]);
     exportToCsv("GA_HRMS_Security_Audit_Logs", headers, rows);
   };
