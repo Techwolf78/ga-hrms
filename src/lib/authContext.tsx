@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { CurrentUser, UserRole } from "../types/hrms";
 import { storage, STORAGE_KEYS } from "./storage";
 import { DEFAULT_USER } from "./storageInit";
-import { apiRequest, clearAuthToken, getAuthToken, setAuthToken } from "./apiClient";
+import { ApiClientError, apiRequest, clearAuthToken, getAuthToken, setAuthToken } from "./apiClient";
 
 interface AuthContextType {
   user: CurrentUser | null;
@@ -110,11 +110,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         storage.set(STORAGE_KEYS.USER, me);
         setUser(me);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        clearAuthToken();
-        storage.clearSessionData();
-        setUser(null);
+        // Only clear local session when the backend explicitly rejects the token (401).
+        // Transient 502/503/timeout errors during Render cold-start or deploy must not log the user out.
+        if (err instanceof ApiClientError && err.status === 401) {
+          clearAuthToken();
+          storage.clearSessionData();
+          setUser(null);
+        }
       });
 
     return () => {

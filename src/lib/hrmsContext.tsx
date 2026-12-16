@@ -1403,8 +1403,12 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
       })
       .catch((err: any) => {
-        if (err && typeof err.status === "number" && err.status === 400) {
-          toast.error(err.message || "Leave application rejected by balance check.");
+        if (err && typeof err.status === "number" && (err.status === 400 || err.status === 401 || err.status === 409)) {
+          toast.error(
+            err.status === 401
+              ? "Session expired. Please sign in again to submit your leave."
+              : err.message || "Leave application rejected."
+          );
           setLeaveRequests((prev) => {
             const next = prev.filter((r) => r.id !== newId);
             storage.set(STORAGE_KEYS.LEAVE_REQUESTS, next);

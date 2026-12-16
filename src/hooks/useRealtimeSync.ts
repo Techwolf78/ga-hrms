@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAuthToken } from "../lib/apiClient";
+import { useAuth } from "../lib/authContext";
 import { useHrms } from "../lib/hrmsContext";
 import { ATTENDANCE_QUERY_KEY } from "./useAttendanceQuery";
 import { LEAVES_QUERY_KEY } from "./useLeavesQuery";
@@ -20,6 +21,7 @@ const ROUTE_SYNC_THROTTLE_MS = 2000;
 export function useRealtimeSync(enabled = true) {
   const queryClient = useQueryClient();
   const location = useLocation();
+  const { user } = useAuth();
   const {
     refreshAttendance,
     refreshLeaves,
@@ -57,9 +59,10 @@ export function useRealtimeSync(enabled = true) {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
     let hasConnectedOnce = false;
+    let authRejected = false;
 
     async function connectStream() {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || authRejected) return;
       try {
         const res = await fetch(streamUrl, {
           method: "GET",
@@ -70,6 +73,10 @@ export function useRealtimeSync(enabled = true) {
           signal: controller.signal,
         });
 
+        if (res.status === 401 || res.status === 403) {
+          authRejected = true;
+          return;
+        }
         if (!res.ok || !res.body) {
           throw new Error(`SSE HTTP ${res.status}`);
         }
@@ -118,7 +125,7 @@ export function useRealtimeSync(enabled = true) {
         // Ignore abort; reconnect on transient disconnect
       }
 
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && !authRejected) {
         const delayMs = Math.min(15000, 2000 * Math.pow(2, attempt));
         attempt += 1;
         reconnectTimer = setTimeout(() => {
@@ -133,11 +140,11 @@ export function useRealtimeSync(enabled = true) {
       controller.abort();
       if (reconnectTimer) clearTimeout(reconnectTimer);
     };
-  }, [enabled, queryClient]);
+  }, [enabled, user?.id, queryClient]);
 
   // 2. Window focus & tab visibility silent re-sync
   useEffect(() => {
-    if (!enabled || !getAuthToken()) return;
+    if (!enabled || !user?.id || !getAuthToken()) return;
 
     const triggerFocusSync = () => {
       if (document.visibilityState === "hidden") return;
@@ -154,11 +161,11 @@ export function useRealtimeSync(enabled = true) {
       window.removeEventListener("focus", triggerFocusSync);
       document.removeEventListener("visibilitychange", triggerFocusSync);
     };
-  }, [enabled]);
+  }, [enabled, user?.id]);
 
   // 3. Route-navigation silent re-sync (no skeleton flash)
   useEffect(() => {
-    if (!enabled || !getAuthToken()) return;
+    if (!enabled || !user?.id || !getAuthToken()) return;
     if (isInitialRouteRef.current) {
       isInitialRouteRef.current = false;
       return;
@@ -189,5 +196,5 @@ export function useRealtimeSync(enabled = true) {
     } else if (path === "/admin/notifications" || path === "/notifications") {
       void callbacksRef.current.refreshNotifications();
     }
-  }, [enabled, location.pathname]);
+  }, [enabled, user?.id, location.pathname]);
 }
