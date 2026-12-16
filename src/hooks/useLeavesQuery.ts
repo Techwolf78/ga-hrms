@@ -9,6 +9,7 @@ export interface LeavesBootstrapData {
   holidays: Holiday[];
 }
 
+
 export const LEAVES_QUERY_KEY = ["leaves", "bootstrap"] as const;
 
 /**
