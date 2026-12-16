@@ -1442,7 +1442,7 @@ export function DashboardPage({
                   >
                     <div>
                       <p className="text-xs font-semibold text-[#111312]">
-                        {leave.type}
+                        {(leave as any).type ?? leave.leaveTypeId}
                       </p>
                       <p className="text-[11px] text-[#68707D]">
                         {formatDate(leave.fromDate)} –{" "}
