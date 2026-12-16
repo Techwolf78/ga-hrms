@@ -387,10 +387,55 @@ export function SelfOnboardingPage() {
       }
     } else {
       section.fields.forEach((field) => {
-        if (field.required && evaluateCondition(field.condition, formData)) {
-          const val = formData[field.name];
-          if (val === undefined || val === null || String(val).trim() === "") {
-            newErrors[field.name] = `${field.label} is required.`;
+        if (!evaluateCondition(field.condition, formData)) return;
+        const val = formData[field.name];
+        const strVal = val === undefined || val === null ? "" : String(val).trim();
+
+        if (field.required && strVal === "") {
+          newErrors[field.name] = `${field.label} is required.`;
+          return;
+        }
+        if (!strVal) return;
+
+        const key = field.name.toLowerCase();
+        if (field.type === "EMAIL" || key.includes("email")) {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(strVal) || strVal.length > 100) {
+            newErrors[field.name] = `${field.label} must be a valid email (max 100 chars).`;
+          }
+        } else if (field.type === "PHONE" || key.includes("phone") || key.includes("mobile")) {
+          const digits = strVal.replace(/^\+91/, "").replace(/\D/g, "");
+          if (digits.length !== 10) {
+            newErrors[field.name] = `${field.label} must be 10 digits.`;
+          }
+        } else if (key === "pan" || key === "pannumber") {
+          if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(strVal.toUpperCase())) {
+            newErrors[field.name] = "PAN must be 10 chars (e.g. ABCDE1234F).";
+          }
+        } else if (key === "aadhaar" || key === "aadhaarnumber") {
+          if (!/^[0-9]{12}$/.test(strVal.replace(/\s+/g, ""))) {
+            newErrors[field.name] = "Aadhaar must be exactly 12 digits.";
+          }
+        } else if (key === "uan" || key === "uannumber") {
+          if (!/^[0-9]{12}$/.test(strVal)) {
+            newErrors[field.name] = "UAN must be exactly 12 digits.";
+          }
+        } else if (key === "ifsc" || key === "ifsccode") {
+          if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(strVal.toUpperCase())) {
+            newErrors[field.name] = "IFSC must be 11 chars (e.g. HDFC0001234).";
+          }
+        } else if (key === "accountnumber" || key === "bankaccountnumber") {
+          if (!/^[0-9]{9,18}$/.test(strVal)) {
+            newErrors[field.name] = "Account number must be 9–18 digits.";
+          }
+        } else if (
+          ["firstname", "lastname", "middlename", "fathername", "emergencycontactname"].includes(key)
+        ) {
+          if (strVal.length < 2 || strVal.length > 60 || !/^[A-Za-z\s.'-]+$/.test(strVal)) {
+            newErrors[field.name] = `${field.label} must be 2–60 letters only.`;
+          }
+        } else if (key.includes("address")) {
+          if (strVal.length < 5 || strVal.length > 250) {
+            newErrors[field.name] = `${field.label} must be 5–250 characters.`;
           }
         }
       });

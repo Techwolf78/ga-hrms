@@ -98,6 +98,37 @@ export function OnboardingSetupPage() {
   const [editingDoc, setEditingDoc] = useState<OnboardingDocRequirement | null>(null);
 
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewStepIdx, setPreviewStepIdx] = useState(0);
+  const [previewFormValues, setPreviewFormValues] = useState<Record<string, any>>({
+    offeredDesignation: "Software Engineer",
+    offeredDepartment: "Information Technology",
+    offeredAnnualCtc: "6,00,000",
+    designation: "Software Engineer",
+    department: "Information Technology",
+    annualCtc: "6,00,000",
+    joiningDate: "2027-01-15",
+    offerAccepted: true,
+    firstName: "Ramesh",
+    lastName: "Patil",
+    dob: "1998-05-14",
+    gender: "MALE",
+    bloodGroup: "O+",
+    maritalStatus: "Single",
+    phone: "9876543210",
+    personalEmail: "ramesh.patil@gmail.com",
+    presentAddress: "405 Olympia Business House, Baner, Pune 411045",
+    permanentAddress: "405 Olympia Business House, Baner, Pune 411045",
+    fatherName: "Suresh Patil",
+    emergencyContactName: "Suresh Patil",
+    emergencyContactPhone: "9876543211",
+    pan: "ABCDE1234F",
+    aadhaar: "123456789012",
+    uan: "101234567890",
+    bankName: "HDFC Bank",
+    accountHolderName: "Ramesh Patil",
+    accountNumber: "50100123456789",
+    ifscCode: "HDFC0001234",
+  });
 
   // Form states for Section Modal
   const [secTitle, setSecTitle] = useState("");
@@ -1250,7 +1281,7 @@ export function OnboardingSetupPage() {
       {showPreviewModal &&
         createPortal(
           <div className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
               <div className="p-5 border-b border-gray-200 flex items-center justify-between bg-gray-50/70">
                 <div>
                   <h3 className="text-sm font-bold text-gray-950">Candidate Onboarding Form Preview</h3>
@@ -1267,65 +1298,149 @@ export function OnboardingSetupPage() {
                 </button>
               </div>
 
-              <div className="p-6 overflow-y-auto space-y-6">
-                {sortedSections
-                  .filter((s) => s.enabled)
-                  .map((sec, i) => (
-                    <div key={sec.id} className="p-5 border border-gray-200 rounded-2xl space-y-4 bg-white shadow-2xs">
-                      <div className="border-b border-gray-100 pb-3">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
-                          Step {i + 1}
-                        </span>
-                        <h4 className="text-sm font-bold text-gray-950">{sec.title}</h4>
-                        {sec.description && (
-                          <p className="text-xs text-gray-500 mt-0.5">{sec.description}</p>
-                        )}
-                      </div>
+              {(() => {
+                const enabledSteps = sortedSections.filter((s) => s.enabled);
+                const safeIdx = Math.min(previewStepIdx, Math.max(0, enabledSteps.length - 1));
+                const activeSec = enabledSteps[safeIdx];
 
-                      {sec.documents && sec.documents.length > 0 ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                          {sec.documents.map((d) => (
-                            <div key={d.id} className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-1">
-                              <span className="font-semibold text-gray-900 block">{d.name}</span>
-                              <span className="text-[11px] text-gray-500 block">
-                                {d.required ? "Mandatory" : "Optional"} • {d.acceptedFormats.join(", ")} • Max {Math.round(d.maxSizeBytes / 1024 / 1024)}MB
+                return (
+                  <>
+                    {/* Horizontal Numbered Stepper */}
+                    <div className="px-6 pt-4 pb-3 border-b border-gray-100 bg-gray-50/70 overflow-x-auto">
+                      <div className="flex items-center gap-2 min-w-max">
+                        {enabledSteps.map((s, idx) => {
+                          const isCurrent = idx === safeIdx;
+                          const isDone = idx < safeIdx;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setPreviewStepIdx(idx)}
+                              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                                isCurrent
+                                  ? "bg-[#111312] text-white shadow-xs"
+                                  : isDone
+                                  ? "bg-[#E9F5F3] text-[#1F8476]"
+                                  : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
+                              }`}
+                            >
+                              <span
+                                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                                  isCurrent
+                                    ? "bg-[#A3E635] text-[#111312]"
+                                    : isDone
+                                    ? "bg-[#1F8476] text-white"
+                                    : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                {idx + 1}
                               </span>
+                              <span className="truncate max-w-[140px]">{s.title}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Active Step Content */}
+                    <div className="p-6 overflow-y-auto flex-1">
+                      {activeSec ? (
+                        <div className="p-5 border border-gray-200 rounded-2xl space-y-4 bg-white shadow-2xs">
+                          <div className="border-b border-gray-100 pb-3">
+                            <span className="text-[10px] font-bold text-[#1F8476] uppercase tracking-wider block mb-1">
+                              Step {safeIdx + 1} of {enabledSteps.length}
+                            </span>
+                            <h4 className="text-sm font-bold text-gray-950">{activeSec.title}</h4>
+                            {activeSec.description && (
+                              <p className="text-xs text-gray-500 mt-0.5">{activeSec.description}</p>
+                            )}
+                          </div>
+
+                          {activeSec.documents && activeSec.documents.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                              {activeSec.documents.map((d) => (
+                                <div key={d.id} className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-1">
+                                  <span className="font-semibold text-gray-900 block">{d.name}</span>
+                                  <span className="text-[11px] text-gray-500 block">
+                                    {d.required ? "Mandatory" : "Optional"} • {d.acceptedFormats.join(", ")} • Max {Math.round(d.maxSizeBytes / 1024 / 1024)}MB
+                                  </span>
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                      ) : sec.isRepeating ? (
-                        <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-900 space-y-1">
-                          <strong className="font-semibold block text-gray-950">Repeating Multi-Entry Group</strong>
-                          <p className="text-gray-600">
-                            Candidate dynamically enters multiple entries for <strong>{sec.repeatingConfig?.itemLabel || "Entry"}</strong>.
-                          </p>
+                          ) : activeSec.isRepeating ? (
+                            <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-900 space-y-1">
+                              <strong className="font-semibold block text-gray-950">Repeating Multi-Entry Group</strong>
+                              <p className="text-gray-600">
+                                Candidate dynamically enters multiple entries for <strong>{activeSec.repeatingConfig?.itemLabel || "Entry"}</strong>.
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                              {activeSec.fields.map((f) => (
+                                <div key={f.id}>
+                                  <DynamicFieldRenderer
+                                    field={f}
+                                    value={previewFormValues[f.name] ?? f.defaultValue}
+                                    onChange={(val) =>
+                                      setPreviewFormValues((prev) => ({ ...prev, [f.name]: val }))
+                                    }
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                          {sec.fields.map((f) => (
-                            <div key={f.id}>
-                              <DynamicFieldRenderer
-                                field={f}
-                                value={f.defaultValue}
-                                onChange={() => {}}
-                              />
-                            </div>
-                          ))}
-                        </div>
+                        <p className="text-xs text-gray-500 text-center py-8">No enabled onboarding steps.</p>
                       )}
                     </div>
-                  ))}
-              </div>
 
-              <div className="p-4 bg-gray-50 border-t border-gray-200 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowPreviewModal(false)}
-                  className="px-4 py-2 bg-[#A3E635] text-[#111312] rounded-xl text-xs font-semibold hover:bg-[#BEF264] cursor-pointer"
-                >
-                  Close Preview
-                </button>
-              </div>
+                    {/* Wizard Footer */}
+                    <div className="p-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreviewStepIdx(0);
+                          setShowPreviewModal(false);
+                        }}
+                        className="px-3.5 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-100 cursor-pointer"
+                      >
+                        Close Preview
+                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={safeIdx === 0}
+                          onClick={() => setPreviewStepIdx((i) => Math.max(0, i - 1))}
+                          className="px-4 py-2 bg-white border border-gray-200 text-gray-800 rounded-xl text-xs font-semibold hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          Previous
+                        </button>
+                        {safeIdx < enabledSteps.length - 1 ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewStepIdx((i) => Math.min(enabledSteps.length - 1, i + 1))}
+                            className="px-4 py-2 bg-[#A3E635] text-[#111312] rounded-xl text-xs font-semibold hover:bg-[#BEF264] cursor-pointer"
+                          >
+                            Next Step →
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewStepIdx(0);
+                              setShowPreviewModal(false);
+                            }}
+                            className="px-4 py-2 bg-[#1F8476] text-white rounded-xl text-xs font-semibold hover:bg-[#166C61] cursor-pointer"
+                          >
+                            Submit Onboarding (Preview)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>,
           document.body
