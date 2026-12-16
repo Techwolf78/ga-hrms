@@ -34,6 +34,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Ca
 import { Badge } from "../../components/ui/Badge";
 import { Avatar } from "../../components/ui/Avatar";
 import { formatDate } from "../../lib/utils";
+import { AdminLeaveDashboard } from "./AdminLeaveDashboard";
 
 export interface LeaveOverviewPageProps {
   onOpenApplyLeave?: () => void;
@@ -173,8 +174,9 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   return (
     <div className="space-y-4">
       {/* ========================================================================= */}
-      {/* 1. TOP HEADER                                                            */}
+      {/* 1. TOP HEADER (Employee / Manager / HR Personal view)                    */}
       {/* ========================================================================= */}
+      {!(isAdmin && adminTab === "ORG") && (
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight whitespace-nowrap">
@@ -304,6 +306,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
           )}
         </div>
       </div>
+      )}
 
       {/* ========================================================================= */}
       {/* 2. VIEW: EMPLOYEE SELF-SERVICE ("My Leave Balances")                      */}
@@ -662,286 +665,9 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       {/* 4. VIEW: SUPER ADMIN & HR ADMIN ("Corporate Leave Overview")              */}
       {/* ========================================================================= */}
       {isAdmin && adminTab === "ORG" && (
-        <div className="space-y-6">
-          {/* Action Alert Banner for Pending Requests */}
-          {pendingRequests > 0 && (
-            <div className="bg-[#FEF7E0] border border-[#FEEFC3] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FEEFC3] flex items-center justify-center text-[#E69F00] shrink-0">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-[#1B2430]">
-                    {pendingRequests} Leave Application{pendingRequests > 1 ? "s" : ""} Awaiting Review
-                  </p>
-                  <p className="text-xs text-[#697586]">
-                    Action is required from HR and line managers before the upcoming payroll cut-off date.
-                  </p>
-                </div>
-              </div>
-              <Button
-                onClick={() => navigate("/leave/requests")}
-                variant="primary"
-                size="sm"
-                className="bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl text-xs"
-                rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-              >
-                Process Approvals
-              </Button>
-            </div>
-          )}
-
-          {/* KPI Cards Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard
-              label="Total Applications"
-              value={totalRequests}
-              icon={<CalendarCheck2 className="w-6 h-6 text-[#1B2430]" />}
-              subtitle="Processed this fiscal year"
-              accentColor="neutral"
-            />
-
-            <KpiCard
-              label="Pending Approvals"
-              value={pendingRequests}
-              icon={<Clock className="w-6 h-6 text-[#E69F00]" />}
-              trend={pendingRequests > 0 ? { value: "Action Required", isPositive: false } : undefined}
-              subtitle="Awaiting manager signoff"
-              accentColor="amber"
-              onClick={() => navigate("/leave/requests")}
-            />
-
-            <KpiCard
-              label="Approved Leaves"
-              value={approvedRequests}
-              icon={<CheckCircle2 className="w-6 h-6 text-[#188038]" />}
-              trend={{
-                value: `${totalRequests > 0 ? Math.round((approvedRequests / totalRequests) * 100) : 100}% Approved`,
-                isPositive: true,
-              }}
-              subtitle="Reflected in biometric roster"
-              accentColor="emerald"
-            />
-
-            <KpiCard
-              label="Leave Utilization"
-              value="24.8%"
-              icon={<TrendingUp className="w-6 h-6 text-[#111312]" />}
-              trend={{ value: "Healthy Rate", isPositive: true }}
-              subtitle="Against annual employee quota"
-              accentColor="indigo"
-            />
-          </div>
-
-          {/* Visualizations & Upcoming Leaves Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Cols: Approved Leaves by Category & Quotas */}
-            <div className="lg:col-span-2 space-y-6">
-              <Card>
-                <CardHeader>
-                  <div>
-                    <CardTitle>Approved Leaves by Category</CardTitle>
-                    <p className="text-xs text-[#697586] mt-0.5">
-                      Distribution of approved time-off across statutory Casual, Sick, and Privilege Leave quotas.
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => navigate("/leave/policies")}
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs text-[#111312] hover:text-[#166C61]"
-                  >
-                    Policy Rules →
-                  </Button>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={leaveByTypeData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DDE3EA" />
-                        <XAxis
-                          dataKey="name"
-                          stroke="#697586"
-                          fontSize={11}
-                          tickLine={false}
-                          axisLine={{ stroke: "#DDE3EA" }}
-                        />
-                        <YAxis
-                          stroke="#697586"
-                          fontSize={11}
-                          tickLine={false}
-                          axisLine={false}
-                          allowDecimals={false}
-                        />
-                        <Tooltip
-                          cursor={{ fill: "rgba(241, 245, 249, 0.6)" }}
-                          contentStyle={{
-                            backgroundColor: "#1B2430",
-                            borderColor: "#DDE3EA",
-                            borderRadius: "12px",
-                            color: "#FFFFFF",
-                            fontSize: "12px",
-                          }}
-                          itemStyle={{ color: "#F8FAFC" }}
-                          labelStyle={{ color: "#697586", fontWeight: 600, marginBottom: "4px" }}
-                          formatter={(val, name, item) => [
-                            `${val} Approved Requests`,
-                            item.payload.fullName,
-                          ]}
-                        />
-                        <Bar dataKey="requests" fill="#111312" radius={[6, 6, 0, 0]} barSize={36} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  {/* Summary Chips */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-4 mt-2 border-t border-[#DDE3EA]">
-                    {leaveByTypeData.slice(0, 4).map((lt) => (
-                      <div
-                        key={lt.name}
-                        className="p-2.5 rounded-xl bg-[#F7F9FB] border border-[#DDE3EA] flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: lt.color }} />
-                            <span className="font-semibold text-xs text-[#1B2430]">{lt.name}</span>
-                          </div>
-                          <span className="text-[11px] text-[#697586]">{lt.fullName}</span>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-xs font-bold text-[#1B2430]">{lt.requests}</span>
-                          <span className="text-[10px] text-[#697586] block">appr.</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Statutory Quotas Snapshot */}
-              <Card>
-                <CardHeader>
-                  <div>
-                    <CardTitle>Statutory Policy Quotas</CardTitle>
-                    <p className="text-xs text-[#697586] mt-0.5">
-                      Standard annual entitlements and monthly accrual rules per employee.
-                    </p>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {leaveTypes.slice(0, 3).map((policy) => (
-                      <div
-                        key={policy.id}
-                        className="p-3.5 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB] flex flex-col justify-between"
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: policy.color }} />
-                            <span className="font-bold text-xs text-[#1B2430]">{policy.code}</span>
-                          </div>
-                          <Badge variant={policy.isPaid ? "success" : "neutral"} size="sm">
-                            {policy.isPaid ? "Paid" : "Unpaid"}
-                          </Badge>
-                        </div>
-                        <div className="text-xs text-[#1B2430] font-semibold truncate mb-2">{policy.name}</div>
-                        <div className="flex items-baseline justify-between text-xs pt-2 border-t border-[#DDE3EA]">
-                          <span className="text-[#697586]">Annual Quota:</span>
-                          <span className="font-bold text-[#1B2430]">{policy.annualQuota} Days</span>
-                        </div>
-                        <div className="flex items-baseline justify-between text-xs mt-1">
-                          <span className="text-[#697586]">Monthly Accrual:</span>
-                          <span className="font-medium text-[#1B2430]">+{policy.monthlyAccrual} / mo</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Right 1 Col: Upcoming Leaves Feed & Guidelines */}
-            <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between w-full">
-                    <CardTitle>Upcoming Org Leaves</CardTitle>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#F0F4F8] text-[#1B2430]">
-                      {upcomingLeavesCorporate.length} Planned
-                    </span>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {upcomingLeavesCorporate.length === 0 ? (
-                    <div className="text-center py-10 px-4 text-[#697586]">
-                      <Calendar className="w-8 h-8 mx-auto text-[#111312] mb-2" />
-                      <p className="text-xs font-semibold text-[#1B2430]">No Upcoming Leaves</p>
-                      <p className="text-[11px] text-[#697586] mt-0.5">
-                        No approved leaves scheduled across the company in the next 14 days.
-                      </p>
-                    </div>
-                  ) : (
-                    upcomingLeavesCorporate.slice(0, 5).map((l) => {
-                      const emp = employees.find((e) => e.id === l.employeeId);
-                      const lt = leaveTypes.find((t) => t.id === l.leaveTypeId);
-
-                      return (
-                        <div
-                          key={l.id}
-                          className="p-3 bg-white rounded-xl border border-[#DDE3EA] space-y-2 hover:border-[#80B6A1] transition-colors"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <Avatar
-                                src={emp?.avatar}
-                                name={`${emp?.firstName} ${emp?.lastName}`}
-                                size="xs"
-                              />
-                              <div>
-                                <span className="font-semibold text-xs text-[#1B2430] block">
-                                  {emp?.firstName} {emp?.lastName}
-                                </span>
-                                <span className="text-[10px] text-[#697586] font-mono">
-                                  {emp?.employeeCode}
-                                </span>
-                              </div>
-                            </div>
-                            <Badge variant="neutral" size="sm">
-                              {lt?.code || "LV"}
-                            </Badge>
-                          </div>
-
-                          <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-[#DDE3EA]">
-                            <div className="flex items-center gap-1 text-[#697586]">
-                              <Calendar className="w-3 h-3 text-[#111312]" />
-                              <span>{formatDate(l.fromDate)}</span>
-                            </div>
-                            <span className="font-semibold text-[#1B2430] bg-[#F7F9FB] px-2 py-0.5 rounded border border-[#DDE3EA]">
-                              {l.days} {l.days === 1 ? "Day" : "Days"}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Statutory Rules */}
-              <div className="p-4 rounded-2xl border border-[#DDE3EA] bg-[#F7F9FB] space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#111312]" />
-                  <span className="text-xs font-semibold text-[#1B2430]">Statutory Leave Rules</span>
-                </div>
-                <ul className="text-[11px] text-[#697586] space-y-1.5 list-disc pl-4 leading-relaxed">
-                  <li>Casual Leave (CL) cannot be combined with Sick Leave (SL).</li>
-                  <li>Medical certificate mandatory for Sick Leave exceeding 2 consecutive days.</li>
-                  <li>Privilege Leave (PL) requires advance notice of at least 7 working days.</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AdminLeaveDashboard
+          onSwitchToPersonal={isHrAdmin ? () => setAdminTab("MY") : undefined}
+        />
       )}
     </div>
   );

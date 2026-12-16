@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Mail,
@@ -103,6 +103,8 @@ export function EmployeeProfilePage() {
     setShowConfirmPassword(true);
   };
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab") || "overview";
   const navigate = useNavigate();
   const { user } = useAuth();
   const toast = useToast();
@@ -865,7 +867,7 @@ export function EmployeeProfilePage() {
       </div>
 
       {/* Profile Tabs */}
-      <Tabs defaultValue="overview">
+      <Tabs defaultValue={initialTab}>
         <TabList className="bg-white px-4 rounded-t-xl border border-b-0 border-[#DDE3EA]">
           <TabTrigger value="overview">Overview</TabTrigger>
           <TabTrigger value="employment">Employment</TabTrigger>

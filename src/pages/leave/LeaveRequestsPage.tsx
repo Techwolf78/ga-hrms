@@ -87,18 +87,21 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
       const targetEmpCode = currentEmployee?.employeeCode || "EMP-1004";
       return leaveRequests.filter((l) => l.employeeId === targetEmpId || l.employeeId === targetEmpCode);
     }
-    if (isManager) {
+    if (isManager || isHrAdmin) {
       if (managerTab === "MY_LEAVES") {
         const targetEmpId = currentEmployee?.id || user?.employeeId || "EMP-1003";
         const targetEmpCode = currentEmployee?.employeeCode || "EMP-1003";
         return leaveRequests.filter((l) => l.employeeId === targetEmpId || l.employeeId === targetEmpCode);
+      }
+      if (isHrAdmin) {
+        return leaveRequests;
       }
       return leaveRequests.filter((l) =>
         directReports.some((dr) => dr.id === l.employeeId || dr.employeeCode === l.employeeId)
       );
     }
     return leaveRequests;
-  }, [isEmployee, isManager, managerTab, leaveRequests, currentEmployee, user?.employeeId, directReports]);
+  }, [isEmployee, isManager, isHrAdmin, managerTab, leaveRequests, currentEmployee, user?.employeeId, directReports]);
 
   // Counts for tabs/ribbon
   const pendingCount = scopedRequests.filter((l) => l.status === "PENDING").length;
@@ -194,7 +197,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
       {/* ========================================================================= */}
       {/* 2. MANAGER DUAL TAB SWITCHER                                             */}
       {/* ========================================================================= */}
-      {isManager && (
+      {(isManager || isHrAdmin) && (
         <div className="border-b border-[#DDE3EA] flex gap-6 text-xs font-semibold">
           <button
             onClick={() => setManagerTab("TEAM")}
@@ -204,7 +207,11 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
               }`}
           >
             <Users className="w-4 h-4" />
-            <span>Direct Reports Requests ({directReports.length} Members)</span>
+            <span>
+              {isHrAdmin
+                ? `All Leave Requests (${leaveRequests.length})`
+                : `Direct Reports Requests (${directReports.length} Members)`}
+            </span>
           </button>
 
           <button
@@ -509,7 +516,7 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
                       {/* Actions: Strictly Scoped per Role */}
                       <td className="py-3.5 px-4 text-right">
                         {/* 1. Admin & Manager Approval Actions */}
-                        {!isEmployee && (isSuperAdmin || isHrAdmin || (isManager && managerTab === "TEAM")) ? (
+                        {!isEmployee && (isSuperAdmin || ((isManager || isHrAdmin) && managerTab === "TEAM")) ? (
                           req.status === "PENDING" ? (
                             <div className="flex items-center justify-end gap-1.5">
                               <Button
