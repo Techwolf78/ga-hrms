@@ -166,9 +166,7 @@ export function AttendanceCorrectionPage() {
     if (holidayDates.has(dateStr)) return "H";
     const [y, m, d] = dateStr.split("-").map(Number);
     if (y && m && d && new Date(y, m - 1, d).getDay() === 0) return "WO";
-    const todayStr = new Date().toISOString().slice(0, 10);
-    if (dateStr < todayStr) return "A";
-    return "-";
+    return "A";
   };
 
   const handleStatusChange = async (employeeId: string, dateStr: string, nextCode: UiCode) => {
@@ -428,7 +426,6 @@ export function AttendanceCorrectionPage() {
                                 }
                                 className={`w-12 text-[11px] font-semibold rounded-md border px-1 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-gray-950/20 text-center ${CODE_COLORS[code]}`}
                               >
-                                <option value="-" className="bg-white text-gray-900">-</option>
                                 <option value="P" className="bg-white text-gray-900">P (Present)</option>
                                 <option value="A" className="bg-white text-gray-900">A (Absent)</option>
                                 <option value="HD" className="bg-white text-gray-900">HD (Half Day)</option>
