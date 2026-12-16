@@ -435,189 +435,205 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let cancelled = false;
     async function loadFromBackend() {
       setIsHydrating(true);
-      try {
-        const org = await apiRequest<{
-          company: Company | null;
-          settings: CompanySettings | null;
-          branches: Branch[];
-          departments: Department[];
-          designations: Designation[];
-        }>("/organization/bootstrap");
-        if (!cancelled && org) {
-          if (org.company) {
-            setCompany(org.company);
-            storage.set(STORAGE_KEYS.COMPANY, org.company);
+      const isHrOrAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
+
+      const loadOrg = async () => {
+        try {
+          const org = await apiRequest<{
+            company: Company | null;
+            settings: CompanySettings | null;
+            branches: Branch[];
+            departments: Department[];
+            designations: Designation[];
+          }>("/organization/bootstrap");
+          if (!cancelled && org) {
+            if (org.company) {
+              setCompany(org.company);
+              storage.set(STORAGE_KEYS.COMPANY, org.company);
+            }
+            if (org.settings) {
+              setSettings(org.settings);
+              storage.set(STORAGE_KEYS.SETTINGS, org.settings);
+            }
+            if (org.branches) {
+              setBranches(org.branches);
+              storage.set(STORAGE_KEYS.BRANCHES, org.branches);
+            }
+            if (org.departments) {
+              setDepartments(org.departments);
+              storage.set(STORAGE_KEYS.DEPARTMENTS, org.departments);
+            }
+            if (org.designations) {
+              setDesignations(org.designations);
+              storage.set(STORAGE_KEYS.DESIGNATIONS, org.designations);
+            }
           }
-          if (org.settings) {
-            setSettings(org.settings);
-            storage.set(STORAGE_KEYS.SETTINGS, org.settings);
-          }
-          if (org.branches) {
-            setBranches(org.branches);
-            storage.set(STORAGE_KEYS.BRANCHES, org.branches);
-          }
-          if (org.departments) {
-            setDepartments(org.departments);
-            storage.set(STORAGE_KEYS.DEPARTMENTS, org.departments);
-          }
-          if (org.designations) {
-            setDesignations(org.designations);
-            storage.set(STORAGE_KEYS.DESIGNATIONS, org.designations);
-          }
+        } catch {
+          // Backend offline or unauthenticated
         }
-      } catch {
-        // Backend offline or unauthenticated
-      } finally {
-        if (!cancelled) setIsAttendanceLoading(false);
-      }
+      };
+
+      const loadEmployees = async () => {
+        try {
+          const [emps, docs] = await Promise.all([
+            apiRequest<Employee[]>("/employees"),
+            apiRequest<EmployeeDocument[]>("/employees/documents").catch(() => []),
+          ]);
+          if (!cancelled) {
+            setEmployees(emps || []);
+            storage.set(STORAGE_KEYS.EMPLOYEES, emps || []);
+            setDocuments(docs || []);
+            storage.set(STORAGE_KEYS.DOCUMENTS, docs || []);
+          }
+        } catch {
+          // Backend offline or unauthenticated
+        }
+      };
+
+      const loadOnboarding = async () => {
+        try {
+          const [onbConfig, onbDossiers] = await Promise.all([
+            apiRequest<OnboardingConfig | null>("/onboarding/config"),
+            isHrOrAdmin
+              ? apiRequest<CandidateDossier[]>("/onboarding/dossiers").catch(() => [])
+              : user?.employeeId
+              ? apiRequest<CandidateDossier | null>(`/onboarding/dossiers/${user.employeeId}`)
+                  .then((d) => (d ? [d] : []))
+                  .catch(() => [])
+              : Promise.resolve([]),
+          ]);
+          if (!cancelled) {
+            if (onbConfig) {
+              setOnboardingConfig(onbConfig);
+              storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, onbConfig);
+            }
+            setOnboardingDossiers(onbDossiers || []);
+            storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, onbDossiers || []);
+          }
+        } catch {
+          // Backend offline or unauthenticated
+        }
+      };
+
+      const loadAttendanceAndLeaves = async () => {
+        try {
+          const [attData, leaveData] = await Promise.all([
+            apiRequest<{
+              shifts: Shift[];
+              attendanceRecords: AttendanceRecord[];
+              regularizations: AttendanceRegularization[];
+            }>("/attendance/bootstrap"),
+            apiRequest<{
+              leaveTypes: LeaveType[];
+              leaveBalances: any[];
+              leaveRequests: LeaveRequest[];
+              holidays: Holiday[];
+            }>("/leaves/bootstrap"),
+          ]);
+          if (!cancelled) {
+            const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
+            const rawMerged = geoEntries.length > 0
+              ? mergeGeoSelfieEntries(attData.attendanceRecords || [], storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []), attData.shifts || [], geoEntries)
+              : (attData.attendanceRecords || []);
+            const mergedAttendance = rawMerged.map((rec) => {
+              if (rec.lastOut || !rec.punches || rec.punches.length < 2) return rec;
+              const sortedTimes = rec.punches.map((p) => p.time).filter(Boolean).sort();
+              const firstIn = rec.firstIn || sortedTimes[0] || null;
+              const lastTime = sortedTimes[sortedTimes.length - 1] || null;
+              if (!firstIn || !lastTime || lastTime === firstIn) return rec;
+              const workingHours = calculateHours(firstIn, lastTime);
+              return { ...rec, firstIn, lastOut: lastTime, workingHours };
+            });
+            setShifts(attData.shifts || []);
+            storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
+            setAttendance(mergedAttendance);
+            storage.set(STORAGE_KEYS.ATTENDANCE, mergedAttendance);
+            const mergedRegs = mergeRegSnapshots(attData.regularizations || []);
+            setRegularizations(mergedRegs);
+            storage.set(STORAGE_KEYS.REGULARIZATIONS, mergedRegs);
+            setLeaveTypes(leaveData.leaveTypes || []);
+            storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes || []);
+            setLeaveRequests(leaveData.leaveRequests || []);
+            storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests || []);
+            setHolidays(leaveData.holidays || []);
+            storage.set(STORAGE_KEYS.HOLIDAYS, leaveData.holidays || []);
+          }
+        } catch {
+          // Backend offline or unauthenticated
+        } finally {
+          if (!cancelled) setIsAttendanceLoading(false);
+        }
+      };
+
+      const loadPayroll = async () => {
+        try {
+          const payData = await apiRequest<{
+            salaryStructures: SalaryStructure[];
+            payrollRecords: PayrollRecord[];
+            payslips: Payslip[];
+          }>("/payroll/bootstrap");
+          if (!cancelled) {
+            setSalaryStructures(payData.salaryStructures || []);
+            storage.set(STORAGE_KEYS.SALARY_STRUCTURES, payData.salaryStructures || []);
+            setPayroll(payData.payrollRecords || []);
+            storage.set(STORAGE_KEYS.PAYROLL, payData.payrollRecords || []);
+            setPayslips(payData.payslips || []);
+            storage.set(STORAGE_KEYS.PAYSLIPS, payData.payslips || []);
+          }
+        } catch {
+          // Backend offline or unauthenticated
+        }
+      };
+
+      const loadSystem = async () => {
+        try {
+          const [notifs, logs] = await Promise.all([
+            apiRequest<NotificationItem[]>("/system/notifications").catch(() => []),
+            isHrOrAdmin ? apiRequest<AuditLog[]>("/system/audit-logs").catch(() => []) : Promise.resolve([]),
+          ]);
+          if (!cancelled) {
+            setNotifications(notifs || []);
+            storage.set(STORAGE_KEYS.NOTIFICATIONS, notifs || []);
+            setAuditLogs(logs || []);
+            storage.set(STORAGE_KEYS.AUDIT_LOGS, logs || []);
+          }
+        } catch {
+          // Backend offline or unauthenticated
+        }
+      };
+
+      const loadAppraisals = async () => {
+        try {
+          const [cycles, kras, records, templates] = await Promise.all([
+            apiRequest<AppraisalCycle[]>("/appraisals/cycles"),
+            apiRequest<EmployeeKraAssignment[]>("/appraisals/kra-assignments"),
+            apiRequest<EmployeeAppraisalRecord[]>("/appraisals/records"),
+            apiRequest<KraTemplate[]>("/appraisals/templates"),
+          ]);
+          if (cancelled) return;
+          setAppraisalCycles(cycles || []);
+          storage.set("ga_hrms_appraisal_cycles", cycles || []);
+          setKraAssignments(kras || []);
+          storage.set("ga_hrms_kra_assignments", kras || []);
+          setEmployeeAppraisals(records || []);
+          storage.set("ga_hrms_employee_appraisals", records || []);
+          setKraTemplates(templates || []);
+          storage.set("ga_hrms_kra_templates", templates || []);
+        } catch {
+          // Backend offline or not yet migrated; keep localStorage/seed fallback
+        }
+      };
 
       try {
-        const [emps, docs] = await Promise.all([
-          apiRequest<Employee[]>("/employees"),
-          apiRequest<EmployeeDocument[]>("/employees/documents").catch(() => []),
+        await Promise.allSettled([
+          loadOrg(),
+          loadEmployees(),
+          loadOnboarding(),
+          loadAttendanceAndLeaves(),
+          loadPayroll(),
+          loadSystem(),
+          loadAppraisals(),
         ]);
-        if (!cancelled) {
-          setEmployees(emps || []);
-          storage.set(STORAGE_KEYS.EMPLOYEES, emps || []);
-          setDocuments(docs || []);
-          storage.set(STORAGE_KEYS.DOCUMENTS, docs || []);
-        }
-      } catch {
-        // Backend offline or unauthenticated
-      } finally {
-        if (!cancelled) setIsAttendanceLoading(false);
-      }
-
-      try {
-        const isHrOrAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
-        const [onbConfig, onbDossiers] = await Promise.all([
-          apiRequest<OnboardingConfig | null>("/onboarding/config"),
-          isHrOrAdmin
-            ? apiRequest<CandidateDossier[]>("/onboarding/dossiers").catch(() => [])
-            : user?.employeeId
-            ? apiRequest<CandidateDossier | null>(`/onboarding/dossiers/${user.employeeId}`)
-                .then((d) => (d ? [d] : []))
-                .catch(() => [])
-            : Promise.resolve([]),
-        ]);
-        if (!cancelled) {
-          if (onbConfig) {
-            setOnboardingConfig(onbConfig);
-            storage.set(STORAGE_KEYS.ONBOARDING_CONFIG, onbConfig);
-          }
-          setOnboardingDossiers(onbDossiers || []);
-          storage.set(STORAGE_KEYS.ONBOARDING_DOSSIERS, onbDossiers || []);
-        }
-      } catch {
-        // Backend offline or unauthenticated
-      } finally {
-        if (!cancelled) setIsAttendanceLoading(false);
-      }
-
-      try {
-        const [attData, leaveData] = await Promise.all([
-          apiRequest<{
-            shifts: Shift[];
-            attendanceRecords: AttendanceRecord[];
-            regularizations: AttendanceRegularization[];
-          }>("/attendance/bootstrap"),
-          apiRequest<{
-            leaveTypes: LeaveType[];
-            leaveBalances: any[];
-            leaveRequests: LeaveRequest[];
-            holidays: Holiday[];
-          }>("/leaves/bootstrap"),
-        ]);
-        if (!cancelled) {
-          const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
-          const rawMerged = geoEntries.length > 0
-            ? mergeGeoSelfieEntries(attData.attendanceRecords || [], storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []), attData.shifts || [], geoEntries)
-            : (attData.attendanceRecords || []);
-          const mergedAttendance = rawMerged.map((rec) => {
-            if (rec.lastOut || !rec.punches || rec.punches.length < 2) return rec;
-            const sortedTimes = rec.punches.map((p) => p.time).filter(Boolean).sort();
-            const firstIn = rec.firstIn || sortedTimes[0] || null;
-            const lastTime = sortedTimes[sortedTimes.length - 1] || null;
-            if (!firstIn || !lastTime || lastTime === firstIn) return rec;
-            const workingHours = calculateHours(firstIn, lastTime);
-            return { ...rec, firstIn, lastOut: lastTime, workingHours };
-          });
-          setShifts(attData.shifts || []);
-          storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
-          setAttendance(mergedAttendance);
-          storage.set(STORAGE_KEYS.ATTENDANCE, mergedAttendance);
-          const mergedRegs = mergeRegSnapshots(attData.regularizations || []);
-          setRegularizations(mergedRegs);
-          storage.set(STORAGE_KEYS.REGULARIZATIONS, mergedRegs);
-          setLeaveTypes(leaveData.leaveTypes || []);
-          storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes || []);
-          setLeaveRequests(leaveData.leaveRequests || []);
-          storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests || []);
-          setHolidays(leaveData.holidays || []);
-          storage.set(STORAGE_KEYS.HOLIDAYS, leaveData.holidays || []);
-        }
-      } catch {
-        // Backend offline or unauthenticated
-      } finally {
-        if (!cancelled) setIsAttendanceLoading(false);
-      }
-
-      try {
-        const payData = await apiRequest<{
-          salaryStructures: SalaryStructure[];
-          payrollRecords: PayrollRecord[];
-          payslips: Payslip[];
-        }>("/payroll/bootstrap");
-        if (!cancelled) {
-          setSalaryStructures(payData.salaryStructures || []);
-          storage.set(STORAGE_KEYS.SALARY_STRUCTURES, payData.salaryStructures || []);
-          setPayroll(payData.payrollRecords || []);
-          storage.set(STORAGE_KEYS.PAYROLL, payData.payrollRecords || []);
-          setPayslips(payData.payslips || []);
-          storage.set(STORAGE_KEYS.PAYSLIPS, payData.payslips || []);
-        }
-      } catch {
-        // Backend offline or unauthenticated
-      } finally {
-        if (!cancelled) setIsAttendanceLoading(false);
-      }
-
-      try {
-        const isHrOrAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
-        const [notifs, logs] = await Promise.all([
-          apiRequest<NotificationItem[]>("/system/notifications").catch(() => []),
-          isHrOrAdmin ? apiRequest<AuditLog[]>("/system/audit-logs").catch(() => []) : Promise.resolve([]),
-        ]);
-        if (!cancelled) {
-          setNotifications(notifs || []);
-          storage.set(STORAGE_KEYS.NOTIFICATIONS, notifs || []);
-          setAuditLogs(logs || []);
-          storage.set(STORAGE_KEYS.AUDIT_LOGS, logs || []);
-        }
-      } catch {
-        // Backend offline or unauthenticated
-      } finally {
-        if (!cancelled) setIsAttendanceLoading(false);
-      }
-
-      try {
-        const [cycles, kras, records, templates] = await Promise.all([
-          apiRequest<AppraisalCycle[]>("/appraisals/cycles"),
-          apiRequest<EmployeeKraAssignment[]>("/appraisals/kra-assignments"),
-          apiRequest<EmployeeAppraisalRecord[]>("/appraisals/records"),
-          apiRequest<KraTemplate[]>("/appraisals/templates"),
-        ]);
-        if (cancelled) return;
-        setAppraisalCycles(cycles || []);
-        storage.set("ga_hrms_appraisal_cycles", cycles || []);
-        setKraAssignments(kras || []);
-        storage.set("ga_hrms_kra_assignments", kras || []);
-        setEmployeeAppraisals(records || []);
-        storage.set("ga_hrms_employee_appraisals", records || []);
-        setKraTemplates(templates || []);
-        storage.set("ga_hrms_kra_templates", templates || []);
-      } catch {
-        // Backend offline or not yet migrated; keep localStorage/seed fallback
       } finally {
         if (!cancelled) {
           setIsHydrating(false);
