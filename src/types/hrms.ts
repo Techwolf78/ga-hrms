@@ -297,6 +297,8 @@ export interface LeaveType {
 }
 
 export interface LeaveBalance {
+  id?: string;
+  employeeId?: string;
   leaveTypeId: string;
   allocated: number;
   used: number;

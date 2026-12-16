@@ -12,6 +12,7 @@ import {
   GeoSelfiePunchInput,
   PunchLog,
   LeaveType,
+  LeaveBalance,
   LeaveRequest,
   Holiday,
   Shift,
@@ -220,6 +221,7 @@ interface HrmsContextType {
   isHydrating: boolean;
   regularizations: AttendanceRegularization[];
   leaveTypes: LeaveType[];
+  leaveBalances: LeaveBalance[];
   leaveRequests: LeaveRequest[];
   holidays: Holiday[];
   shifts: Shift[];
@@ -302,11 +304,13 @@ interface HrmsContextType {
   updateHoliday: (id: string, updates: Partial<Holiday>) => boolean;
   deleteHoliday: (id: string) => boolean;
 
-  applyLeave: (request: Omit<LeaveRequest, "id" | "appliedDate" | "status">) => void;
+  applyLeave: (
+    request: Omit<LeaveRequest, "id" | "appliedDate" | "status"> & { attachmentUrl?: string }
+  ) => Promise<void>;
   approveLeave: (id: string) => void;
   rejectLeave: (id: string, reason?: string) => void;
 
-  applyRegularization: (reg: Omit<AttendanceRegularization, "id" | "appliedDate" | "status">) => void;
+  applyRegularization: (reg: Omit<AttendanceRegularization, "id" | "appliedDate" | "status">) => Promise<void>;
   approveRegularization: (id: string) => void;
   rejectRegularization: (id: string, comment?: string) => void;
 
@@ -382,6 +386,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     mergeRegSnapshots(storage.get(STORAGE_KEYS.REGULARIZATIONS, []))
   );
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>(() => storage.get(STORAGE_KEYS.LEAVE_TYPES, []));
+  const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>(() =>
+    storage.get<LeaveBalance[]>("ga_hrms_leave_balances", [])
+  );
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(() => storage.get(STORAGE_KEYS.LEAVE_REQUESTS, []));
   const [isAttendanceLoading, setIsAttendanceLoading] = useState<boolean>(true);
   const [holidays, setHolidays] = useState<Holiday[]>(() => storage.get(STORAGE_KEYS.HOLIDAYS, []));
@@ -460,13 +467,15 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const leaveData = await apiRequest<{
         leaveTypes: LeaveType[];
-        leaveBalances: any[];
+        leaveBalances: LeaveBalance[];
         leaveRequests: LeaveRequest[];
         holidays: Holiday[];
       }>("/leaves/bootstrap");
       if (isCancelled?.()) return;
       setLeaveTypes(leaveData.leaveTypes || []);
       storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes || []);
+      setLeaveBalances(leaveData.leaveBalances || []);
+      storage.set("ga_hrms_leave_balances", leaveData.leaveBalances || []);
       setLeaveRequests(leaveData.leaveRequests || []);
       storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests || []);
       setHolidays(leaveData.holidays || []);
@@ -512,6 +521,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setPayslips([]);
       setAttendance([]);
       setRegularizations([]);
+      setLeaveBalances([]);
       setLeaveRequests([]);
       setIsHydrating(false);
       return;
@@ -1357,66 +1367,63 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   // --- LEAVE WORKFLOW ---
-  const applyLeave = useCallback((requestData: Omit<LeaveRequest, "id" | "appliedDate" | "status">) => {
-    const newId = `lr-${Date.now()}`;
-    const newRequest: LeaveRequest = {
-      ...requestData,
-      id: newId,
-      status: "PENDING",
-      appliedDate: new Date().toISOString().split("T")[0],
-    };
-    const updated = [newRequest, ...leaveRequests];
-    storage.set(STORAGE_KEYS.LEAVE_REQUESTS, updated);
-    setLeaveRequests(updated);
+  const applyLeave = useCallback(
+    async (
+      requestData: Omit<LeaveRequest, "id" | "appliedDate" | "status"> & { attachmentUrl?: string }
+    ): Promise<void> => {
+      let createdRecord: LeaveRequest;
 
-    // Add notification
-    const emp = employees.find((e) => e.id === requestData.employeeId);
-    const lt = leaveTypes.find((t) => t.id === requestData.leaveTypeId);
-    const newNotif: NotificationItem = {
-      id: `notif-${Date.now()}`,
-      title: "New Leave Application",
-      message: `${emp?.firstName || "Employee"} applied for ${requestData.days} day(s) ${lt?.name || "Leave"}.`,
-      type: "leave",
-      timestamp: "Just now",
-      isRead: false,
-      link: "/leave/requests",
-    };
-    storage.set(STORAGE_KEYS.NOTIFICATIONS, [newNotif, ...notifications]);
-    setNotifications([newNotif, ...notifications]);
-
-    recordAuditLog(
-      "Leave Application Submitted",
-      "LEAVE",
-      `Employee ${requestData.employeeId} applied for ${requestData.days} days (${requestData.fromDate} to ${requestData.toDate}).`,
-      user || undefined
-    );
-    toast.success("Leave application submitted for approval!");
-    void apiRequest<LeaveRequest>("/leaves/requests", {
-      method: "POST",
-      body: JSON.stringify(requestData),
-    })
-      .then((created) => {
-        setLeaveRequests((prev) => {
-          const next = [created, ...prev.filter((r) => r.id !== newId && r.id !== created.id)];
-          storage.set(STORAGE_KEYS.LEAVE_REQUESTS, next);
-          return next;
+      if (getAuthToken()) {
+        createdRecord = await apiRequest<LeaveRequest>("/leaves/requests", {
+          method: "POST",
+          body: JSON.stringify(requestData),
         });
-      })
-      .catch((err: any) => {
-        if (err && typeof err.status === "number" && (err.status === 400 || err.status === 401 || err.status === 409)) {
-          toast.error(
-            err.status === 401
-              ? "Session expired. Please sign in again to submit your leave."
-              : err.message || "Leave application rejected."
-          );
-          setLeaveRequests((prev) => {
-            const next = prev.filter((r) => r.id !== newId);
-            storage.set(STORAGE_KEYS.LEAVE_REQUESTS, next);
-            return next;
-          });
-        }
+      } else {
+        createdRecord = {
+          ...requestData,
+          id: `lr-${Date.now()}`,
+          status: "PENDING",
+          appliedDate: new Date().toISOString().split("T")[0],
+        };
+      }
+
+      setLeaveRequests((prev) => {
+        const next = [createdRecord, ...prev.filter((r) => r.id !== createdRecord.id)];
+        storage.set(STORAGE_KEYS.LEAVE_REQUESTS, next);
+        return next;
       });
-  }, [leaveRequests, employees, leaveTypes, notifications, user, toast]);
+
+      const emp = employees.find((e) => e.id === requestData.employeeId);
+      const lt = leaveTypes.find((t) => t.id === requestData.leaveTypeId);
+      const newNotif: NotificationItem = {
+        id: `notif-${Date.now()}`,
+        title: "New Leave Application",
+        message: `${emp?.firstName || "Employee"} applied for ${requestData.days} day(s) ${lt?.name || "Leave"}.`,
+        type: "leave",
+        timestamp: "Just now",
+        isRead: false,
+        link: "/leave/requests",
+      };
+      setNotifications((prev) => {
+        const next = [newNotif, ...prev];
+        storage.set(STORAGE_KEYS.NOTIFICATIONS, next);
+        return next;
+      });
+
+      recordAuditLog(
+        "Leave Application Submitted",
+        "LEAVE",
+        `Employee ${requestData.employeeId} applied for ${requestData.days} days (${requestData.fromDate} to ${requestData.toDate}).`,
+        user || undefined
+      );
+      toast.success("Leave application submitted for approval!");
+
+      if (getAuthToken()) {
+        void syncLeavesData();
+      }
+    },
+    [employees, leaveTypes, user, toast, syncLeavesData]
+  );
 
   const approveLeave = useCallback((id: string) => {
     const req = leaveRequests.find((r) => r.id === id);
@@ -1452,8 +1459,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void apiRequest(`/leaves/requests/${id}/review`, {
       method: "POST",
       body: JSON.stringify({ decision: "APPROVED" }),
-    }).catch(() => {});
-  }, [leaveRequests, attendance, user, toast]);
+    })
+      .then(() => syncLeavesData())
+      .catch(() => {});
+  }, [leaveRequests, attendance, user, toast, syncLeavesData]);
 
   const rejectLeave = useCallback((id: string, reason?: string) => {
     const updated = leaveRequests.map((r) =>
@@ -1475,8 +1484,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void apiRequest(`/leaves/requests/${id}/review`, {
       method: "POST",
       body: JSON.stringify({ decision: "REJECTED", rejectionReason: reason }),
-    }).catch(() => {});
-  }, [leaveRequests, user, toast]);
+    })
+      .then(() => syncLeavesData())
+      .catch(() => {});
+  }, [leaveRequests, user, toast, syncLeavesData]);
 
   const loadAttendanceMonth = useCallback(async (monthStr: string) => {
     if (!monthStr || !getAuthToken()) return;
@@ -1498,7 +1509,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- ATTENDANCE REGULARIZATION ---
   const applyRegularization = useCallback(
-    (data: Omit<AttendanceRegularization, "id" | "appliedDate" | "status">) => {
+    async (data: Omit<AttendanceRegularization, "id" | "appliedDate" | "status">): Promise<void> => {
       const existingAtt = attendance.find(
         (a) => a.employeeId === data.employeeId && a.date === data.date
       );
@@ -1514,49 +1525,45 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         originalStatus: data.originalStatus ?? existingAtt?.status ?? "ABSENT",
       };
 
-      const newId = `reg-${Date.now()}`;
-      saveRegSnapshot(newId, data.employeeId, data.date, snapshot);
+      let createdWithSnapshot: AttendanceRegularization;
 
-      const newReg: AttendanceRegularization = {
-        ...data,
-        ...snapshot,
-        id: newId,
-        status: "PENDING",
-        appliedDate: new Date().toISOString().split("T")[0],
-      };
-      const updated = [newReg, ...regularizations];
-      storage.set(STORAGE_KEYS.REGULARIZATIONS, updated);
-      setRegularizations(updated);
+      if (getAuthToken()) {
+        const created = await apiRequest<AttendanceRegularization>("/attendance/regularizations", {
+          method: "POST",
+          body: JSON.stringify({
+            employeeId: data.employeeId,
+            date: data.date,
+            missingPunchType: data.missingPunchType,
+            requestedTime: data.requestedTime,
+            reason: data.reason,
+          }),
+        });
+        saveRegSnapshot(created.id, created.employeeId, created.date, snapshot);
+        createdWithSnapshot = { ...created, ...snapshot };
+      } else {
+        const newId = `reg-${Date.now()}`;
+        saveRegSnapshot(newId, data.employeeId, data.date, snapshot);
+        createdWithSnapshot = {
+          ...data,
+          ...snapshot,
+          id: newId,
+          status: "PENDING",
+          appliedDate: new Date().toISOString().split("T")[0],
+        };
+      }
+
+      setRegularizations((prev) => {
+        const next = [
+          createdWithSnapshot,
+          ...prev.filter((r) => r.id !== createdWithSnapshot.id),
+        ];
+        storage.set(STORAGE_KEYS.REGULARIZATIONS, next);
+        return next;
+      });
 
       toast.success("Attendance regularization request submitted!");
-      void apiRequest<AttendanceRegularization>("/attendance/regularizations", {
-        method: "POST",
-        body: JSON.stringify({
-          employeeId: data.employeeId,
-          date: data.date,
-          missingPunchType: data.missingPunchType,
-          requestedTime: data.requestedTime,
-          reason: data.reason,
-        }),
-      })
-        .then((created) => {
-          saveRegSnapshot(created.id, created.employeeId, created.date, snapshot);
-          const createdWithSnapshot: AttendanceRegularization = {
-            ...created,
-            ...snapshot,
-          };
-          setRegularizations((prev) => {
-            const next = [
-              createdWithSnapshot,
-              ...prev.filter((r) => r.id !== newId && r.id !== created.id),
-            ];
-            storage.set(STORAGE_KEYS.REGULARIZATIONS, next);
-            return next;
-          });
-        })
-        .catch(() => {});
     },
-    [attendance, regularizations, toast]
+    [attendance, toast]
   );
 
   const approveRegularization = useCallback(
@@ -3225,6 +3232,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isHydrating,
       regularizations,
       leaveTypes,
+      leaveBalances,
       leaveRequests,
       holidays,
       shifts,
@@ -3333,6 +3341,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isHydrating,
       regularizations,
       leaveTypes,
+      leaveBalances,
       leaveRequests,
       holidays,
       shifts,

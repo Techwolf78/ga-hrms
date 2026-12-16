@@ -38,13 +38,14 @@ export function AttendanceCorrectionModal({
 }: AttendanceCorrectionModalProps) {
   const {
     attendance,
+    regularizations,
     employees,
     shifts,
     applyRegularization,
     uploadDocument,
   } = useHrms();
   const { user } = useAuth();
-  const { error: toastError } = useToast();
+  useToast();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -143,6 +144,15 @@ export function AttendanceCorrectionModal({
     }
   };
 
+  const hasPendingForDate = useMemo(() => {
+    return regularizations.some(
+      (r) =>
+        r.employeeId === employeeId &&
+        r.date === date &&
+        r.status === "PENDING"
+    );
+  }, [regularizations, employeeId, date]);
+
   // Determine if form is dirty
   const isDirty = useMemo(() => {
     return reason.trim().length > 0 || attachment !== null;
@@ -183,11 +193,16 @@ export function AttendanceCorrectionModal({
   };
 
   // Submission
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!date) {
       setErrorMessage("Please select a valid attendance date.");
+      return;
+    }
+
+    if (hasPendingForDate) {
+      setErrorMessage("You already have a pending correction request for this date.");
       return;
     }
 
@@ -220,6 +235,7 @@ export function AttendanceCorrectionModal({
       return;
     }
 
+    setErrorMessage("");
     setIsSubmitting(true);
 
     try {
@@ -244,7 +260,7 @@ export function AttendanceCorrectionModal({
         timeValue = requestedInTime;
       }
 
-      applyRegularization({
+      await applyRegularization({
         employeeId,
         date,
         missingPunchType: missingType,
@@ -269,8 +285,10 @@ export function AttendanceCorrectionModal({
       }
 
       resetAndClose();
-    } catch {
-      toastError("Failed to submit attendance correction request.");
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || "Failed to submit attendance correction request."
+      );
       setIsSubmitting(false);
     }
   };
@@ -287,6 +305,15 @@ export function AttendanceCorrectionModal({
         description="Correct a missing punch or report an attendance discrepancy."
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {hasPendingForDate && (
+            <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 text-xs text-amber-800">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>
+                <strong>Pending Request Exists:</strong> You already have a pending attendance correction for {date}.
+              </span>
+            </div>
+          )}
+
           {errorMessage && (
             <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2 text-xs text-rose-700">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -664,7 +691,7 @@ export function AttendanceCorrectionModal({
               size="sm"
               type="submit"
               isLoading={isSubmitting}
-              disabled={isSubmitting || !reason.trim() || !date}
+              disabled={isSubmitting || !reason.trim() || !date || hasPendingForDate}
             >
               Submit Correction
             </Button>

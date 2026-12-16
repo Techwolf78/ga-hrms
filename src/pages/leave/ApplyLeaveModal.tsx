@@ -29,6 +29,7 @@ interface UploadedFile {
 export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
   const {
     leaveTypes,
+    leaveBalances,
     employees,
     holidays,
     applyLeave,
@@ -36,7 +37,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     uploadDocument,
   } = useHrms();
   const { user } = useAuth();
-  const { error: toastError } = useToast();
+  useToast();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -75,19 +76,27 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     return leaveTypes.find((t) => t.id === leaveTypeId) || leaveTypes[0];
   }, [leaveTypes, leaveTypeId]);
 
-  // Quota calculation
+  // Quota calculation (prefer live DB leaveBalances; fallback to annualQuota - approved - pending)
   const { availableQuota } = useMemo(() => {
     if (!selectedPolicy) return { availableQuota: 0 };
-    const used = leaveRequests
+    const dbBalance = leaveBalances.find(
+      (b) =>
+        b.leaveTypeId === selectedPolicy.id &&
+        (!b.employeeId || b.employeeId === employeeId),
+    );
+    if (dbBalance && typeof dbBalance.available === "number") {
+      return { availableQuota: Math.max(0, dbBalance.available) };
+    }
+    const usedOrPending = leaveRequests
       .filter(
         (l) =>
           l.employeeId === employeeId &&
           l.leaveTypeId === selectedPolicy.id &&
-          l.status === "APPROVED",
+          (l.status === "APPROVED" || l.status === "PENDING"),
       )
       .reduce((sum, l) => sum + (l.days || 0), 0);
-    return { availableQuota: Math.max(0, selectedPolicy.annualQuota - used) };
-  }, [leaveRequests, employeeId, selectedPolicy]);
+    return { availableQuota: Math.max(0, selectedPolicy.annualQuota - usedOrPending) };
+  }, [leaveBalances, leaveRequests, employeeId, selectedPolicy]);
 
   const selectedEmployee = useMemo(
     () => employees.find((e) => e.id === employeeId) ?? null,
@@ -194,6 +203,37 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     }
   }, [dateAvailability, duration, fromDate]);
 
+  const selectedPolicyCode = (selectedPolicy?.code || "").toUpperCase();
+  const targetYearPrefix = (fromDate || todayStr).slice(0, 4);
+  const elInstancesThisYear = useMemo(() => {
+    if (selectedPolicyCode !== "EL" || !selectedPolicy) return 0;
+    return leaveRequests.filter(
+      (l) =>
+        l.employeeId === employeeId &&
+        l.leaveTypeId === selectedPolicy.id &&
+        l.status !== "REJECTED" &&
+        l.fromDate.startsWith(targetYearPrefix),
+    ).length;
+  }, [leaveRequests, employeeId, selectedPolicy, selectedPolicyCode, targetYearPrefix]);
+
+  const isProbationBlocked =
+    isInProbation && ["CL", "EL", "SL"].includes(selectedPolicyCode);
+  const isClLimitExceeded = selectedPolicyCode === "CL" && requestedDays > 2;
+  const isElInstanceLimitReached =
+    selectedPolicyCode === "EL" && elInstancesThisYear >= 2;
+  const isElMaxDaysExceeded = selectedPolicyCode === "EL" && requestedDays > 12;
+  const isSlMedicalCertMissing =
+    selectedPolicyCode === "SL" && requestedDays > 2 && !attachment;
+  const isZeroWorkingDays = requestedDays <= 0;
+  const isInsufficientBalance = Boolean(
+    selectedPolicy?.isPaid && requestedDays > 0 && projectedBalance < 0,
+  );
+  const isDurationConflict =
+    dateAvailability.isFullyBlocked ||
+    (duration === "FULL_DAY" && !dateAvailability.canApplyFullDay) ||
+    (duration === "FIRST_HALF" && !dateAvailability.canApplyFirstHalf) ||
+    (duration === "SECOND_HALF" && !dateAvailability.canApplySecondHalf);
+
   const isDirty = useMemo(() => {
     return (
       reason.trim().length > 0 ||
@@ -254,7 +294,15 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         setErrorMessage("Attachment size exceeds 5MB limit.");
         return;
       }
-      setAttachment({ name: file.name, size: file.size });
+      const reader = new FileReader();
+      reader.onload = () => {
+        setAttachment({
+          name: file.name,
+          size: file.size,
+          url: typeof reader.result === "string" ? reader.result : undefined,
+        });
+      };
+      reader.readAsDataURL(file);
       setErrorMessage("");
     }
   };
@@ -265,7 +313,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (dateAvailability.isFullyBlocked) {
@@ -273,11 +321,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       return;
     }
 
-    if (
-      (duration === "FULL_DAY" && !dateAvailability.canApplyFullDay) ||
-      (duration === "FIRST_HALF" && !dateAvailability.canApplyFirstHalf) ||
-      (duration === "SECOND_HALF" && !dateAvailability.canApplySecondHalf)
-    ) {
+    if (isDurationConflict) {
       setErrorMessage(
         dateAvailability.notice ||
           "Selected leave duration is not available for this date.",
@@ -295,6 +339,32 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       return;
     }
 
+    if (isZeroWorkingDays) {
+      setErrorMessage("Selected dates fall only on weekends or public holidays (0 working days).");
+      return;
+    }
+
+    if (isProbationBlocked) {
+      setErrorMessage("Employees in 90-day probation are not eligible for CL/EL/SL. You may apply for LWP.");
+      return;
+    }
+
+    if (isElInstanceLimitReached) {
+      setErrorMessage("Earned Leave can only be availed in 2 instances per calendar year.");
+      return;
+    }
+
+    if (isElMaxDaysExceeded) {
+      setErrorMessage("Earned Leave cannot exceed 12 days in one instance.");
+      return;
+    }
+
+    if (isInsufficientBalance) {
+      setErrorMessage(`Insufficient ${selectedPolicy?.name || "leave"} balance. Available: ${availableQuota} day(s), Requested: ${requestedDays}.`);
+      return;
+    }
+
+    setErrorMessage("");
     setIsSubmitting(true);
 
     try {
@@ -306,33 +376,26 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             ? "AFTERNOON"
             : undefined;
 
-      applyLeave({
-        employeeId,
-        leaveTypeId: selectedPolicy?.id || leaveTypeId,
-        fromDate,
-        toDate: isHalf ? fromDate : toDate,
-        days: requestedDays,
-        isHalfDay: isHalf,
-        halfDaySession: session,
-        reason: reason.trim(),
-      });
-
+      let uploadedAttachmentUrl: string | undefined;
       if (attachment) {
         if (attachment.url && getAuthToken()) {
-          void apiRequest<{ id: string; url: string }>(
-            "/leaves/attachments/upload",
-            {
-              method: "POST",
-              body: JSON.stringify({
-                employeeId,
-                fileName: attachment.name,
-                mimeType: "application/octet-stream",
-                dataUrl: attachment.url,
-              }),
-            },
-          ).catch(() => {
+          try {
+            const uploaded = await apiRequest<{ id: string; url: string }>(
+              "/leaves/attachments/upload",
+              {
+                method: "POST",
+                body: JSON.stringify({
+                  employeeId,
+                  fileName: attachment.name,
+                  mimeType: "application/octet-stream",
+                  dataUrl: attachment.url,
+                }),
+              },
+            );
+            uploadedAttachmentUrl = uploaded?.url;
+          } catch {
             // Non-blocking: local metadata record still saved
-          });
+          }
         }
         uploadDocument(
           {
@@ -346,9 +409,23 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         );
       }
 
+      await applyLeave({
+        employeeId,
+        leaveTypeId: selectedPolicy?.id || leaveTypeId,
+        fromDate,
+        toDate: isHalf ? fromDate : toDate,
+        days: requestedDays,
+        isHalfDay: isHalf,
+        halfDaySession: session,
+        reason: reason.trim(),
+        attachmentUrl: uploadedAttachmentUrl,
+      });
+
       resetAndClose();
-    } catch {
-      toastError("Failed to submit leave request.");
+    } catch (err: any) {
+      const msg =
+        err?.message || "Failed to submit leave request. Please check your details and try again.";
+      setErrorMessage(msg);
       setIsSubmitting(false);
     }
   };
@@ -413,6 +490,49 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               <span>
                 <strong>Medical Certificate Required:</strong> A medical
                 certificate is mandatory for Sick Leave exceeding 2 days.
+              </span>
+            </div>
+          )}
+
+          {isElInstanceLimitReached && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Earned Leave Limit Reached:</strong> Earned Leave can
+                only be availed in 2 instances per calendar year (
+                {elInstancesThisYear}/2 used in {targetYearPrefix}).
+              </span>
+            </div>
+          )}
+
+          {isElMaxDaysExceeded && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Earned Leave Cap:</strong> Earned Leave cannot exceed
+                12 days in one instance.
+              </span>
+            </div>
+          )}
+
+          {isInsufficientBalance && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Insufficient Balance:</strong> Available{" "}
+                {selectedPolicy?.name || "leave"} balance is {availableQuota}{" "}
+                day(s), but you requested {requestedDays} day(s). You may apply
+                for LWP instead.
+              </span>
+            </div>
+          )}
+
+          {isZeroWorkingDays && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>0 Working Days Selected:</strong> The chosen date range
+                falls entirely on weekends or public holidays.
               </span>
             </div>
           )}
@@ -748,14 +868,14 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 isSubmitting ||
                 !reason.trim() ||
                 (duration === "FULL_DAY" && toDate < fromDate) ||
-                (isInProbation &&
-                  ["CL", "EL", "SL"].includes(
-                    (selectedPolicy?.code || "").toUpperCase(),
-                  )) ||
-                (selectedPolicy?.code === "CL" && requestedDays > 2) ||
-                (selectedPolicy?.code === "SL" &&
-                  requestedDays > 2 &&
-                  !attachment)
+                isZeroWorkingDays ||
+                isDurationConflict ||
+                isProbationBlocked ||
+                isClLimitExceeded ||
+                isElInstanceLimitReached ||
+                isElMaxDaysExceeded ||
+                isInsufficientBalance ||
+                isSlMedicalCertMissing
               }
               className="text-xs bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl shadow-xs"
             >
