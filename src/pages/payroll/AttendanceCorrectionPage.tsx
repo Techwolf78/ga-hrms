@@ -46,7 +46,7 @@ const CODE_COLORS: Record<UiCode, string> = {
 
 export function AttendanceCorrectionPage() {
   const navigate = useNavigate();
-  const { employees, attendanceRecords, holidays, payroll, refreshData } = useHrms() as any;
+  const { employees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, refreshData } = useHrms() as any;
   const toastCtx = useToast() as any;
   const notify = (msg: string, type: "success" | "error") => {
     if (typeof toastCtx?.showToast === "function") toastCtx.showToast(msg, type);
@@ -154,6 +154,31 @@ export function AttendanceCorrectionPage() {
     return set;
   }, [holidays]);
 
+  const leaveDateMap = useMemo(() => {
+    const typeCodeById: Record<string, UiCode> = {};
+    for (const lt of leaveTypes ?? []) {
+      const code = String(lt.code || lt.name || "").toUpperCase();
+      if (code.includes("LWP")) typeCodeById[lt.id] = "LWP";
+      else if (code.includes("SL") || code.includes("SICK")) typeCodeById[lt.id] = "SL";
+      else if (code.includes("EL") || code.includes("EARNED")) typeCodeById[lt.id] = "EL";
+      else typeCodeById[lt.id] = "CL";
+    }
+    const map: Record<string, UiCode> = {};
+    for (const lr of leaveRequests ?? []) {
+      if (lr.status !== "APPROVED" || !lr.fromDate || !lr.toDate) continue;
+      const code: UiCode = typeCodeById[lr.leaveTypeId] ?? "CL";
+      const start = new Date(`${String(lr.fromDate).slice(0, 10)}T00:00:00Z`);
+      const end = new Date(`${String(lr.toDate).slice(0, 10)}T00:00:00Z`);
+      for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+        const ds = d.toISOString().slice(0, 10);
+        if (ds.startsWith(selectedMonth)) {
+          map[`${lr.employeeId}_${ds}`] = code;
+        }
+      }
+    }
+    return map;
+  }, [leaveRequests, leaveTypes, selectedMonth]);
+
   const getCellCode = (emp: any, dateStr: string): UiCode => {
     const keyById = `${emp.id}_${dateStr}`;
     const keyByCode = `${emp.employeeCode}_${dateStr}`;
@@ -161,7 +186,9 @@ export function AttendanceCorrectionPage() {
       overrides[keyById] ??
       overrides[keyByCode] ??
       attendanceMap[keyById] ??
-      attendanceMap[keyByCode];
+      attendanceMap[keyByCode] ??
+      leaveDateMap[keyById] ??
+      leaveDateMap[keyByCode];
     if (explicit && explicit !== "-") return explicit;
     if (holidayDates.has(dateStr)) return "H";
     const [y, m, d] = dateStr.split("-").map(Number);
