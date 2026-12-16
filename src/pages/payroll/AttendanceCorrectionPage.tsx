@@ -19,6 +19,7 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   WO: "WEEK_OFF",
   H: "HOLIDAY",
 };
+
 const BACKEND_TO_CODE: Record<string, UiCode> = {
   PRESENT: "P",
   ABSENT: "A",
@@ -225,8 +226,8 @@ export function AttendanceCorrectionPage() {
                 type="button"
                 onClick={() => setFilterTab(tab)}
                 className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${filterTab === tab
-                    ? "bg-white text-gray-950 shadow-sm"
-                    : "text-gray-500 hover:text-gray-800"
+                  ? "bg-white text-gray-950 shadow-sm"
+                  : "text-gray-500 hover:text-gray-800"
                   }`}
               >
                 {tab === "ALL"
