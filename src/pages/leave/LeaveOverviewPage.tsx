@@ -52,6 +52,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
   const isAdmin = isSuperAdmin || isHrAdmin;
   const [managerTab, setManagerTab] = useState<"MY" | "TEAM">("MY");
   const [adminTab, setAdminTab] = useState<"MY" | "ORG">(isSuperAdmin ? "ORG" : "MY");
+  const [selectedOrgEmployeeId, setSelectedOrgEmployeeId] = useState<string>("ALL");
   const showPersonalView = isEmployee || (isManager && managerTab === "MY") || (isHrAdmin && adminTab === "MY");
 
   // Resolved current employee identity
@@ -104,17 +105,34 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
     ).length;
   }, [leaveRequests, directReports]);
 
-  // Corporate stats for Admin
-  const totalRequests = leaveRequests.length;
-  const pendingRequests = leaveRequests.filter((l) => l.status === "PENDING").length;
-  const approvedRequests = leaveRequests.filter((l) => l.status === "APPROVED").length;
-  const rejectedRequests = leaveRequests.filter((l) => l.status === "REJECTED").length;
+  // Corporate stats for Admin (optionally scoped to a single employee)
+  const selectedOrgEmployee = useMemo(
+    () =>
+      selectedOrgEmployeeId === "ALL"
+        ? null
+        : employees.find((e) => e.id === selectedOrgEmployeeId) || null,
+    [employees, selectedOrgEmployeeId]
+  );
 
-  // Chart data: Leave by type (Corporate)
+  const scopedCorporateLeaves = useMemo(() => {
+    if (!selectedOrgEmployee) return leaveRequests;
+    return leaveRequests.filter(
+      (l) =>
+        l.employeeId === selectedOrgEmployee.id ||
+        l.employeeId === selectedOrgEmployee.employeeCode
+    );
+  }, [leaveRequests, selectedOrgEmployee]);
+
+  const totalRequests = scopedCorporateLeaves.length;
+  const pendingRequests = scopedCorporateLeaves.filter((l) => l.status === "PENDING").length;
+  const approvedRequests = scopedCorporateLeaves.filter((l) => l.status === "APPROVED").length;
+  const rejectedRequests = scopedCorporateLeaves.filter((l) => l.status === "REJECTED").length;
+
+  // Chart data: Leave by type (Corporate / Scoped Employee)
   const leaveByTypeData = leaveTypes
     .filter((type) => type.code !== "LWP" && type.code !== "LOP")
     .map((type) => {
-    const count = leaveRequests.filter((l) => l.leaveTypeId === type.id && l.status === "APPROVED").length;
+    const count = scopedCorporateLeaves.filter((l) => l.leaveTypeId === type.id && l.status === "APPROVED").length;
     return {
       name: type.code,
       fullName: type.name,
@@ -124,7 +142,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
     };
   });
 
-  const upcomingLeavesCorporate = leaveRequests.filter(
+  const upcomingLeavesCorporate = scopedCorporateLeaves.filter(
     (l) => l.status === "APPROVED" && l.fromDate >= new Date().toLocaleDateString("en-CA")
   );
 
@@ -238,6 +256,25 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
             >
               Leave Policies
             </Button>
+          )}
+
+          {isAdmin && !showPersonalView && (
+            <select
+              aria-label="Filter leave overview by employee"
+              value={selectedOrgEmployeeId}
+              onChange={(e) => setSelectedOrgEmployeeId(e.target.value)}
+              className="h-8 px-2.5 text-xs rounded-lg border border-[#DDE3EA] bg-white font-medium text-[#1B2430] focus:outline-none focus:border-[#111312]"
+            >
+              <option value="ALL">All Employees ({employees.length})</option>
+              {employees
+                .slice()
+                .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`))
+                .map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.firstName} {emp.lastName} ({emp.employeeCode})
+                  </option>
+                ))}
+            </select>
           )}
 
           <Button

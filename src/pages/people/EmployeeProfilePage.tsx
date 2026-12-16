@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -139,11 +139,75 @@ export function EmployeeProfilePage() {
   const [editGender, setEditGender] = useState<string>(employee?.gender || "");
   const [editPhone, setEditPhone] = useState(employee?.phone || "");
   const [editEmail, setEditEmail] = useState(employee?.email || "");
+  const [editPersonalEmail, setEditPersonalEmail] = useState(employee?.personalEmail || "");
+  const [editDob, setEditDob] = useState(employee?.dob || "");
+  const [editBloodGroup, setEditBloodGroup] = useState(employee?.bloodGroup || "");
+  const [editMaritalStatus, setEditMaritalStatus] = useState(employee?.maritalStatus || "");
+  const [editCurrentAddress, setEditCurrentAddress] = useState(employee?.presentAddress || "");
+  const [editPermanentAddress, setEditPermanentAddress] = useState(employee?.permanentAddress || "");
+  const [editEmergencyName, setEditEmergencyName] = useState(employee?.emergencyContactName || "");
+  const [editEmergencyPhone, setEditEmergencyPhone] = useState(employee?.emergencyContactPhone || "");
+  const [editPan, setEditPan] = useState(employee?.pan || "");
+  const [editAadhaar, setEditAadhaar] = useState(employee?.aadhaar || "");
+  const [editUan, setEditUan] = useState(employee?.uan || "");
+  const [editBankName, setEditBankName] = useState(employee?.bankName || "");
+  const [editBankAccount, setEditBankAccount] = useState(employee?.accountNumber || "");
+  const [editIfsc, setEditIfsc] = useState(employee?.ifscCode || "");
   const [editCtc, setEditCtc] = useState(employee?.monthlyCtc || 100000);
   const [editDeptId, setEditDeptId] = useState(employee?.departmentId || "");
   const [editDesigId, setEditDesigId] = useState(employee?.designationId || "");
   const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
   const [editManagerId, setEditManagerId] = useState(employee?.managerId || "");
+
+  const [pendingExitStatus, setPendingExitStatus] = useState<"NOTICE_PERIOD" | "RESIGNED" | "TERMINATED" | null>(null);
+  const [exitReason, setExitReason] = useState("");
+  const [exitLastWorkingDay, setExitLastWorkingDay] = useState("");
+
+  const [isAddEduOpen, setIsAddEduOpen] = useState(false);
+  const [eduClass, setEduClass] = useState("");
+  const [eduSchool, setEduSchool] = useState("");
+  const [eduField, setEduField] = useState("");
+  const [eduYear, setEduYear] = useState("");
+
+  const eduErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    if (eduClass.trim().length < 2 || eduClass.trim().length > 60) {
+      errs.educationClass = "2–60 characters required.";
+    }
+    if (eduSchool.trim().length < 2 || eduSchool.trim().length > 100) {
+      errs.schoolUniversity = "2–100 characters required.";
+    }
+    if (eduField.trim().length < 2 || eduField.trim().length > 80) {
+      errs.boardStudyField = "2–80 characters required.";
+    }
+    const y = Number(eduYear);
+    if (!/^[0-9]{4}$/.test(eduYear.trim()) || y < 1950 || y > 2030) {
+      errs.year = "Enter a valid 4-digit year (1950–2030).";
+    }
+    return errs;
+  }, [eduClass, eduSchool, eduField, eduYear]);
+
+  const handleAddEducation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (Object.keys(eduErrors).length > 0 || !employee) return;
+    const nextEdu = [
+      ...(employee.educationDetails || []),
+      {
+        id: `edu-${Date.now()}`,
+        educationClass: eduClass.trim(),
+        schoolUniversity: eduSchool.trim(),
+        boardStudyField: eduField.trim(),
+        year: eduYear.trim(),
+      },
+    ];
+    updateEmployee(employee.id, { educationDetails: nextEdu });
+    toastSuccess("Educational qualification added.");
+    setEduClass("");
+    setEduSchool("");
+    setEduField("");
+    setEduYear("");
+    setIsAddEduOpen(false);
+  };
 
   const [isUploadDocModalOpen, setIsUploadDocModalOpen] = useState(false);
   const [uploadDocTitle, setUploadDocTitle] = useState("");
@@ -193,6 +257,114 @@ export function EmployeeProfilePage() {
     }
   };
 
+  useEffect(() => {
+    if (!employee) return;
+    const role = user?.role || "EMPLOYEE";
+    const self =
+      user?.employeeId === employee.id ||
+      user?.employeeId === employee.employeeCode;
+    const mgr = role === "MANAGER";
+    const curEmp = employees.find(
+      (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId
+    );
+    const mgrOfTarget =
+      mgr &&
+      (employee.managerId === curEmp?.id ||
+        employee.managerId === user?.employeeId ||
+        (curEmp && employee.departmentId === curEmp.departmentId && !self));
+
+    if (role === "EMPLOYEE" && !self) {
+      navigate("/dashboard", { replace: true });
+    } else if (mgr && !self && !mgrOfTarget) {
+      navigate("/people/employees", { replace: true });
+    }
+  }, [employee, employees, user, navigate]);
+
+  const isAdminViewer = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
+
+  const profileErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    const nameRegex = /^[A-Za-z\s.'-]+$/;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phoneDigits = editPhone.replace(/^\+91/, "").replace(/\D/g, "");
+    const emergDigits = editEmergencyPhone.replace(/^\+91/, "").replace(/\D/g, "");
+
+    if (isAdminViewer) {
+      const fn = editFirstName.trim();
+      const ln = editLastName.trim();
+      if (fn.length < 2 || fn.length > 50 || !nameRegex.test(fn)) {
+        errs.firstName = "2–50 letters only (spaces, ., ', - allowed).";
+      }
+      if (ln.length < 2 || ln.length > 50 || !nameRegex.test(ln)) {
+        errs.lastName = "2–50 letters only (spaces, ., ', - allowed).";
+      }
+      if (!emailRegex.test(editEmail.trim()) || editEmail.trim().length > 100) {
+        errs.email = "Enter a valid work email (max 100 chars).";
+      }
+      if (Number(editCtc) < 0 || Number(editCtc) > 10000000 || Number.isNaN(Number(editCtc))) {
+        errs.ctc = "Monthly CTC must be between 0 and 1,00,00,000.";
+      }
+      if (editPan.trim() && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(editPan.trim())) {
+        errs.pan = "PAN must be 10 chars (e.g. ABCDE1234F).";
+      }
+      if (editAadhaar.trim() && !/^[0-9]{12}$/.test(editAadhaar.trim())) {
+        errs.aadhaar = "Aadhaar must be exactly 12 digits.";
+      }
+      if (editUan.trim() && !/^[0-9]{12}$/.test(editUan.trim())) {
+        errs.uan = "UAN must be exactly 12 digits.";
+      }
+      if (editBankName.trim() && (editBankName.trim().length < 2 || editBankName.trim().length > 80 || !/^[A-Za-z0-9\s.&'-]+$/.test(editBankName.trim()))) {
+        errs.bankName = "Bank name must be 2–80 valid characters.";
+      }
+      if (editBankAccount.trim() && !/^[0-9]{9,18}$/.test(editBankAccount.trim())) {
+        errs.bankAccount = "Account number must be 9–18 digits.";
+      }
+      if (editIfsc.trim() && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(editIfsc.trim())) {
+        errs.ifsc = "IFSC must be 11 chars (e.g. HDFC0001234).";
+      }
+    }
+
+    if (phoneDigits.length !== 10) {
+      errs.phone = "Phone number must be 10 digits.";
+    }
+    if (editPersonalEmail.trim() && (!emailRegex.test(editPersonalEmail.trim()) || editPersonalEmail.trim().length > 100)) {
+      errs.personalEmail = "Enter a valid personal email (max 100 chars).";
+    }
+    if (editCurrentAddress.trim() && (editCurrentAddress.trim().length < 5 || editCurrentAddress.trim().length > 250)) {
+      errs.currentAddress = "Current address must be 5–250 characters.";
+    }
+    if (editPermanentAddress.trim() && (editPermanentAddress.trim().length < 5 || editPermanentAddress.trim().length > 250)) {
+      errs.permanentAddress = "Permanent address must be 5–250 characters.";
+    }
+    if (editEmergencyName.trim() && (editEmergencyName.trim().length < 2 || editEmergencyName.trim().length > 60 || !nameRegex.test(editEmergencyName.trim()))) {
+      errs.emergencyName = "2–60 letters only.";
+    }
+    if (editEmergencyPhone.trim() && emergDigits.length !== 10) {
+      errs.emergencyPhone = "Emergency phone must be 10 digits.";
+    }
+    return errs;
+  }, [
+    isAdminViewer,
+    editFirstName,
+    editLastName,
+    editEmail,
+    editPhone,
+    editPersonalEmail,
+    editCurrentAddress,
+    editPermanentAddress,
+    editEmergencyName,
+    editEmergencyPhone,
+    editCtc,
+    editPan,
+    editAadhaar,
+    editUan,
+    editBankName,
+    editBankAccount,
+    editIfsc,
+  ]);
+
+  const hasProfileErrors = Object.keys(profileErrors).length > 0;
+
   if (!employee) {
     return (
       <div className="py-12 text-center bg-white rounded-xl border border-[#DDE3EA]">
@@ -226,6 +398,10 @@ export function EmployeeProfilePage() {
       (currentEmployee &&
         employee.departmentId === currentEmployee.departmentId &&
         !isSelf));
+
+  if ((viewerRole === "EMPLOYEE" && !isSelf) || (isManager && !isSelf && !isManagerOfTarget)) {
+    return null;
+  }
 
   // Access rights
   const canViewFinancials = isAdmin || isSelf;
@@ -264,13 +440,22 @@ export function EmployeeProfilePage() {
   );
 
   const handleSaveProfile = () => {
+    if (hasProfileErrors) return;
     updateEmployee(employee.id, {
       salutation: editSalutation as any,
       firstName: editFirstName.trim() || employee.firstName,
       lastName: editLastName.trim() || employee.lastName,
-      gender: editGender,
-      phone: editPhone,
-      email: editEmail,
+      gender: (editGender || undefined) as any,
+      phone: editPhone.replace(/^\+91/, "").replace(/\D/g, ""),
+      email: editEmail.trim(),
+      personalEmail: editPersonalEmail.trim() || undefined,
+      dob: editDob || undefined,
+      bloodGroup: editBloodGroup || undefined,
+      maritalStatus: editMaritalStatus || undefined,
+      presentAddress: editCurrentAddress.trim() || undefined,
+      permanentAddress: editPermanentAddress.trim() || undefined,
+      emergencyContactName: editEmergencyName.trim() || undefined,
+      emergencyContactPhone: editEmergencyPhone.replace(/^\+91/, "").replace(/\D/g, "") || undefined,
       ...(isAdmin
         ? {
             monthlyCtc: Number(editCtc),
@@ -279,6 +464,12 @@ export function EmployeeProfilePage() {
             designationId: editDesigId,
             branchId: editBranchId,
             managerId: editManagerId || undefined,
+            pan: editPan.trim() || undefined,
+            aadhaar: editAadhaar.trim() || undefined,
+            uan: editUan.trim() || undefined,
+            bankName: editBankName.trim() || undefined,
+            accountNumber: editBankAccount.trim() || undefined,
+            ifscCode: editIfsc.trim() || undefined,
           }
         : {}),
     });
@@ -393,7 +584,124 @@ export function EmployeeProfilePage() {
             >
               {isDark ? "Light Mode" : "Dark Mode"}
             </Button>
-            {isSelf && (
+            {isAdmin && (
+        <Modal
+          isOpen={Boolean(pendingExitStatus)}
+          onClose={() => setPendingExitStatus(null)}
+          title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
+          description="Provide separation / notice period details for audit compliance."
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!pendingExitStatus || exitReason.trim().length < 5) return;
+              const details = exitLastWorkingDay
+                ? `${exitReason.trim()} (LWD: ${exitLastWorkingDay})`
+                : exitReason.trim();
+              await updateEmployeeStatus(employee.id, pendingExitStatus, details);
+              setPendingExitStatus(null);
+            }}
+            className="space-y-4"
+          >
+            <Input
+              label="Last Working Day (Optional)"
+              type="date"
+              value={exitLastWorkingDay}
+              onChange={(e) => setExitLastWorkingDay(e.target.value)}
+            />
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">
+                Reason / Remarks (5–200 chars) *
+              </label>
+              <textarea
+                value={exitReason}
+                onChange={(e) => setExitReason(e.target.value.slice(0, 200))}
+                rows={3}
+                placeholder="Enter resignation, notice period, or termination reason..."
+                className="w-full p-2.5 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#111312] focus:outline-none focus:border-[#111312] resize-none"
+                required
+              />
+              {exitReason.length > 0 && exitReason.trim().length < 5 && (
+                <p className="text-[11px] text-[#C62828] mt-1">Minimum 5 characters required.</p>
+              )}
+            </div>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="outline" type="button" onClick={() => setPendingExitStatus(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={exitReason.trim().length < 5}
+                className="bg-[#111312] hover:bg-[#16665b] text-white"
+              >
+                Confirm Status
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {canEdit && (
+        <Modal
+          isOpen={isAddEduOpen}
+          onClose={() => setIsAddEduOpen(false)}
+          title="Add Educational Qualification"
+          description="Add degree, diploma, or certification details."
+        >
+          <form onSubmit={handleAddEducation} className="space-y-4">
+            <Input
+              label="Qualification / Degree"
+              value={eduClass}
+              onChange={(e) => setEduClass(e.target.value.slice(0, 60))}
+              error={eduClass ? eduErrors.educationClass : undefined}
+              placeholder="e.g. B.Tech Computer Science"
+              required
+            />
+            <Input
+              label="Institute / University"
+              value={eduSchool}
+              onChange={(e) => setEduSchool(e.target.value.slice(0, 100))}
+              error={eduSchool ? eduErrors.schoolUniversity : undefined}
+              placeholder="e.g. Pune University"
+              required
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Specialization / Board"
+                value={eduField}
+                onChange={(e) => setEduField(e.target.value.slice(0, 80))}
+                error={eduField ? eduErrors.boardStudyField : undefined}
+                placeholder="e.g. Computer Engineering"
+                required
+              />
+              <Input
+                label="Passing Year"
+                value={eduYear}
+                onChange={(e) => setEduYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                error={eduYear ? eduErrors.year : undefined}
+                placeholder="e.g. 2022"
+                required
+              />
+            </div>
+            <div className="pt-3 flex justify-end gap-2">
+              <Button variant="outline" type="button" onClick={() => setIsAddEduOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={Object.keys(eduErrors).length > 0}
+                className="bg-[#111312] hover:bg-[#16665b] text-white"
+              >
+                Save Qualification
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {isSelf && (
               <Button
                 type="button"
                 onClick={() => {
@@ -437,6 +745,16 @@ export function EmployeeProfilePage() {
                 value={employee.status}
                 onChange={(e) => {
                   const nextStatus = e.target.value as typeof employee.status;
+                  if (
+                    nextStatus === "NOTICE_PERIOD" ||
+                    nextStatus === "RESIGNED" ||
+                    nextStatus === "TERMINATED"
+                  ) {
+                    setPendingExitStatus(nextStatus);
+                    setExitReason("");
+                    setExitLastWorkingDay("");
+                    return;
+                  }
                   void updateEmployeeStatus(employee.id, nextStatus, "Updated from HR Profile");
                 }}
                 className="h-9 text-xs px-2.5 rounded-lg border border-[#DDE3EA] bg-white font-semibold text-[#1B2430]"
@@ -448,7 +766,65 @@ export function EmployeeProfilePage() {
                 <option value="TERMINATED">Status: Terminated</option>
               </select>
             )}
-            {canEdit && (
+            {isAdmin && (
+        <Modal
+          isOpen={Boolean(pendingExitStatus)}
+          onClose={() => setPendingExitStatus(null)}
+          title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
+          description="Provide separation / notice period details for audit compliance."
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!pendingExitStatus || exitReason.trim().length < 5) return;
+              const details = exitLastWorkingDay
+                ? `${exitReason.trim()} (LWD: ${exitLastWorkingDay})`
+                : exitReason.trim();
+              await updateEmployeeStatus(employee.id, pendingExitStatus, details);
+              setPendingExitStatus(null);
+            }}
+            className="space-y-4"
+          >
+            <Input
+              label="Last Working Day (Optional)"
+              type="date"
+              value={exitLastWorkingDay}
+              onChange={(e) => setExitLastWorkingDay(e.target.value)}
+            />
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">
+                Reason / Remarks (5–200 chars) *
+              </label>
+              <textarea
+                value={exitReason}
+                onChange={(e) => setExitReason(e.target.value.slice(0, 200))}
+                rows={3}
+                placeholder="Enter resignation, notice period, or termination reason..."
+                className="w-full p-2.5 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#111312] focus:outline-none focus:border-[#111312] resize-none"
+                required
+              />
+              {exitReason.length > 0 && exitReason.trim().length < 5 && (
+                <p className="text-[11px] text-[#C62828] mt-1">Minimum 5 characters required.</p>
+              )}
+            </div>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="outline" type="button" onClick={() => setPendingExitStatus(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={exitReason.trim().length < 5}
+                className="bg-[#111312] hover:bg-[#16665b] text-white"
+              >
+                Confirm Status
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {canEdit && (
               <Button
                 onClick={() => {
                   setEditSalutation(employee.salutation || "");
@@ -916,33 +1292,107 @@ export function EmployeeProfilePage() {
                 </div>
 
                 {/* Educational Qualifications */}
-                {employee.educationDetails && employee.educationDetails.length > 0 && (
+                {((employee.educationDetails && employee.educationDetails.length > 0) || canEdit) && (
                   <div className="pt-4 border-t border-[#DDE3EA]">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#697586] mb-3">
-                      Educational Qualifications
-                    </h4>
-                    <div className="border border-[#DDE3EA] rounded-xl overflow-hidden">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead className="bg-[#F7F9FB] border-b border-[#DDE3EA] text-[#697586] font-semibold">
-                          <tr>
-                            <th className="py-2.5 px-3">Qualification</th>
-                            <th className="py-2.5 px-3">Institute / University</th>
-                            <th className="py-2.5 px-3">Specialization</th>
-                            <th className="py-2.5 px-3">Year</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#DDE3EA]">
-                          {employee.educationDetails.map((edu) => (
-                            <tr key={edu.id} className="hover:bg-[#F7F9FB]/60">
-                              <td className="py-2 px-3 font-semibold text-[#1B2430]">{edu.educationClass}</td>
-                              <td className="py-2 px-3 text-[#4B5D6B]">{edu.schoolUniversity}</td>
-                              <td className="py-2 px-3 text-[#697586]">{edu.boardStudyField}</td>
-                              <td className="py-2 px-3 text-[#697586]">{edu.year}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#697586]">
+                        Educational Qualifications
+                      </h4>
+                      {isAdmin && (
+        <Modal
+          isOpen={Boolean(pendingExitStatus)}
+          onClose={() => setPendingExitStatus(null)}
+          title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
+          description="Provide separation / notice period details for audit compliance."
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!pendingExitStatus || exitReason.trim().length < 5) return;
+              const details = exitLastWorkingDay
+                ? `${exitReason.trim()} (LWD: ${exitLastWorkingDay})`
+                : exitReason.trim();
+              await updateEmployeeStatus(employee.id, pendingExitStatus, details);
+              setPendingExitStatus(null);
+            }}
+            className="space-y-4"
+          >
+            <Input
+              label="Last Working Day (Optional)"
+              type="date"
+              value={exitLastWorkingDay}
+              onChange={(e) => setExitLastWorkingDay(e.target.value)}
+            />
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">
+                Reason / Remarks (5–200 chars) *
+              </label>
+              <textarea
+                value={exitReason}
+                onChange={(e) => setExitReason(e.target.value.slice(0, 200))}
+                rows={3}
+                placeholder="Enter resignation, notice period, or termination reason..."
+                className="w-full p-2.5 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#111312] focus:outline-none focus:border-[#111312] resize-none"
+                required
+              />
+              {exitReason.length > 0 && exitReason.trim().length < 5 && (
+                <p className="text-[11px] text-[#C62828] mt-1">Minimum 5 characters required.</p>
+              )}
+            </div>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="outline" type="button" onClick={() => setPendingExitStatus(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={exitReason.trim().length < 5}
+                className="bg-[#111312] hover:bg-[#16665b] text-white"
+              >
+                Confirm Status
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {canEdit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setIsAddEduOpen(true)}
+                          className="h-7 px-2.5 text-[11px]"
+                        >
+                          + Add Education
+                        </Button>
+                      )}
                     </div>
+                    {employee.educationDetails && employee.educationDetails.length > 0 ? (
+                      <div className="border border-[#DDE3EA] rounded-xl overflow-hidden">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead className="bg-[#F7F9FB] border-b border-[#DDE3EA] text-[#697586] font-semibold">
+                            <tr>
+                              <th className="py-2.5 px-3">Qualification</th>
+                              <th className="py-2.5 px-3">Institute / University</th>
+                              <th className="py-2.5 px-3">Specialization</th>
+                              <th className="py-2.5 px-3">Year</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#DDE3EA]">
+                            {employee.educationDetails.map((edu, idx) => (
+                              <tr key={edu.id || `edu-${idx}`} className="hover:bg-[#F7F9FB]/60">
+                                <td className="py-2 px-3 font-semibold text-[#1B2430]">{edu.educationClass}</td>
+                                <td className="py-2 px-3 text-[#4B5D6B]">{edu.schoolUniversity}</td>
+                                <td className="py-2 px-3 text-[#697586]">{edu.boardStudyField}</td>
+                                <td className="py-2 px-3 text-[#697586]">{edu.year}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#697586]">No educational qualifications added yet.</p>
+                    )}
                   </div>
                 )}
               </div>
@@ -1276,6 +1726,64 @@ export function EmployeeProfilePage() {
       </Tabs>
 
       {/* Edit Profile Modal */}
+      {isAdmin && (
+        <Modal
+          isOpen={Boolean(pendingExitStatus)}
+          onClose={() => setPendingExitStatus(null)}
+          title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
+          description="Provide separation / notice period details for audit compliance."
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!pendingExitStatus || exitReason.trim().length < 5) return;
+              const details = exitLastWorkingDay
+                ? `${exitReason.trim()} (LWD: ${exitLastWorkingDay})`
+                : exitReason.trim();
+              await updateEmployeeStatus(employee.id, pendingExitStatus, details);
+              setPendingExitStatus(null);
+            }}
+            className="space-y-4"
+          >
+            <Input
+              label="Last Working Day (Optional)"
+              type="date"
+              value={exitLastWorkingDay}
+              onChange={(e) => setExitLastWorkingDay(e.target.value)}
+            />
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">
+                Reason / Remarks (5–200 chars) *
+              </label>
+              <textarea
+                value={exitReason}
+                onChange={(e) => setExitReason(e.target.value.slice(0, 200))}
+                rows={3}
+                placeholder="Enter resignation, notice period, or termination reason..."
+                className="w-full p-2.5 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#111312] focus:outline-none focus:border-[#111312] resize-none"
+                required
+              />
+              {exitReason.length > 0 && exitReason.trim().length < 5 && (
+                <p className="text-[11px] text-[#C62828] mt-1">Minimum 5 characters required.</p>
+              )}
+            </div>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="outline" type="button" onClick={() => setPendingExitStatus(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={exitReason.trim().length < 5}
+                className="bg-[#111312] hover:bg-[#16665b] text-white"
+              >
+                Confirm Status
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {canEdit && (
         <Modal
           isOpen={isEditOpen}
@@ -1312,12 +1820,14 @@ export function EmployeeProfilePage() {
                 label="First Name"
                 value={editFirstName}
                 onChange={(e) => setEditFirstName(e.target.value)}
+                error={profileErrors.firstName}
                 disabled={!isAdmin}
               />
               <Input
                 label="Last Name"
                 value={editLastName}
                 onChange={(e) => setEditLastName(e.target.value)}
+                error={profileErrors.lastName}
                 disabled={!isAdmin}
               />
             </div>
@@ -1327,31 +1837,115 @@ export function EmployeeProfilePage() {
                 label="Work Email"
                 value={editEmail}
                 onChange={(e) => setEditEmail(e.target.value)}
+                error={profileErrors.email}
                 disabled={!isAdmin}
               />
               <Input
-                label="Phone Number"
-                value={editPhone}
-                onChange={(e) => setEditPhone(e.target.value)}
+                label="Personal Email"
+                value={editPersonalEmail}
+                onChange={(e) => setEditPersonalEmail(e.target.value)}
+                error={profileErrors.personalEmail}
+                placeholder="personal@example.com"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#111312] mb-1">
-                Gender
-              </label>
-              <select
-                value={editGender}
-                onChange={(e) => setEditGender(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
-              >
-                <option value="">Select (Optional)</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Non-binary">Non-binary</option>
-                <option value="Prefer not to say">Prefer not to say</option>
-                <option value="Self-describe">Self-describe</option>
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Phone Number (10 digits)"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                error={profileErrors.phone}
+                placeholder="9876543210"
+              />
+              <Input
+                label="Date of Birth"
+                type="date"
+                value={editDob}
+                max={new Date().toISOString().split("T")[0]}
+                onChange={(e) => setEditDob(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Gender
+                </label>
+                <select
+                  value={editGender}
+                  onChange={(e) => setEditGender(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                >
+                  <option value="">Select (Optional)</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Blood Group
+                </label>
+                <select
+                  value={editBloodGroup}
+                  onChange={(e) => setEditBloodGroup(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                >
+                  <option value="">Select</option>
+                  {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((bg) => (
+                    <option key={bg} value={bg}>{bg}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Marital Status
+                </label>
+                <select
+                  value={editMaritalStatus}
+                  onChange={(e) => setEditMaritalStatus(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                >
+                  <option value="">Select</option>
+                  {["Single", "Married", "Divorced", "Widowed"].map((ms) => (
+                    <option key={ms} value={ms}>{ms}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Current Address"
+                value={editCurrentAddress}
+                onChange={(e) => setEditCurrentAddress(e.target.value.slice(0, 250))}
+                error={profileErrors.currentAddress}
+                placeholder="5–250 characters"
+              />
+              <Input
+                label="Permanent Address"
+                value={editPermanentAddress}
+                onChange={(e) => setEditPermanentAddress(e.target.value.slice(0, 250))}
+                error={profileErrors.permanentAddress}
+                placeholder="5–250 characters"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Emergency Contact Name"
+                value={editEmergencyName}
+                onChange={(e) => setEditEmergencyName(e.target.value)}
+                error={profileErrors.emergencyName}
+                placeholder="Full name"
+              />
+              <Input
+                label="Emergency Contact Phone"
+                value={editEmergencyPhone}
+                onChange={(e) => setEditEmergencyPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                error={profileErrors.emergencyPhone}
+                placeholder="10 digits"
+              />
             </div>
 
             {isAdmin && (
@@ -1439,7 +2033,56 @@ export function EmployeeProfilePage() {
                   type="number"
                   value={editCtc}
                   onChange={(e) => setEditCtc(Number(e.target.value))}
+                  error={profileErrors.ctc}
                 />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Input
+                    label="PAN Number"
+                    value={editPan}
+                    onChange={(e) => setEditPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10))}
+                    error={profileErrors.pan}
+                    placeholder="ABCDE1234F"
+                  />
+                  <Input
+                    label="Aadhaar Number"
+                    value={editAadhaar}
+                    onChange={(e) => setEditAadhaar(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                    error={profileErrors.aadhaar}
+                    placeholder="12 digits"
+                  />
+                  <Input
+                    label="EPFO UAN"
+                    value={editUan}
+                    onChange={(e) => setEditUan(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                    error={profileErrors.uan}
+                    placeholder="12 digits"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Input
+                    label="Bank Name"
+                    value={editBankName}
+                    onChange={(e) => setEditBankName(e.target.value.slice(0, 80))}
+                    error={profileErrors.bankName}
+                    placeholder="e.g. HDFC Bank"
+                  />
+                  <Input
+                    label="Account Number"
+                    value={editBankAccount}
+                    onChange={(e) => setEditBankAccount(e.target.value.replace(/\D/g, "").slice(0, 18))}
+                    error={profileErrors.bankAccount}
+                    placeholder="9–18 digits"
+                  />
+                  <Input
+                    label="IFSC Code"
+                    value={editIfsc}
+                    onChange={(e) => setEditIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 11))}
+                    error={profileErrors.ifsc}
+                    placeholder="HDFC0001234"
+                  />
+                </div>
               </>
             )}
             <div className="pt-4 flex justify-end gap-2.5">
@@ -1450,11 +2093,129 @@ export function EmployeeProfilePage() {
                 variant="primary"
                 className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
                 onClick={handleSaveProfile}
+                disabled={hasProfileErrors}
               >
                 Save Changes
               </Button>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {isAdmin && (
+        <Modal
+          isOpen={Boolean(pendingExitStatus)}
+          onClose={() => setPendingExitStatus(null)}
+          title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
+          description="Provide separation / notice period details for audit compliance."
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!pendingExitStatus || exitReason.trim().length < 5) return;
+              const details = exitLastWorkingDay
+                ? `${exitReason.trim()} (LWD: ${exitLastWorkingDay})`
+                : exitReason.trim();
+              await updateEmployeeStatus(employee.id, pendingExitStatus, details);
+              setPendingExitStatus(null);
+            }}
+            className="space-y-4"
+          >
+            <Input
+              label="Last Working Day (Optional)"
+              type="date"
+              value={exitLastWorkingDay}
+              onChange={(e) => setExitLastWorkingDay(e.target.value)}
+            />
+            <div>
+              <label className="block text-xs font-semibold text-[#111312] mb-1">
+                Reason / Remarks (5–200 chars) *
+              </label>
+              <textarea
+                value={exitReason}
+                onChange={(e) => setExitReason(e.target.value.slice(0, 200))}
+                rows={3}
+                placeholder="Enter resignation, notice period, or termination reason..."
+                className="w-full p-2.5 text-xs bg-white border border-[#DDE3EA] rounded-xl text-[#111312] focus:outline-none focus:border-[#111312] resize-none"
+                required
+              />
+              {exitReason.length > 0 && exitReason.trim().length < 5 && (
+                <p className="text-[11px] text-[#C62828] mt-1">Minimum 5 characters required.</p>
+              )}
+            </div>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="outline" type="button" onClick={() => setPendingExitStatus(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={exitReason.trim().length < 5}
+                className="bg-[#111312] hover:bg-[#16665b] text-white"
+              >
+                Confirm Status
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {canEdit && (
+        <Modal
+          isOpen={isAddEduOpen}
+          onClose={() => setIsAddEduOpen(false)}
+          title="Add Educational Qualification"
+          description="Add degree, diploma, or certification details."
+        >
+          <form onSubmit={handleAddEducation} className="space-y-4">
+            <Input
+              label="Qualification / Degree"
+              value={eduClass}
+              onChange={(e) => setEduClass(e.target.value.slice(0, 60))}
+              error={eduClass ? eduErrors.educationClass : undefined}
+              placeholder="e.g. B.Tech Computer Science"
+              required
+            />
+            <Input
+              label="Institute / University"
+              value={eduSchool}
+              onChange={(e) => setEduSchool(e.target.value.slice(0, 100))}
+              error={eduSchool ? eduErrors.schoolUniversity : undefined}
+              placeholder="e.g. Pune University"
+              required
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Specialization / Board"
+                value={eduField}
+                onChange={(e) => setEduField(e.target.value.slice(0, 80))}
+                error={eduField ? eduErrors.boardStudyField : undefined}
+                placeholder="e.g. Computer Engineering"
+                required
+              />
+              <Input
+                label="Passing Year"
+                value={eduYear}
+                onChange={(e) => setEduYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                error={eduYear ? eduErrors.year : undefined}
+                placeholder="e.g. 2022"
+                required
+              />
+            </div>
+            <div className="pt-3 flex justify-end gap-2">
+              <Button variant="outline" type="button" onClick={() => setIsAddEduOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={Object.keys(eduErrors).length > 0}
+                className="bg-[#111312] hover:bg-[#16665b] text-white"
+              >
+                Save Qualification
+              </Button>
+            </div>
+          </form>
         </Modal>
       )}
 

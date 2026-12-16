@@ -39,6 +39,7 @@ import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { Avatar } from "../../components/ui/Avatar";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
+import { Modal } from "../../components/ui/Modal";
 import { exportToCsv } from "../../lib/utils";
 import { CtcCalculatorModal } from "./CtcCalculatorModal";
 import { TestEmailModal } from "../../components/people/TestEmailModal";
@@ -324,12 +325,24 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
   };
 
   // Individual Send Activation Link (Admin only)
-  const handleSendSingleCredentials = async (emp: Employee) => {
-    const confirmed = confirm(
-      `Send a fresh single-use activation / password-setup link to ${emp.firstName} ${emp.lastName} (${emp.personalEmail || emp.email})?`
-    );
-    if (!confirmed) return;
-    await sendEmployeeCredentials(emp.id);
+  const [credTargetEmployee, setCredTargetEmployee] = useState<Employee | null>(null);
+  const [selectedCredEmailType, setSelectedCredEmailType] = useState<"work" | "personal">("work");
+  const [isSendingSingleCred, setIsSendingSingleCred] = useState(false);
+
+  const handleSendSingleCredentials = (emp: Employee) => {
+    setSelectedCredEmailType("work");
+    setCredTargetEmployee(emp);
+  };
+
+  const confirmSendSingleCredentials = async () => {
+    if (!credTargetEmployee) return;
+    setIsSendingSingleCred(true);
+    try {
+      await sendEmployeeCredentials(credTargetEmployee.id, selectedCredEmailType);
+      setCredTargetEmployee(null);
+    } finally {
+      setIsSendingSingleCred(false);
+    }
   };
 
   // Export to CSV
@@ -1293,6 +1306,100 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
         onClose={() => setReviewingEmployee(null)}
         employee={reviewingEmployee}
       />
+
+      {/* Send Single Activation Link Modal */}
+      {(isSuperAdmin || isHrAdmin) && (
+        <Modal
+          isOpen={Boolean(credTargetEmployee)}
+          onClose={() => {
+            if (!isSendingSingleCred) setCredTargetEmployee(null);
+          }}
+          size="sm"
+          title="Send Activation Link"
+          description="Send a fresh single-use activation and password-setup link."
+        >
+          {credTargetEmployee && (
+            <div className="space-y-4">
+              <div className="p-3 rounded-xl bg-[#F7F9FB] border border-[#E6E8EC] flex items-center justify-between text-xs">
+                <span className="text-[#697586]">Employee</span>
+                <span className="font-semibold text-[#111312]">
+                  {credTargetEmployee.firstName} {credTargetEmployee.lastName} ({credTargetEmployee.employeeCode})
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-[#111312]">
+                  Select Recipient Email
+                </label>
+
+                <label
+                  className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-all text-xs ${
+                    selectedCredEmailType === "work"
+                      ? "bg-[#E9F5F3]/60 border-[#1F8476] text-[#111312]"
+                      : "bg-white border-[#E6E8EC] text-[#697586] hover:border-[#80B6A1]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <input
+                      type="radio"
+                      name="credEmailType"
+                      value="work"
+                      checked={selectedCredEmailType === "work"}
+                      onChange={() => setSelectedCredEmailType("work")}
+                      className="accent-[#1F8476]"
+                    />
+                    <span className="font-semibold text-[#111312] shrink-0">Work Email</span>
+                  </div>
+                  <span className="font-medium text-[#111312] truncate">{credTargetEmployee.email}</span>
+                </label>
+
+                {credTargetEmployee.personalEmail && (
+                  <label
+                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-all text-xs ${
+                      selectedCredEmailType === "personal"
+                        ? "bg-[#E9F5F3]/60 border-[#1F8476] text-[#111312]"
+                        : "bg-white border-[#E6E8EC] text-[#697586] hover:border-[#80B6A1]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="radio"
+                        name="credEmailType"
+                        value="personal"
+                        checked={selectedCredEmailType === "personal"}
+                        onChange={() => setSelectedCredEmailType("personal")}
+                        className="accent-[#1F8476]"
+                      />
+                      <span className="font-semibold text-[#111312] shrink-0">Personal Email</span>
+                    </div>
+                    <span className="font-medium text-[#111312] truncate">{credTargetEmployee.personalEmail}</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E6E8EC]">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCredTargetEmployee(null)}
+                  disabled={isSendingSingleCred}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={isSendingSingleCred}
+                  onClick={confirmSendSingleCredentials}
+                  leftIcon={<Send className="w-3.5 h-3.5" />}
+                >
+                  Send Link
+                </Button>
+              </div>
+            </div>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }

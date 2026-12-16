@@ -151,7 +151,7 @@ function MainAppContent() {
           <Route
             path="/people/employees"
             element={
-              <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE"]}>
+              <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN", "MANAGER"]}>
                 <EmployeesPage onOpenAddEmployee={() => setIsAddEmployeeOpen(true)} />
               </RoleRoute>
             }

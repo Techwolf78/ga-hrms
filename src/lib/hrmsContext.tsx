@@ -359,7 +359,7 @@ interface HrmsContextType {
     payload: { title: string; category: EmployeeDocument["category"]; fileName: string; mimeType: string; dataUrl: string }
   ) => Promise<EmployeeDocument | null>;
   removeCandidateDocument: (employeeId: string, requirementId: string) => Promise<boolean>;
-  sendEmployeeCredentials: (employeeId: string) => Promise<boolean>;
+  sendEmployeeCredentials: (employeeId: string, emailType?: "work" | "personal") => Promise<boolean>;
   sendBulkCredentials: (mode?: 'pending' | 'all', employeeIds?: string[]) => Promise<boolean>;
 }
 
@@ -2646,7 +2646,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const sendEmployeeCredentials = useCallback(
-    async (employeeId: string): Promise<boolean> => {
+    async (employeeId: string, emailType?: "work" | "personal"): Promise<boolean> => {
       try {
         const res = await apiRequest<{
           employeeId: string;
@@ -2655,7 +2655,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           sent: boolean;
           mode: string;
           reason?: string;
-        }>(`/employees/${employeeId}/send-credentials`, { method: "POST" });
+        }>(`/employees/${employeeId}/send-credentials`, {
+          method: "POST",
+          body: JSON.stringify(emailType ? { emailType } : {}),
+        });
 
         if (res.sent) {
           toast.success(`Activation link emailed to ${res.recipient} (${res.employeeCode}) via ${res.mode.toUpperCase()}.`);
