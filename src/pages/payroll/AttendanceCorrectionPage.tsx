@@ -19,7 +19,6 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   WO: "WEEK_OFF",
   H: "HOLIDAY",
 };
-
 const BACKEND_TO_CODE: Record<string, UiCode> = {
   PRESENT: "P",
   ABSENT: "A",
@@ -91,7 +90,7 @@ export function AttendanceCorrectionPage() {
           setFetchedRecords(list);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -224,11 +223,10 @@ export function AttendanceCorrectionPage() {
                 key={tab}
                 type="button"
                 onClick={() => setFilterTab(tab)}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                  filterTab === tab
+                className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${filterTab === tab
                     ? "bg-white text-gray-950 shadow-sm"
                     : "text-gray-500 hover:text-gray-800"
-                }`}
+                  }`}
               >
                 {tab === "ALL"
                   ? `All (${(employees ?? []).length})`
@@ -341,9 +339,8 @@ export function AttendanceCorrectionPage() {
                 return (
                   <tr
                     key={emp.id}
-                    className={`hover:bg-gray-50/60 ${
-                      !processedEmpIds.has(emp.id) && !includedIds.includes(emp.id) ? "opacity-50" : ""
-                    }`}
+                    className={`hover:bg-gray-50/60 ${!processedEmpIds.has(emp.id) && !includedIds.includes(emp.id) ? "opacity-50" : ""
+                      }`}
                   >
                     <td className="py-2.5 px-4 sticky left-0 bg-white z-10 border-r border-gray-200">
                       <div className="flex items-start gap-2.5">
@@ -365,7 +362,7 @@ export function AttendanceCorrectionPage() {
                                 employeeIds: [emp.id],
                                 hold: currentlyIncluded,
                               }),
-                            }).catch(() => {});
+                            }).catch(() => { });
                           }}
                           className="mt-1 rounded border-gray-300 text-gray-950 focus:ring-gray-950/20 w-4 h-4 cursor-pointer accent-gray-950"
                           title={
