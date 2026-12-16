@@ -157,7 +157,7 @@ export function AttendanceCorrectionPage() {
     const typeCodeById: Record<string, UiCode> = {};
     for (const lt of leaveTypes ?? []) {
       const code = String(lt.code || lt.name || "").toUpperCase();
-      if (code.includes("LWP")) typeCodeById[lt.id] = "LWP";
+      if (code.includes("LWP") || code.includes("LOP") || code.includes("LOSS OF PAY")) typeCodeById[lt.id] = "LWP";
       else if (code.includes("SL") || code.includes("SICK")) typeCodeById[lt.id] = "SL";
       else if (code.includes("EL") || code.includes("EARNED")) typeCodeById[lt.id] = "EL";
       else typeCodeById[lt.id] = "CL";
