@@ -34,16 +34,6 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
 
-  const handleRefreshData = async () => {
-    if (isRefreshing) return;
-    setIsRefreshing(true);
-    try {
-      await queryClient.invalidateQueries();
-      window.location.reload();
-    } finally {
-      setTimeout(() => setIsRefreshing(false), 500);
-    }
-  };
   const {
     notifications,
     markNotificationRead,
@@ -51,10 +41,24 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
     attendance,
     punchAttendance,
     resetAllData,
+    refreshCoreData,
     settings,
     updateSettings,
   } = useHrms();
   const navigate = useNavigate();
+
+  const handleRefreshData = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await Promise.allSettled([
+        refreshCoreData(),
+        queryClient.invalidateQueries(),
+      ]);
+    } finally {
+      setTimeout(() => setIsRefreshing(false), 300);
+    }
+  };
 
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);

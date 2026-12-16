@@ -1,18 +1,52 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAuthToken } from "../lib/apiClient";
+import { useHrms } from "../lib/hrmsContext";
 import { ATTENDANCE_QUERY_KEY } from "./useAttendanceQuery";
 import { LEAVES_QUERY_KEY } from "./useLeavesQuery";
 
 const API_BASE = (import.meta as any).env?.VITE_API_URL || "http://localhost:4000/api";
+const FOCUS_SYNC_THROTTLE_MS = 3000;
+const ROUTE_SYNC_THROTTLE_MS = 2000;
 
 /**
- * Subscribes to backend Server-Sent Events (/api/events/stream) using authenticated fetch
- * streaming so the Bearer JWT is sent in headers (never in URLs) and only connects when signed in.
+ * Keeps live operational data (leaves, attendance, regularizations, notifications)
+ * synchronized in real time via:
+ * 1. Authenticated Server-Sent Events (/api/events/stream) with auto-reconnect
+ * 2. Instant silent refresh on window focus / tab visibility
+ * 3. Instant silent refresh when navigating to leave/time/dashboard routes
  */
 export function useRealtimeSync(enabled = true) {
   const queryClient = useQueryClient();
+  const location = useLocation();
+  const {
+    refreshAttendance,
+    refreshLeaves,
+    refreshNotifications,
+    refreshCoreData,
+  } = useHrms();
 
+  const lastFocusSyncRef = useRef(0);
+  const lastLeaveRouteSyncRef = useRef(0);
+  const lastAttendanceRouteSyncRef = useRef(0);
+  const isInitialRouteRef = useRef(true);
+
+  // Keep latest callbacks in refs so SSE effect doesn't tear down on callback identity changes
+  const callbacksRef = useRef({
+    refreshAttendance,
+    refreshLeaves,
+    refreshNotifications,
+    refreshCoreData,
+  });
+  callbacksRef.current = {
+    refreshAttendance,
+    refreshLeaves,
+    refreshNotifications,
+    refreshCoreData,
+  };
+
+  // 1. SSE Stream with automatic reconnect
   useEffect(() => {
     const token = getAuthToken();
     if (!enabled || !token) return;
@@ -20,8 +54,12 @@ export function useRealtimeSync(enabled = true) {
     const controller = new AbortController();
     const base = API_BASE.replace(/\/+$/, "");
     const streamUrl = base.endsWith("/api") ? `${base}/events/stream` : `${base}/api/events/stream`;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempt = 0;
+    let hasConnectedOnce = false;
 
     async function connectStream() {
+      if (controller.signal.aborted) return;
       try {
         const res = await fetch(streamUrl, {
           method: "GET",
@@ -32,7 +70,15 @@ export function useRealtimeSync(enabled = true) {
           signal: controller.signal,
         });
 
-        if (!res.ok || !res.body) return;
+        if (!res.ok || !res.body) {
+          throw new Error(`SSE HTTP ${res.status}`);
+        }
+
+        attempt = 0;
+        if (hasConnectedOnce) {
+          void callbacksRef.current.refreshCoreData();
+        }
+        hasConnectedOnce = true;
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -54,9 +100,13 @@ export function useRealtimeSync(enabled = true) {
               try {
                 const parsed = JSON.parse(raw) as { type?: string };
                 if (parsed.type === "ATTENDANCE_UPDATED") {
-                  queryClient.invalidateQueries({ queryKey: ATTENDANCE_QUERY_KEY });
+                  void callbacksRef.current.refreshAttendance();
+                  void callbacksRef.current.refreshNotifications();
+                  void queryClient.invalidateQueries({ queryKey: ATTENDANCE_QUERY_KEY });
                 } else if (parsed.type === "LEAVES_UPDATED") {
-                  queryClient.invalidateQueries({ queryKey: LEAVES_QUERY_KEY });
+                  void callbacksRef.current.refreshLeaves();
+                  void callbacksRef.current.refreshNotifications();
+                  void queryClient.invalidateQueries({ queryKey: LEAVES_QUERY_KEY });
                 }
               } catch {
                 // Ignore keepalive or non-JSON frames
@@ -65,7 +115,15 @@ export function useRealtimeSync(enabled = true) {
           }
         }
       } catch {
-        // Ignore abort / offline disconnect errors
+        // Ignore abort; reconnect on transient disconnect
+      }
+
+      if (!controller.signal.aborted) {
+        const delayMs = Math.min(15000, 2000 * Math.pow(2, attempt));
+        attempt += 1;
+        reconnectTimer = setTimeout(() => {
+          void connectStream();
+        }, delayMs);
       }
     }
 
@@ -73,6 +131,63 @@ export function useRealtimeSync(enabled = true) {
 
     return () => {
       controller.abort();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
     };
   }, [enabled, queryClient]);
+
+  // 2. Window focus & tab visibility silent re-sync
+  useEffect(() => {
+    if (!enabled || !getAuthToken()) return;
+
+    const triggerFocusSync = () => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < FOCUS_SYNC_THROTTLE_MS) return;
+      lastFocusSyncRef.current = now;
+      void callbacksRef.current.refreshCoreData();
+    };
+
+    window.addEventListener("focus", triggerFocusSync);
+    document.addEventListener("visibilitychange", triggerFocusSync);
+
+    return () => {
+      window.removeEventListener("focus", triggerFocusSync);
+      document.removeEventListener("visibilitychange", triggerFocusSync);
+    };
+  }, [enabled]);
+
+  // 3. Route-navigation silent re-sync (no skeleton flash)
+  useEffect(() => {
+    if (!enabled || !getAuthToken()) return;
+    if (isInitialRouteRef.current) {
+      isInitialRouteRef.current = false;
+      return;
+    }
+
+    const path = location.pathname;
+    const now = Date.now();
+
+    if (path.startsWith("/leave")) {
+      if (now - lastLeaveRouteSyncRef.current >= ROUTE_SYNC_THROTTLE_MS) {
+        lastLeaveRouteSyncRef.current = now;
+        void callbacksRef.current.refreshLeaves();
+      }
+    } else if (path.startsWith("/time")) {
+      if (now - lastAttendanceRouteSyncRef.current >= ROUTE_SYNC_THROTTLE_MS) {
+        lastAttendanceRouteSyncRef.current = now;
+        void callbacksRef.current.refreshAttendance();
+      }
+    } else if (path === "/dashboard") {
+      if (
+        now - lastLeaveRouteSyncRef.current >= ROUTE_SYNC_THROTTLE_MS ||
+        now - lastAttendanceRouteSyncRef.current >= ROUTE_SYNC_THROTTLE_MS
+      ) {
+        lastLeaveRouteSyncRef.current = now;
+        lastAttendanceRouteSyncRef.current = now;
+        void callbacksRef.current.refreshCoreData();
+      }
+    } else if (path === "/admin/notifications" || path === "/notifications") {
+      void callbacksRef.current.refreshNotifications();
+    }
+  }, [enabled, location.pathname]);
 }

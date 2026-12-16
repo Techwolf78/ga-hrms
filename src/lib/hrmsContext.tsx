@@ -313,6 +313,10 @@ interface HrmsContextType {
   punchAttendance: (employeeId: string, type: "IN" | "OUT") => void;
   punchGeoSelfieAttendance: (input: GeoSelfiePunchInput) => PunchLog;
   loadAttendanceMonth: (monthStr: string) => Promise<void>;
+  refreshAttendance: () => Promise<void>;
+  refreshLeaves: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
+  refreshCoreData: () => Promise<void>;
   processPayrollRun: (month: string, employeeIds: string[]) => void;
 
   updateLeavePolicy: (id: string, updates: Partial<LeaveType>) => void;
@@ -415,6 +419,86 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     Boolean(user?.id && getAuthToken())
   );
 
+  const syncAttendanceData = useCallback(async (isCancelled?: () => boolean) => {
+    if (!getAuthToken()) return;
+    try {
+      const attData = await apiRequest<{
+        shifts: Shift[];
+        attendanceRecords: AttendanceRecord[];
+        regularizations: AttendanceRegularization[];
+      }>("/attendance/bootstrap");
+      if (isCancelled?.()) return;
+      const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
+      const rawMerged = geoEntries.length > 0
+        ? mergeGeoSelfieEntries(attData.attendanceRecords || [], storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []), attData.shifts || [], geoEntries)
+        : (attData.attendanceRecords || []);
+      const mergedAttendance = rawMerged.map((rec) => {
+        if (rec.lastOut || !rec.punches || rec.punches.length < 2) return rec;
+        const sortedTimes = rec.punches.map((p) => p.time).filter(Boolean).sort();
+        const firstIn = rec.firstIn || sortedTimes[0] || null;
+        const lastTime = sortedTimes[sortedTimes.length - 1] || null;
+        if (!firstIn || !lastTime || lastTime === firstIn) return rec;
+        const workingHours = calculateHours(firstIn, lastTime);
+        return { ...rec, firstIn, lastOut: lastTime, workingHours };
+      });
+      setShifts(attData.shifts || []);
+      storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
+      setAttendance(mergedAttendance);
+      storage.set(STORAGE_KEYS.ATTENDANCE, mergedAttendance);
+      const mergedRegs = mergeRegSnapshots(attData.regularizations || []);
+      setRegularizations(mergedRegs);
+      storage.set(STORAGE_KEYS.REGULARIZATIONS, mergedRegs);
+    } catch {
+      // Backend offline or unauthenticated
+    } finally {
+      if (!isCancelled?.()) setIsAttendanceLoading(false);
+    }
+  }, []);
+
+  const syncLeavesData = useCallback(async (isCancelled?: () => boolean) => {
+    if (!getAuthToken()) return;
+    try {
+      const leaveData = await apiRequest<{
+        leaveTypes: LeaveType[];
+        leaveBalances: any[];
+        leaveRequests: LeaveRequest[];
+        holidays: Holiday[];
+      }>("/leaves/bootstrap");
+      if (isCancelled?.()) return;
+      setLeaveTypes(leaveData.leaveTypes || []);
+      storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes || []);
+      setLeaveRequests(leaveData.leaveRequests || []);
+      storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests || []);
+      setHolidays(leaveData.holidays || []);
+      storage.set(STORAGE_KEYS.HOLIDAYS, leaveData.holidays || []);
+    } catch {
+      // Backend offline or unauthenticated
+    }
+  }, []);
+
+  const syncNotificationsData = useCallback(async (isCancelled?: () => boolean) => {
+    if (!getAuthToken()) return;
+    try {
+      const notifs = await apiRequest<NotificationItem[]>("/system/notifications");
+      if (isCancelled?.()) return;
+      setNotifications(notifs || []);
+      storage.set(STORAGE_KEYS.NOTIFICATIONS, notifs || []);
+    } catch {
+      // Backend offline or unauthenticated
+    }
+  }, []);
+
+  const refreshAttendance = useCallback(() => syncAttendanceData(), [syncAttendanceData]);
+  const refreshLeaves = useCallback(() => syncLeavesData(), [syncLeavesData]);
+  const refreshNotifications = useCallback(() => syncNotificationsData(), [syncNotificationsData]);
+  const refreshCoreData = useCallback(async () => {
+    await Promise.allSettled([
+      syncAttendanceData(),
+      syncLeavesData(),
+      syncNotificationsData(),
+    ]);
+  }, [syncAttendanceData, syncLeavesData, syncNotificationsData]);
+
   // Hydrate organization, employees, onboarding & appraisal state from backend API when authenticated
   useEffect(() => {
     if (!user?.id || !getAuthToken()) {
@@ -516,53 +600,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
 
       const loadAttendanceAndLeaves = async () => {
-        try {
-          const [attData, leaveData] = await Promise.all([
-            apiRequest<{
-              shifts: Shift[];
-              attendanceRecords: AttendanceRecord[];
-              regularizations: AttendanceRegularization[];
-            }>("/attendance/bootstrap"),
-            apiRequest<{
-              leaveTypes: LeaveType[];
-              leaveBalances: any[];
-              leaveRequests: LeaveRequest[];
-              holidays: Holiday[];
-            }>("/leaves/bootstrap"),
-          ]);
-          if (!cancelled) {
-            const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
-            const rawMerged = geoEntries.length > 0
-              ? mergeGeoSelfieEntries(attData.attendanceRecords || [], storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []), attData.shifts || [], geoEntries)
-              : (attData.attendanceRecords || []);
-            const mergedAttendance = rawMerged.map((rec) => {
-              if (rec.lastOut || !rec.punches || rec.punches.length < 2) return rec;
-              const sortedTimes = rec.punches.map((p) => p.time).filter(Boolean).sort();
-              const firstIn = rec.firstIn || sortedTimes[0] || null;
-              const lastTime = sortedTimes[sortedTimes.length - 1] || null;
-              if (!firstIn || !lastTime || lastTime === firstIn) return rec;
-              const workingHours = calculateHours(firstIn, lastTime);
-              return { ...rec, firstIn, lastOut: lastTime, workingHours };
-            });
-            setShifts(attData.shifts || []);
-            storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
-            setAttendance(mergedAttendance);
-            storage.set(STORAGE_KEYS.ATTENDANCE, mergedAttendance);
-            const mergedRegs = mergeRegSnapshots(attData.regularizations || []);
-            setRegularizations(mergedRegs);
-            storage.set(STORAGE_KEYS.REGULARIZATIONS, mergedRegs);
-            setLeaveTypes(leaveData.leaveTypes || []);
-            storage.set(STORAGE_KEYS.LEAVE_TYPES, leaveData.leaveTypes || []);
-            setLeaveRequests(leaveData.leaveRequests || []);
-            storage.set(STORAGE_KEYS.LEAVE_REQUESTS, leaveData.leaveRequests || []);
-            setHolidays(leaveData.holidays || []);
-            storage.set(STORAGE_KEYS.HOLIDAYS, leaveData.holidays || []);
-          }
-        } catch {
-          // Backend offline or unauthenticated
-        } finally {
-          if (!cancelled) setIsAttendanceLoading(false);
-        }
+        await Promise.allSettled([
+          syncAttendanceData(() => cancelled),
+          syncLeavesData(() => cancelled),
+        ]);
       };
 
       const loadPayroll = async () => {
@@ -587,13 +628,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const loadSystem = async () => {
         try {
-          const [notifs, logs] = await Promise.all([
-            apiRequest<NotificationItem[]>("/system/notifications").catch(() => []),
+          const [, logs] = await Promise.all([
+            syncNotificationsData(() => cancelled),
             isHrOrAdmin ? apiRequest<AuditLog[]>("/system/audit-logs").catch(() => []) : Promise.resolve([]),
           ]);
           if (!cancelled) {
-            setNotifications(notifs || []);
-            storage.set(STORAGE_KEYS.NOTIFICATIONS, notifs || []);
             setAuditLogs(logs || []);
             storage.set(STORAGE_KEYS.AUDIT_LOGS, logs || []);
           }
@@ -3259,6 +3298,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       punchAttendance,
       punchGeoSelfieAttendance,
       loadAttendanceMonth,
+      refreshAttendance,
+      refreshLeaves,
+      refreshNotifications,
+      refreshCoreData,
       processPayrollRun,
       updateLeavePolicy,
       updateSettings,
@@ -3363,6 +3406,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       punchAttendance,
       punchGeoSelfieAttendance,
       loadAttendanceMonth,
+      refreshAttendance,
+      refreshLeaves,
+      refreshNotifications,
+      refreshCoreData,
       processPayrollRun,
       updateLeavePolicy,
       updateSettings,
