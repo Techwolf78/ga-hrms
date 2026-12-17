@@ -167,16 +167,19 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       const allocated = bal?.allocated ?? lt.annualQuota;
       const usedCount = bal?.used ?? used;
       const pendingCount = bal?.pending ?? pending;
+      const accPending = lt.code === "EL" ? Math.min(accumulated, pendingCount) : 0;
+      const curPending = pendingCount - accPending;
       const available =
         lt.code === "EL"
-          ? Math.max(0, allocated - usedCount - pendingCount)
+          ? Math.max(0, allocated - usedCount - curPending)
           : bal?.available ?? Math.max(0, accumulated + allocated - usedCount - pendingCount);
       return {
         ...lt,
-        accumulated,
+        accumulated: Math.max(0, accumulated - accPending),
+        accPending,
         allocated,
         used: usedCount,
-        pending: pendingCount,
+        pending: curPending,
         available,
       };
     });
@@ -433,6 +436,11 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                     </div>
                     <div className="pt-3 mt-3 border-t border-[#DDE3EA] flex items-center justify-between text-[11px] text-[#697586]">
                       <span>Used first on EL</span>
+                      {(elPolicy.accPending ?? 0) > 0 && (
+                        <span className="text-[#E69F00] font-semibold">
+                          Pending: {elPolicy.accPending}d
+                        </span>
+                      )}
                       <span>Cap: 9d / yr</span>
                     </div>
                   </div>
