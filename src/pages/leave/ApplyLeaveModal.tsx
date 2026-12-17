@@ -602,8 +602,21 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                         l.status === "APPROVED",
                     )
                     .reduce((sum, l) => sum + (l.days || 0), 0);
-                  const remaining = Math.max(0, type.annualQuota - used);
-                  const isElBlocked = type.code === "EL" && aelRemaining > 0;
+                  const bal = (leaveBalances ?? []).find(
+                    (b: any) =>
+                      b.employeeId === user?.employeeId &&
+                      b.leaveTypeId === type.id,
+                  ) as any;
+                  const accEl = bal?.accumulated ?? 0;
+                  const curEl = Math.max(
+                    0,
+                    (bal?.allocated ?? type.annualQuota) -
+                      (bal?.used ?? used) -
+                      (bal?.pending ?? 0),
+                  );
+                  const remaining =
+                    type.code === "EL" ? accEl + curEl : Math.max(0, (bal?.available ?? type.annualQuota - used));
+                  const isElBlocked = false;
 
                   return (
                     <button
@@ -640,7 +653,9 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                               : "text-[#697586]",
                         )}
                       >
-                        {isElBlocked ? "Use AEL first" : `${remaining}d left`}
+                        {type.code === "EL"
+                          ? `Acc: ${accEl}d · Cur: ${curEl}d`
+                          : `${remaining}d left`}
                       </div>
                     </button>
                   );
