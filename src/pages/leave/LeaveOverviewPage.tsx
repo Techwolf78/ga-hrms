@@ -378,7 +378,13 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                           Pending: {policy.pending}d
                         </span>
                       )}
-                      <span>Quota: {policy.allocated}d</span>
+                      {policy.code === "EL" ? (
+                        <span>
+                          Acc: <strong className="text-[#1B2430]">{(policy as any).accumulated ?? 0}d</strong> · Cur: <strong className="text-[#1B2430]">{Math.max(0, policy.allocated - policy.used - policy.pending)}d</strong>
+                        </span>
+                      ) : (
+                        <span>Quota: {policy.allocated}d</span>
+                      )}
                     </div>
                   </div>
                 );
