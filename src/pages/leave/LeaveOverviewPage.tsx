@@ -386,17 +386,55 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                           Pending: {policy.pending}d
                         </span>
                       )}
-                      {policy.code === "EL" ? (
-                        <span>
-                          Acc: <strong className="text-[#1B2430]">{(policy as any).accumulated ?? 0}d</strong> · Cur: <strong className="text-[#1B2430]">{Math.max(0, policy.allocated - policy.used - policy.pending)}d</strong>
-                        </span>
-                      ) : (
-                        <span>Quota: {policy.allocated}d</span>
-                      )}
+                      <span>Quota: {policy.allocated}d</span>
                     </div>
                   </div>
                 );
               })}
+              {(() => {
+                const elPolicy = myBalances.find((p) => p.code === "EL") as any;
+                if (!elPolicy) return null;
+                const accDays = elPolicy.accumulated ?? 0;
+                const accPct = Math.min(100, Math.round((accDays / 9) * 100));
+                return (
+                  <div className="bg-white rounded-xl border border-[#DDE3EA] p-4 shadow-[0_2px_10px_rgba(3,45,66,0.03)] flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                          <span className="text-[12px] font-bold text-[#1B2430] uppercase tracking-wider">
+                            ACCUMULATED EL
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          Carry Forward
+                        </span>
+                      </div>
+                      <p className="text-[13px] font-semibold text-[#697586] mb-1">
+                        Accumulated Earned Leave
+                      </p>
+                      <div className="flex items-baseline justify-between mb-2">
+                        <span className="text-2xl font-bold text-[#1B2430]">
+                          {accDays} <span className="text-[12px] font-medium text-[#697586]">days left</span>
+                        </span>
+                        <span className="text-[11px] font-bold text-[#697586]">
+                          Max: 9d
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-[#EFF3F6] rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-amber-500 transition-all duration-300"
+                          style={{ width: `${accPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="pt-3 mt-3 border-t border-[#DDE3EA] flex items-center justify-between text-[11px] text-[#697586]">
+                      <span>Used first on EL</span>
+                      <span>Cap: 9d / yr</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
