@@ -41,7 +41,7 @@ export interface LeaveOverviewPageProps {
 }
 
 export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) {
-  const { leaveRequests, leaveTypes, employees, holidays } = useHrms();
+  const { leaveRequests, leaveTypes, leaveBalances, employees, holidays } = useHrms();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -160,16 +160,24 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       const pending = leaveRequests
         .filter((l) => (l.employeeId === targetId || l.employeeId === targetCode) && l.leaveTypeId === lt.id && l.status === "PENDING")
         .reduce((sum, l) => sum + (l.days || 1), 0);
-      const available = Math.max(0, lt.annualQuota - used);
+      const bal = (leaveBalances ?? []).find(
+        (b: any) => (b.employeeId === targetId || b.employeeId === targetCode) && b.leaveTypeId === lt.id
+      );
+      const accumulated = (bal as any)?.accumulated ?? 0;
+      const allocated = bal?.allocated ?? lt.annualQuota;
+      const usedCount = bal?.used ?? used;
+      const pendingCount = bal?.pending ?? pending;
+      const available = bal?.available ?? Math.max(0, accumulated + allocated - usedCount - pendingCount);
       return {
         ...lt,
-        allocated: lt.annualQuota,
-        used,
-        pending,
+        accumulated,
+        allocated,
+        used: usedCount,
+        pending: pendingCount,
         available,
       };
     });
-  }, [leaveTypes, leaveRequests, currentEmployee, user?.employeeId]);
+  }, [leaveTypes, leaveBalances, leaveRequests, currentEmployee, user?.employeeId]);
 
   return (
     <div className="space-y-4">
