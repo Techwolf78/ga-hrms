@@ -359,7 +359,11 @@ interface HrmsContextType {
     payload: { title: string; category: EmployeeDocument["category"]; fileName: string; mimeType: string; dataUrl: string }
   ) => Promise<EmployeeDocument | null>;
   removeCandidateDocument: (employeeId: string, requirementId: string) => Promise<boolean>;
-  sendEmployeeCredentials: (employeeId: string, emailType?: "work" | "personal") => Promise<boolean>;
+  sendEmployeeCredentials: (
+    employeeId: string,
+    emailType?: "work" | "personal" | "both",
+    officialEmail?: string
+  ) => Promise<boolean>;
   sendBulkCredentials: (mode?: 'pending' | 'all', employeeIds?: string[]) => Promise<boolean>;
 }
 
@@ -2646,19 +2650,33 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const sendEmployeeCredentials = useCallback(
-    async (employeeId: string, emailType?: "work" | "personal"): Promise<boolean> => {
+    async (
+      employeeId: string,
+      emailType?: "work" | "personal" | "both",
+      officialEmail?: string
+    ): Promise<boolean> => {
       try {
         const res = await apiRequest<{
           employeeId: string;
           employeeCode: string;
+          officialEmail?: string;
           recipient: string;
           sent: boolean;
           mode: string;
           reason?: string;
         }>(`/employees/${employeeId}/send-credentials`, {
           method: "POST",
-          body: JSON.stringify(emailType ? { emailType } : {}),
+          body: JSON.stringify({
+            ...(emailType ? { emailType } : {}),
+            ...(officialEmail ? { officialEmail } : {}),
+          }),
         });
+
+        if (res.officialEmail) {
+          setEmployees((prev) =>
+            prev.map((e) => (e.id === employeeId ? { ...e, email: res.officialEmail! } : e))
+          );
+        }
 
         if (res.sent) {
           toast.success(`Activation link emailed to ${res.recipient} (${res.employeeCode}) via ${res.mode.toUpperCase()}.`);

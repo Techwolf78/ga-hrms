@@ -29,6 +29,8 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  FileText,
+  Award,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { PageSkeleton } from "../../components/ui/PageSkeleton";
@@ -42,6 +44,8 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Modal } from "../../components/ui/Modal";
 import { exportToCsv } from "../../lib/utils";
 import { CtcCalculatorModal } from "./CtcCalculatorModal";
+import { SendOfferLetterModal } from "./SendOfferLetterModal";
+import { ProbationLetterModal } from "./ProbationLetterModal";
 import { TestEmailModal } from "../../components/people/TestEmailModal";
 import { DossierReviewDrawer } from "../../components/onboarding/DossierReviewDrawer";
 
@@ -63,10 +67,11 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     getCandidateDossier,
     sendEmployeeCredentials,
     sendBulkCredentials,
+    refreshCoreData,
     isHydrating,
   } = useHrms();
   const { user } = useAuth();
-  const { success, info } = useToast();
+  const { success, error: showError, info } = useToast();
   const navigate = useNavigate();
 
   const role = user?.role || "EMPLOYEE";
@@ -326,20 +331,32 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
   // Individual Send Activation Link (Admin only)
   const [credTargetEmployee, setCredTargetEmployee] = useState<Employee | null>(null);
-  const [selectedCredEmailType, setSelectedCredEmailType] = useState<"work" | "personal">("work");
+  const [selectedCredEmailType, setSelectedCredEmailType] = useState<"work" | "personal" | "both">("personal");
+  const [credOfficialEmail, setCredOfficialEmail] = useState("");
   const [isSendingSingleCred, setIsSendingSingleCred] = useState(false);
+  const [offerTargetEmployee, setOfferTargetEmployee] = useState<Employee | null>(null);
+  const [probationTargetEmployee, setProbationTargetEmployee] = useState<Employee | null>(null);
 
   const handleSendSingleCredentials = (emp: Employee) => {
-    setSelectedCredEmailType("work");
+    setSelectedCredEmailType(emp.personalEmail ? "both" : "work");
+    setCredOfficialEmail(emp.email || "");
     setCredTargetEmployee(emp);
   };
 
   const confirmSendSingleCredentials = async () => {
     if (!credTargetEmployee) return;
+    if (!credOfficialEmail.trim()) {
+      showError("Official Work Email is compulsory before sending credentials.");
+      return;
+    }
     setIsSendingSingleCred(true);
     try {
-      await sendEmployeeCredentials(credTargetEmployee.id, selectedCredEmailType);
-      setCredTargetEmployee(null);
+      const ok = await sendEmployeeCredentials(
+        credTargetEmployee.id,
+        selectedCredEmailType,
+        credOfficialEmail.trim()
+      );
+      if (ok) setCredTargetEmployee(null);
     } finally {
       setIsSendingSingleCred(false);
     }
@@ -1057,40 +1074,63 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                         {desig?.title || "Staff Member"}
                       </td>
 
-                      {/* Onboarding Documents Status (Admin & Manager) */}
+                      {/* Onboarding & Offer Status (Admin & Manager) */}
                       {!isEmployee && (
                         <td className="py-3 px-4">
-                          {(() => {
-                            const dossier = getCandidateDossier(emp.id);
-                            if (dossier?.status === "SUBMITTED" || dossier?.status === "RESUBMITTED") {
+                          <div className="flex flex-col items-start gap-1">
+                            {!emp.onboardingCompleted && (
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                  emp.offerStatus === "ACCEPTED"
+                                    ? "bg-[#ECFCCB] text-[#365314] border-[#BEF264]"
+                                    : emp.offerStatus === "SENT"
+                                    ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+                                    : emp.offerStatus === "REJECTED"
+                                    ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+                                    : "bg-[#F3F4F6] text-[#4B5563] border-[#E5E7EB]"
+                                }`}
+                              >
+                                {emp.offerStatus === "ACCEPTED"
+                                  ? "Offer Accepted"
+                                  : emp.offerStatus === "SENT"
+                                  ? "Offer Sent"
+                                  : emp.offerStatus === "REJECTED"
+                                  ? "Offer Rejected"
+                                  : "Offer Not Sent"}
+                              </span>
+                            )}
+                            {(() => {
+                              const dossier = getCandidateDossier(emp.id);
+                              if (dossier?.status === "SUBMITTED" || dossier?.status === "RESUBMITTED") {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setReviewingEmployee(emp);
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFCCB] text-[#111312] border border-[#A3E635]/40 hover:bg-[#111312] hover:text-[#A3E635] transition-colors cursor-pointer"
+                                    title="Candidate submitted onboarding dossier. Click to review."
+                                  >
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#111312] animate-pulse" />
+                                    <span>Review Dossier</span>
+                                  </button>
+                                );
+                              }
+                              if (dossier?.status === "APPROVED" || emp.onboardingCompleted) {
+                                return (
+                                  <Badge variant="success" size="sm" dot>
+                                    Verified
+                                  </Badge>
+                                );
+                              }
                               return (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setReviewingEmployee(emp);
-                                  }}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFCCB] text-[#111312] border border-[#A3E635]/40 hover:bg-[#111312] hover:text-[#A3E635] transition-colors cursor-pointer"
-                                  title="Candidate submitted onboarding dossier. Click to review."
-                                >
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#111312] animate-pulse" />
-                                  <span>Review Dossier</span>
-                                </button>
-                              );
-                            }
-                            if (dossier?.status === "APPROVED" || emp.onboardingCompleted) {
-                              return (
-                                <Badge variant="success" size="sm" dot>
-                                  Verified
+                                <Badge variant="warning" size="sm" dot>
+                                  Docs Pending
                                 </Badge>
                               );
-                            }
-                            return (
-                              <Badge variant="warning" size="sm" dot>
-                                Docs Pending
-                              </Badge>
-                            );
-                          })()}
+                            })()}
+                          </div>
                         </td>
                       )}
 
@@ -1100,7 +1140,30 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                       </td>
 
                       {/* Status */}
-                      <td className="py-3 px-4">{getStatusBadge(emp.status)}</td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-col items-start gap-1">
+                          {getStatusBadge(emp.status)}
+                          {emp.status === "PROBATION" &&
+                            emp.onboardingCompleted &&
+                            emp.joiningDate &&
+                            Math.floor(
+                              (Date.now() - new Date(emp.joiningDate).getTime()) / (1000 * 60 * 60 * 24)
+                            ) >= 90 && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setProbationTargetEmployee(emp);
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] hover:bg-[#FDE68A] transition-colors"
+                                title="90 days completed — click to generate Probation Completion Letter"
+                              >
+                                <Award className="w-3 h-3" />
+                                <span>90d Probation Due</span>
+                              </button>
+                            )}
+                        </div>
+                      </td>
 
                       {/* Actions: Strictly Scoped per Role */}
                       <td
@@ -1169,10 +1232,47 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                                 </button>
                               )}
 
+                              {!emp.onboardingCompleted && (
+                                <button
+                                  onClick={() => setOfferTargetEmployee(emp)}
+                                  className="p-1.5 rounded-lg text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors"
+                                  title={
+                                    emp.offerStatus === "ACCEPTED"
+                                      ? "Offer Accepted (View / Resend Offer)"
+                                      : emp.offerStatus === "SENT"
+                                      ? "Resend Offer Letter"
+                                      : emp.offerStatus === "REJECTED"
+                                      ? "Offer Rejected (Revise & Resend)"
+                                      : "Send Offer Letter"
+                                  }
+                                >
+                                  <FileText className="w-4 h-4" />
+                                </button>
+                              )}
+
+                              {emp.status === "PROBATION" && emp.onboardingCompleted && (
+                                <button
+                                  onClick={() => setProbationTargetEmployee(emp)}
+                                  className="p-1.5 rounded-lg text-[#65A30D] hover:bg-[#ECFCCB] transition-colors"
+                                  title="Generate Probation Completion Letter"
+                                >
+                                  <Award className="w-4 h-4" />
+                                </button>
+                              )}
+
                               <button
                                 onClick={() => handleSendSingleCredentials(emp)}
-                                className="p-1.5 rounded-lg text-[#111312] hover:text-[#3F6212] hover:bg-[#ECFCCB] transition-colors"
-                                title="Send Portal Credentials"
+                                disabled={!emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"}
+                                className={`p-1.5 rounded-lg transition-colors ${
+                                  !emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"
+                                    ? "text-[#9CA3AF] cursor-not-allowed opacity-50"
+                                    : "text-[#111312] hover:text-[#3F6212] hover:bg-[#ECFCCB]"
+                                }`}
+                                title={
+                                  !emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"
+                                    ? "Available after candidate accepts offer"
+                                    : "Send Portal Credentials"
+                                }
                               >
                                 <Send className="w-4 h-4" />
                               </button>
@@ -1327,8 +1427,22 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                 </span>
               </div>
 
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-[#111312]">
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#111312] mb-1">
+                    Official Work Email <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={credOfficialEmail}
+                    onChange={(e) => setCredOfficialEmail(e.target.value)}
+                    placeholder="name@gryphonacademy.co.in"
+                    className="w-full h-9 px-3 rounded-xl border border-[#E6E8EC] text-xs text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]"
+                  />
+                </div>
+
+                <label className="block text-xs font-semibold text-[#111312] pt-1">
                   Select Recipient Email
                 </label>
 
@@ -1348,32 +1462,57 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                       onChange={() => setSelectedCredEmailType("work")}
                       className="accent-[#1F8476]"
                     />
-                    <span className="font-semibold text-[#111312] shrink-0">Work Email</span>
+                    <span className="font-semibold text-[#111312] shrink-0">Official Email</span>
                   </div>
-                  <span className="font-medium text-[#111312] truncate">{credTargetEmployee.email}</span>
+                  <span className="font-medium text-[#111312] truncate">
+                    {credOfficialEmail || "Enter official email above"}
+                  </span>
                 </label>
 
                 {credTargetEmployee.personalEmail && (
-                  <label
-                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-all text-xs ${
-                      selectedCredEmailType === "personal"
-                        ? "bg-[#E9F5F3]/60 border-[#1F8476] text-[#111312]"
-                        : "bg-white border-[#E6E8EC] text-[#697586] hover:border-[#80B6A1]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <input
-                        type="radio"
-                        name="credEmailType"
-                        value="personal"
-                        checked={selectedCredEmailType === "personal"}
-                        onChange={() => setSelectedCredEmailType("personal")}
-                        className="accent-[#1F8476]"
-                      />
-                      <span className="font-semibold text-[#111312] shrink-0">Personal Email</span>
-                    </div>
-                    <span className="font-medium text-[#111312] truncate">{credTargetEmployee.personalEmail}</span>
-                  </label>
+                  <>
+                    <label
+                      className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-all text-xs ${
+                        selectedCredEmailType === "personal"
+                          ? "bg-[#E9F5F3]/60 border-[#1F8476] text-[#111312]"
+                          : "bg-white border-[#E6E8EC] text-[#697586] hover:border-[#80B6A1]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="radio"
+                          name="credEmailType"
+                          value="personal"
+                          checked={selectedCredEmailType === "personal"}
+                          onChange={() => setSelectedCredEmailType("personal")}
+                          className="accent-[#1F8476]"
+                        />
+                        <span className="font-semibold text-[#111312] shrink-0">Personal Email</span>
+                      </div>
+                      <span className="font-medium text-[#111312] truncate">{credTargetEmployee.personalEmail}</span>
+                    </label>
+
+                    <label
+                      className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-all text-xs ${
+                        selectedCredEmailType === "both"
+                          ? "bg-[#E9F5F3]/60 border-[#1F8476] text-[#111312]"
+                          : "bg-white border-[#E6E8EC] text-[#697586] hover:border-[#80B6A1]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="radio"
+                          name="credEmailType"
+                          value="both"
+                          checked={selectedCredEmailType === "both"}
+                          onChange={() => setSelectedCredEmailType("both")}
+                          className="accent-[#1F8476]"
+                        />
+                        <span className="font-semibold text-[#111312] shrink-0">Both Emails</span>
+                      </div>
+                      <span className="font-medium text-[#68707D] truncate">Personal + Official</span>
+                    </label>
+                  </>
                 )}
               </div>
 
@@ -1400,6 +1539,22 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
           )}
         </Modal>
       )}
+
+      <SendOfferLetterModal
+        employee={offerTargetEmployee}
+        onClose={() => setOfferTargetEmployee(null)}
+        onSent={() => {
+          refreshCoreData();
+        }}
+      />
+
+      <ProbationLetterModal
+        employee={probationTargetEmployee}
+        onClose={() => setProbationTargetEmployee(null)}
+        onGenerated={() => {
+          refreshCoreData();
+        }}
+      />
     </div>
   );
 }

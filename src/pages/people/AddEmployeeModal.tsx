@@ -238,9 +238,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
       return;
     }
 
-    const generatedWorkEmail =
-      quickWorkEmail.trim() ||
-      `${quickFirstName.trim().toLowerCase()}.${quickLastName.trim().toLowerCase()}@gryphonacademy.co.in`;
+    const optionalWorkEmail = quickWorkEmail.trim() || undefined;
     const annual = Number(quickAnnualCtc) || 0;
     const monthly = quickMonthlyGross ?? estimateMonthlyGrossFromAnnualCtc(annual);
 
@@ -251,7 +249,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         salutation: (quickSalutation || undefined) as any,
         firstName: quickFirstName.trim(),
         lastName: quickLastName.trim(),
-        email: generatedWorkEmail,
+        email: (optionalWorkEmail || "") as string,
         personalEmail: quickPersonalEmail.trim(),
         phone: quickPhone.trim() || "+91 98200 00000",
         gender: normalizeGender(quickGender),
@@ -281,7 +279,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         performanceBonusFrequency: performanceBonusAmount > 0 ? performanceBonusFrequency : undefined,
         offerLetterAccepted: false,
         policiesAccepted: false,
-        sendInviteEmail: true,
+        sendInviteEmail: false,
       });
 
       if (!newEmp) return;
@@ -548,7 +546,9 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-gray-500">Work Email:</span>
-                  <span className="font-mono font-medium text-gray-950">{createdSuccessData.email}</span>
+                  <span className="font-mono font-medium text-gray-950">
+                    {createdSuccessData.email || "Assigned later after Offer Acceptance"}
+                  </span>
                 </div>
                 {createdSuccessData.personalEmail && (
                   <div className="flex justify-between items-center">
@@ -556,27 +556,35 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                     <span className="font-mono text-gray-700">{createdSuccessData.personalEmail}</span>
                   </div>
                 )}
-                {createdSuccessData.tempPass ? (
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500">Temporary Password:</span>
-                    <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-gray-300 text-gray-950">
-                      {createdSuccessData.tempPass}
-                    </span>
+                {createdSuccessData.mode === "QUICK_INVITE" && !createdSuccessData.emailDelivery ? (
+                  <div className="p-2.5 rounded-lg bg-[#ECFCCB]/60 border border-[#BEF264] text-[#365314] text-xs font-medium text-left">
+                    Candidate added to Employee Table. Click <b>Send Offer Letter</b> on their row to preview &amp; send the Offer Letter PDF.
                   </div>
                 ) : (
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500">Password Setup:</span>
-                    <span className="font-semibold text-emerald-700">Set by candidate via link (72h)</span>
-                  </div>
+                  <>
+                    {createdSuccessData.tempPass ? (
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-500">Temporary Password:</span>
+                        <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-gray-300 text-gray-950">
+                          {createdSuccessData.tempPass}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-500">Password Setup:</span>
+                        <span className="font-semibold text-emerald-700">Set by candidate via link (72h)</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-gray-500 shrink-0">
+                        {createdSuccessData.tempPass ? "Portal Link:" : "Activation Link:"}
+                      </span>
+                      <span className="font-mono text-gray-700 truncate max-w-[230px]" title={createdSuccessData.inviteUrl}>
+                        {createdSuccessData.inviteUrl}
+                      </span>
+                    </div>
+                  </>
                 )}
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-gray-500 shrink-0">
-                    {createdSuccessData.tempPass ? "Portal Link:" : "Activation Link:"}
-                  </span>
-                  <span className="font-mono text-gray-700 truncate max-w-[230px]" title={createdSuccessData.inviteUrl}>
-                    {createdSuccessData.inviteUrl}
-                  </span>
-                </div>
               </div>
 
               {createdSuccessData.emailDelivery && (
@@ -677,12 +685,11 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                   />
 
                   <Input
-                    label="Official Work Email"
+                    label="Official Work Email (Optional — assigned after Offer Acceptance)"
                     type="email"
                     value={quickWorkEmail}
                     onChange={(e) => setQuickWorkEmail(e.target.value)}
-                    placeholder="ramesh.patil@gryphonacademy.co.in"
-                    required
+                    placeholder="Leave blank — assign later in Send Credentials"
                   />
 
                   <div className="grid grid-cols-2 gap-3">

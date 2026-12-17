@@ -208,7 +208,7 @@ export function SelfOnboardingPage() {
   const activeSections: OnboardingSectionConfig[] = useMemo(() => {
     const sections = onboardingConfig?.sections || [];
     return sections
-      .filter((s) => s.enabled)
+      .filter((s) => s.enabled && s.id !== "sec-offer")
       .filter((s) => evaluateCondition(s.condition, formData))
       .sort((a, b) => a.order - b.order);
   }, [onboardingConfig, formData]);

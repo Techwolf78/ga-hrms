@@ -155,6 +155,11 @@ export interface Employee {
   secondReference?: ReferenceDetail;
   policiesAccepted?: boolean;
   offerLetterAccepted?: boolean;
+  offerStatus?: 'NOT_SENT' | 'SENT' | 'ACCEPTED' | 'REJECTED';
+  offerSentAt?: string;
+  offerRespondedAt?: string;
+  offerRejectionReason?: string;
+  probationCompletedAt?: string;
   onboardingCompleted?: boolean;
   onboardingStatus?: 'INVITED' | 'IN_PROGRESS' | 'SUBMITTED' | 'VERIFIED';
 }

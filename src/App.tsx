@@ -14,6 +14,7 @@ import { UserRole } from "./types/hrms";
 const LandingPage = lazy(() => import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage })));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage").then((m) => ({ default: m.LoginPage })));
 const OnboardingInvitePage = lazy(() => import("./pages/auth/OnboardingInvitePage").then((m) => ({ default: m.OnboardingInvitePage })));
+const PublicOfferPage = lazy(() => import("./pages/public/PublicOfferPage").then((m) => ({ default: m.PublicOfferPage })));
 const DashboardPage = lazy(() => import("./pages/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const EmployeesPage = lazy(() => import("./pages/people/EmployeesPage").then((m) => ({ default: m.EmployeesPage })));
 const EmployeeProfilePage = lazy(() => import("./pages/people/EmployeeProfilePage").then((m) => ({ default: m.EmployeeProfilePage })));
@@ -111,6 +112,7 @@ function MainAppContent() {
         <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/offer" element={<PublicOfferPage />} />
         <Route path="/onboarding/invite" element={<OnboardingInvitePage />} />
 
         {/* Standalone Employee Self-Onboarding Route */}
