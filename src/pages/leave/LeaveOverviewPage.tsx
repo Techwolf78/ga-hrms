@@ -167,7 +167,10 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       const allocated = bal?.allocated ?? lt.annualQuota;
       const usedCount = bal?.used ?? used;
       const pendingCount = bal?.pending ?? pending;
-      const available = bal?.available ?? Math.max(0, accumulated + allocated - usedCount - pendingCount);
+      const available =
+        lt.code === "EL"
+          ? Math.max(0, allocated - usedCount - pendingCount)
+          : bal?.available ?? Math.max(0, accumulated + allocated - usedCount - pendingCount);
       return {
         ...lt,
         accumulated,
