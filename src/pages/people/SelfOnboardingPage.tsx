@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
@@ -11,6 +11,8 @@ import {
   Building2,
   FileCheck2,
   AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -23,6 +25,13 @@ import {
   CandidateUploadedDoc,
 } from "../../types/hrms";
 import { DynamicFieldRenderer } from "../../components/onboarding/DynamicFieldRenderer";
+import {
+  PolicyReaderModal,
+  PolicyContent,
+  matchPolicyForField,
+  COMPANY_POLICIES_LIST,
+  EMPLOYEE_DECLARATIONS_LIST,
+} from "../../components/onboarding/PolicyReaderModal";
 import { RepeatingGroupRenderer } from "../../components/onboarding/RepeatingGroupRenderer";
 import { DocumentUploadSection } from "../../components/onboarding/DocumentUploadSection";
 import { ConsolidatedReviewSection } from "../../components/onboarding/ConsolidatedReviewSection";
@@ -178,6 +187,11 @@ export function SelfOnboardingPage() {
 
   const [activeSectionId, setActiveSectionId] = useState<string>("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const tabsScrollRef = useRef<HTMLDivElement | null>(null);
+  const [activePolicy, setActivePolicy] = useState<{
+    fieldName: string;
+    policy: PolicyContent;
+  } | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [lastSaved, setLastSaved] = useState<string | null>(
     dossier?.lastSavedAt ? new Date(dossier.lastSavedAt).toLocaleTimeString() : null
@@ -367,6 +381,73 @@ export function SelfOnboardingPage() {
   };
 
   // 8. Section validation before advancing
+  const validateFieldValue = (field: OnboardingSectionConfig["fields"][number], strVal: string): string | null => {
+    if (field.required && strVal === "") {
+      return `${field.label} is required.`;
+    }
+    if (!strVal) return null;
+
+    const key = field.name.toLowerCase();
+    if (field.type === "EMAIL" || key.includes("email")) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(strVal) || strVal.length > 100) {
+        return `${field.label} must be a valid email (max 100 chars).`;
+      }
+    } else if (field.type === "PHONE" || key.includes("phone") || key.includes("mobile")) {
+      const digits = strVal.replace(/^\+91/, "").replace(/\D/g, "");
+      if (digits.length !== 10) {
+        return `${field.label} must be 10 digits.`;
+      }
+    } else if (key === "pan" || key === "pannumber") {
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(strVal.toUpperCase())) {
+        return "PAN must be 10 chars (e.g. ABCDE1234F).";
+      }
+    } else if (key === "aadhaar" || key === "aadhaarnumber") {
+      if (!/^[0-9]{12}$/.test(strVal.replace(/\s+/g, ""))) {
+        return "Aadhaar must be exactly 12 digits.";
+      }
+    } else if (key === "uan" || key === "uannumber") {
+      if (!/^[0-9]{12}$/.test(strVal)) {
+        return "UAN must be exactly 12 digits.";
+      }
+    } else if (key === "ifsc" || key === "ifsccode") {
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(strVal.toUpperCase())) {
+        return "IFSC must be 11 chars (e.g. HDFC0001234).";
+      }
+    } else if (key === "accountnumber" || key === "bankaccountnumber") {
+      if (!/^[0-9]{9,18}$/.test(strVal)) {
+        return "Account number must be 9–18 digits.";
+      }
+    } else if (key.includes("pincode") || key.includes("postal")) {
+      if (!/^[0-9]{6}$/.test(strVal)) {
+        return `${field.label} must be 6 digits.`;
+      }
+    } else if (key.includes("year")) {
+      const yr = Number(strVal);
+      const maxYear = new Date().getFullYear() + 5;
+      if (!/^[0-9]{4}$/.test(strVal) || yr < 1950 || yr > maxYear) {
+        return `${field.label} must be a valid 4-digit year (1950–${maxYear}).`;
+      }
+    } else if (key.includes("grade") || key.includes("percentage") || key.includes("cgpa")) {
+      const numeric = Number(strVal.replace(/%/g, "").trim());
+      const isValidNum = !Number.isNaN(numeric) && numeric >= 0 && numeric <= 100;
+      const isValidGrade = /^[A-Za-z][+-]?$/.test(strVal) || /^(first|second|third|distinction|pass)/i.test(strVal);
+      if (!isValidNum && !isValidGrade) {
+        return `${field.label} must be a valid percentage/CGPA (0–100) or grade (e.g. A+, First Class).`;
+      }
+    } else if (
+      ["firstname", "lastname", "middlename", "fathername", "emergencycontactname"].includes(key)
+    ) {
+      if (strVal.length < 2 || strVal.length > 60 || !/^[A-Za-z\s.'-]+$/.test(strVal)) {
+        return `${field.label} must be 2–60 letters only.`;
+      }
+    } else if (key.includes("address")) {
+      if (strVal.length < 5 || strVal.length > 250) {
+        return `${field.label} must be 5–250 characters.`;
+      }
+    }
+    return null;
+  };
+
   const validateSection = (section: OnboardingSectionConfig): boolean => {
     const newErrors: Record<string, string> = {};
 
@@ -380,64 +461,58 @@ export function SelfOnboardingPage() {
         }
       });
     } else if (section.isRepeating) {
+      const isExpSection =
+        section.id.toLowerCase().includes("experience") ||
+        section.title.toLowerCase().includes("experience");
+      if (isExpSection && formData.isFresher === true) {
+        setErrors({});
+        return true;
+      }
       const rows = formData[section.id];
       const minItems = section.repeatingConfig?.minItems ?? 0;
       if (minItems > 0 && (!Array.isArray(rows) || rows.length < minItems)) {
         newErrors[section.id] = `Please add at least ${minItems} ${section.repeatingConfig?.itemLabel || "entry"}.`;
+      } else if (Array.isArray(rows)) {
+        rows.forEach((row: Record<string, any>, idx: number) => {
+          section.fields.forEach((field) => {
+            const val = row?.[field.name];
+            const strVal = val === undefined || val === null ? "" : String(val).trim();
+            const err = validateFieldValue(field, strVal);
+            if (err) {
+              newErrors[`${section.id}.${idx}.${field.name}`] = err;
+              if (!newErrors[section.id]) {
+                newErrors[section.id] = `Entry #${idx + 1}: ${err}`;
+              }
+            }
+          });
+        });
+      }
+    } else if (
+      section.id === "sec-policies" ||
+      section.title.toLowerCase().includes("agreements") ||
+      section.title.toLowerCase().includes("declarations")
+    ) {
+      COMPANY_POLICIES_LIST.forEach((p) => {
+        if (!formData[p.fieldName]) {
+          newErrors[p.fieldName] = `Please read and accept "${p.title}".`;
+        }
+      });
+      EMPLOYEE_DECLARATIONS_LIST.forEach((d) => {
+        if (!formData[d.fieldName]) {
+          newErrors[d.fieldName] = `Please ${d.actionLabel.toLowerCase()} "${d.title}".`;
+        }
+      });
+      const sig = String(formData.digitalSignature || "").trim();
+      if (sig.length < 2) {
+        newErrors.digitalSignature = "Digital Signature (Full Legal Name) is required.";
       }
     } else {
       section.fields.forEach((field) => {
         if (!evaluateCondition(field.condition, formData)) return;
         const val = formData[field.name];
         const strVal = val === undefined || val === null ? "" : String(val).trim();
-
-        if (field.required && strVal === "") {
-          newErrors[field.name] = `${field.label} is required.`;
-          return;
-        }
-        if (!strVal) return;
-
-        const key = field.name.toLowerCase();
-        if (field.type === "EMAIL" || key.includes("email")) {
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(strVal) || strVal.length > 100) {
-            newErrors[field.name] = `${field.label} must be a valid email (max 100 chars).`;
-          }
-        } else if (field.type === "PHONE" || key.includes("phone") || key.includes("mobile")) {
-          const digits = strVal.replace(/^\+91/, "").replace(/\D/g, "");
-          if (digits.length !== 10) {
-            newErrors[field.name] = `${field.label} must be 10 digits.`;
-          }
-        } else if (key === "pan" || key === "pannumber") {
-          if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(strVal.toUpperCase())) {
-            newErrors[field.name] = "PAN must be 10 chars (e.g. ABCDE1234F).";
-          }
-        } else if (key === "aadhaar" || key === "aadhaarnumber") {
-          if (!/^[0-9]{12}$/.test(strVal.replace(/\s+/g, ""))) {
-            newErrors[field.name] = "Aadhaar must be exactly 12 digits.";
-          }
-        } else if (key === "uan" || key === "uannumber") {
-          if (!/^[0-9]{12}$/.test(strVal)) {
-            newErrors[field.name] = "UAN must be exactly 12 digits.";
-          }
-        } else if (key === "ifsc" || key === "ifsccode") {
-          if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(strVal.toUpperCase())) {
-            newErrors[field.name] = "IFSC must be 11 chars (e.g. HDFC0001234).";
-          }
-        } else if (key === "accountnumber" || key === "bankaccountnumber") {
-          if (!/^[0-9]{9,18}$/.test(strVal)) {
-            newErrors[field.name] = "Account number must be 9–18 digits.";
-          }
-        } else if (
-          ["firstname", "lastname", "middlename", "fathername", "emergencycontactname"].includes(key)
-        ) {
-          if (strVal.length < 2 || strVal.length > 60 || !/^[A-Za-z\s.'-]+$/.test(strVal)) {
-            newErrors[field.name] = `${field.label} must be 2–60 letters only.`;
-          }
-        } else if (key.includes("address")) {
-          if (strVal.length < 5 || strVal.length > 250) {
-            newErrors[field.name] = `${field.label} must be 5–250 characters.`;
-          }
-        }
+        const err = validateFieldValue(field, strVal);
+        if (err) newErrors[field.name] = err;
       });
     }
 
@@ -558,21 +633,21 @@ export function SelfOnboardingPage() {
 
       {/* Top Application Floating Pill Header */}
       <div className="sticky top-4 z-40 max-w-5xl mx-auto px-4 sm:px-6 pt-4">
-        <header className="relative rounded-full bg-white/85 backdrop-blur-md border border-white/80 shadow-[0_10px_35px_-5px_rgba(3,45,66,0.06)] px-5 sm:px-6 h-14 flex items-center justify-between">
+        <header className="relative rounded-full bg-white/85 backdrop-blur-md border border-white/80 shadow-[0_10px_35px_-5px_rgba(3,45,66,0.06)] px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <GaHrmsLogo iconOnly size="md" />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm tracking-tight text-[#111312]">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 truncate">
+                <span className="font-bold text-sm tracking-tight text-[#111312] shrink-0">
                   FLOU
                 </span>
-                <span className="text-[#DDE3EA]">/</span>
-                <span className="text-xs font-semibold text-[#111312]">
+                <span className="text-[#DDE3EA] shrink-0">/</span>
+                <span className="text-xs font-semibold text-[#111312] truncate">
                   Candidate Onboarding
                 </span>
               </div>
-              <p className="text-[11px] text-[#4B5D6B]">
+              <p className="text-[11px] text-[#4B5D6B] truncate">
                 {currentEmployee?.firstName} {currentEmployee?.lastName} • {designation?.title || "Candidate"} ({currentEmployee?.employeeCode || employeeId})
               </p>
             </div>
@@ -609,7 +684,7 @@ export function SelfOnboardingPage() {
                   navigate(exitTarget);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB] transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-medium text-[#4B5D6B] hover:text-[#111312] hover:bg-[#F7F9FB] transition-colors shrink-0"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Exit</span>
@@ -622,16 +697,24 @@ export function SelfOnboardingPage() {
       <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         {/* Lifecycle Status Banner */}
         {status === "SUBMITTED" || status === "RESUBMITTED" ? (
-          <div className="p-4 bg-sky-50 border border-sky-200 rounded-xl flex items-start gap-3">
-            <Clock className="w-5 h-5 text-sky-600 flex-shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h3 className="text-xs font-semibold text-sky-950 uppercase tracking-wide">
-                Dossier Under Review by HR Operations
-              </h3>
-              <p className="text-xs text-sky-800 leading-relaxed">
-                Your onboarding dossier was submitted on{" "}
-                {dossier?.submittedAt ? new Date(dossier.submittedAt).toLocaleDateString() : "recently"}{" "}
-                and is currently undergoing background and statutory verification. All sections are read-only while under review.
+          <div className="p-5 bg-white border border-gray-200 rounded-xl shadow-xs flex items-start gap-4">
+            <div className="w-9 h-9 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0 mt-0.5">
+              <span className="w-4 h-4 rounded-full border-2 border-gray-900 border-t-transparent animate-spin" />
+            </div>
+            <div className="space-y-1 flex-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-xs font-bold text-gray-950 uppercase tracking-wide">
+                  Dossier Under Review by HR Operations
+                </h3>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                  Pending HR Approval
+                </span>
+              </div>
+              <p className="text-xs text-gray-600 leading-relaxed">
+                Submitted on{" "}
+                {dossier?.submittedAt ? new Date(dossier.submittedAt).toLocaleDateString() : "today"}.
+                Your details and documents are being verified by HR. All sections are locked until approval is complete.
               </p>
             </div>
           </div>
@@ -705,9 +788,21 @@ export function SelfOnboardingPage() {
             </div>
           </div>
 
-          {/* Section Navigation Tabs with Clean Scroll */}
-          <div className="px-4 py-2.5 overflow-x-auto scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            <nav className="flex items-center gap-1.5 min-w-max">
+          {/* Section Navigation Tabs with Left/Right Scroll Arrows */}
+          <div className="px-2 py-2.5 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => tabsScrollRef.current?.scrollBy({ left: -240, behavior: "smooth" })}
+              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 shrink-0 transition-colors"
+              title="Scroll sections left"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div
+              ref={tabsScrollRef}
+              className="flex-1 px-1 overflow-x-auto scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <nav className="flex items-center gap-1.5 min-w-max">
               {activeSections.map((sec, idx) => {
                 const isActive = activeSectionId === sec.id;
                 const isPast = currentSectionIndex > idx;
@@ -760,12 +855,25 @@ export function SelfOnboardingPage() {
                 <FileCheck2 className="w-3.5 h-3.5" />
                 <span>Review & Submit</span>
               </button>
-            </nav>
+              </nav>
+            </div>
+            <button
+              type="button"
+              onClick={() => tabsScrollRef.current?.scrollBy({ left: 240, behavior: "smooth" })}
+              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 shrink-0 transition-colors"
+              title="Scroll sections right"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
         {/* Section Body Card */}
-        <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-6">
+        <div
+          className={`bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm space-y-6 transition-opacity ${
+            isReadOnly ? "pointer-events-none opacity-60 select-none" : ""
+          }`}
+        >
           {/* Section Header */}
           <div className="pb-4 border-b border-gray-100">
             <h2 className="text-sm font-bold uppercase tracking-wider text-gray-900">
@@ -791,21 +899,58 @@ export function SelfOnboardingPage() {
               isResubmission={isChangesRequested}
             />
           ) : currentSection.isRepeating ? (
-            <RepeatingGroupRenderer
-              section={currentSection}
-              items={
-                (Array.isArray(formData[currentSection.id]) && formData[currentSection.id].length > 0)
-                  ? formData[currentSection.id]
-                  : (Array.isArray(formData[currentSection.id.replace(/-/g, "_")]) && formData[currentSection.id.replace(/-/g, "_")].length > 0)
-                  ? formData[currentSection.id.replace(/-/g, "_")]
-                  : (Array.isArray(formData[currentSection.id.replace(/^sec[-_]/, "")]) && formData[currentSection.id.replace(/^sec[-_]/, "")].length > 0)
-                  ? formData[currentSection.id.replace(/^sec[-_]/, "")]
-                  : []
-              }
-              onChange={(items) => handleRepeatingChange(currentSection.id, items)}
-              errors={errors}
-              disabled={isReadOnly}
-            />
+            <div className="space-y-4">
+              {(currentSection.id.toLowerCase().includes("experience") ||
+                currentSection.title.toLowerCase().includes("experience")) && (
+                <label className="flex items-center gap-2.5 p-3.5 rounded-xl border border-[#E6E8EC] bg-[#F9FAFB] cursor-pointer hover:bg-[#F3F4F6] transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.isFresher)}
+                    disabled={isReadOnly}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setFormData((prev) => ({
+                        ...prev,
+                        isFresher: checked,
+                        ...(checked ? { [currentSection.id]: [] } : {}),
+                      }));
+                      if (checked) setErrors({});
+                    }}
+                    className="w-4 h-4 accent-[#111312] rounded"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-[#111312] block">
+                      I am a Fresher (No Prior Work Experience)
+                    </span>
+                    <span className="text-[11px] text-[#68707D]">
+                      Check this if you have no previous full-time employment history.
+                    </span>
+                  </div>
+                </label>
+              )}
+
+              {!(
+                (currentSection.id.toLowerCase().includes("experience") ||
+                  currentSection.title.toLowerCase().includes("experience")) &&
+                formData.isFresher
+              ) && (
+                <RepeatingGroupRenderer
+                  section={currentSection}
+                  items={
+                    (Array.isArray(formData[currentSection.id]) && formData[currentSection.id].length > 0)
+                      ? formData[currentSection.id]
+                      : (Array.isArray(formData[currentSection.id.replace(/-/g, "_")]) && formData[currentSection.id.replace(/-/g, "_")].length > 0)
+                      ? formData[currentSection.id.replace(/-/g, "_")]
+                      : (Array.isArray(formData[currentSection.id.replace(/^sec[-_]/, "")]) && formData[currentSection.id.replace(/^sec[-_]/, "")].length > 0)
+                      ? formData[currentSection.id.replace(/^sec[-_]/, "")]
+                      : []
+                  }
+                  onChange={(items) => handleRepeatingChange(currentSection.id, items)}
+                  errors={errors}
+                  disabled={isReadOnly}
+                />
+              )}
+            </div>
           ) : currentSection.documents && currentSection.documents.length > 0 ? (
             <DocumentUploadSection
               requirements={currentSection.documents}
@@ -814,29 +959,319 @@ export function SelfOnboardingPage() {
               onRemove={handleFileRemove}
               disabled={isReadOnly}
             />
+          ) : currentSection.id === "sec-policies" ||
+            currentSection.title.toLowerCase().includes("agreements") ||
+            currentSection.title.toLowerCase().includes("declarations") ? (
+            <div className="space-y-6">
+              {/* 1. Company Policies & Acknowledgements (7) */}
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                    1. Company Policies &amp; Acknowledgements
+                  </h3>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Please read and acknowledge all 7 company policies below.
+                  </p>
+                </div>
+                <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden bg-white">
+                  {COMPANY_POLICIES_LIST.map((pol, idx) => {
+                    const isAccepted = Boolean(formData[pol.fieldName]);
+                    const ackMeta = (formData.policyAcknowledgements as Record<string, any>)?.[
+                      pol.fieldName
+                    ];
+                    return (
+                      <div
+                        key={pol.fieldName}
+                        className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
+                          isAccepted ? "bg-emerald-50/40" : "bg-white"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-gray-950">
+                              {idx + 1}. {pol.title}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                              Required
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            {isAccepted && ackMeta?.acceptedAt
+                              ? `Accepted (${pol.version}) on ${new Date(ackMeta.acceptedAt).toLocaleString()}`
+                              : "Mandatory acknowledgement"}
+                          </p>
+                          {errors[pol.fieldName] && (
+                            <p className="text-[11px] text-red-600 mt-0.5">{errors[pol.fieldName]}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() =>
+                            setActivePolicy({ fieldName: pol.fieldName, policy: pol })
+                          }
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
+                            isAccepted
+                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200"
+                              : "bg-gray-950 text-white hover:bg-gray-800"
+                          }`}
+                        >
+                          {isAccepted ? "Accepted ✓" : "Read & Accept"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Employee Declarations (4) */}
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                    2. Employee Declarations
+                  </h3>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Please confirm each declaration below.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {EMPLOYEE_DECLARATIONS_LIST.map((decl) => (
+                    <div key={decl.fieldName}>
+                      <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50/60 cursor-pointer hover:bg-gray-100/70 transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData[decl.fieldName])}
+                            disabled={isReadOnly}
+                            onChange={(e) => handleFieldChange(decl.fieldName, e.target.checked)}
+                            className="w-4 h-4 accent-gray-950 rounded"
+                          />
+                          <span className="text-xs font-medium text-gray-900">
+                            {decl.title} <span className="text-red-500">*</span>
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-gray-600 shrink-0">
+                          {decl.actionLabel}
+                        </span>
+                      </label>
+                      {errors[decl.fieldName] && (
+                        <p className="text-[11px] text-red-600 mt-0.5">{errors[decl.fieldName]}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Digital Signature */}
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <label className="block text-xs font-semibold text-gray-900 mb-1">
+                  Digital Signature (Full Legal Name) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={String(formData.digitalSignature || "")}
+                  disabled={isReadOnly}
+                  onChange={(e) => handleFieldChange("digitalSignature", e.target.value)}
+                  placeholder="e.g. Ramesh Anand Patil"
+                  className="w-full max-w-md h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs text-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950"
+                />
+                {errors.digitalSignature && (
+                  <p className="text-[11px] text-red-600 mt-1">{errors.digitalSignature}</p>
+                )}
+                <p className="text-[11px] text-gray-500 mt-1.5">
+                  Your digital acknowledgment will be recorded with the date and time of submission on the final Review &amp; Submit step.
+                </p>
+              </div>
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {currentSection.fields
                 .filter((f) => evaluateCondition(f.condition, formData))
                 .sort((a, b) => a.order - b.order)
-                .map((field) => (
-                  <div
-                    key={field.id}
-                    className={
-                      field.type === "TEXTAREA" || field.type === "CHECKBOX"
-                        ? "md:col-span-2"
-                        : ""
-                    }
-                  >
-                    <DynamicFieldRenderer
-                      field={field}
-                      value={formData[field.name]}
-                      onChange={(val) => handleFieldChange(field.name, val)}
-                      error={errors[field.name]}
-                      disabled={isReadOnly}
-                    />
-                  </div>
-                ))}
+                .map((field) => {
+                  const matchedPolicy =
+                    field.type === "CHECKBOX"
+                      ? matchPolicyForField(field.name, field.label)
+                      : null;
+                  return (
+                    <div
+                      key={field.id}
+                      className={
+                        field.type === "TEXTAREA" || field.type === "CHECKBOX"
+                          ? "md:col-span-2"
+                          : ""
+                      }
+                    >
+                      {matchedPolicy ? (
+                        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50/70">
+                          <label className="flex items-center gap-2.5 cursor-pointer flex-1">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(formData[field.name])}
+                              disabled={isReadOnly}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setActivePolicy({ fieldName: field.name, policy: matchedPolicy });
+                                } else {
+                                  handleFieldChange(field.name, false);
+                                }
+                              }}
+                              className="w-4 h-4 accent-gray-950 rounded"
+                            />
+                            <span className="text-xs font-medium text-gray-900">
+                              {field.label}
+                              {field.required && <span className="text-red-500 ml-1">*</span>}
+                            </span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActivePolicy({ fieldName: field.name, policy: matchedPolicy })
+                            }
+                            className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-gray-200 text-gray-800 hover:bg-gray-100 shrink-0"
+                          >
+                            {formData[field.name] ? "View Policy" : "Read & Accept"}
+                          </button>
+                        </div>
+                      ) : currentSection.id === "sec-policies" ||
+            currentSection.title.toLowerCase().includes("agreements") ||
+            currentSection.title.toLowerCase().includes("declarations") ? (
+            <div className="space-y-6">
+              {/* 1. Company Policies & Acknowledgements (7) */}
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                    1. Company Policies &amp; Acknowledgements
+                  </h3>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Please read and acknowledge all 7 company policies below.
+                  </p>
+                </div>
+                <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden bg-white">
+                  {COMPANY_POLICIES_LIST.map((pol, idx) => {
+                    const isAccepted = Boolean(formData[pol.fieldName]);
+                    const ackMeta = (formData.policyAcknowledgements as Record<string, any>)?.[
+                      pol.fieldName
+                    ];
+                    return (
+                      <div
+                        key={pol.fieldName}
+                        className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
+                          isAccepted ? "bg-emerald-50/40" : "bg-white"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-gray-950">
+                              {idx + 1}. {pol.title}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                              Required
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            {isAccepted && ackMeta?.acceptedAt
+                              ? `Accepted (${pol.version}) on ${new Date(ackMeta.acceptedAt).toLocaleString()}`
+                              : "Mandatory acknowledgement"}
+                          </p>
+                          {errors[pol.fieldName] && (
+                            <p className="text-[11px] text-red-600 mt-0.5">{errors[pol.fieldName]}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() =>
+                            setActivePolicy({ fieldName: pol.fieldName, policy: pol })
+                          }
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
+                            isAccepted
+                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200"
+                              : "bg-gray-950 text-white hover:bg-gray-800"
+                          }`}
+                        >
+                          {isAccepted ? "Accepted ✓" : "Read & Accept"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Employee Declarations (4) */}
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                    2. Employee Declarations
+                  </h3>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Please confirm each declaration below.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {EMPLOYEE_DECLARATIONS_LIST.map((decl) => (
+                    <div key={decl.fieldName}>
+                      <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50/60 cursor-pointer hover:bg-gray-100/70 transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData[decl.fieldName])}
+                            disabled={isReadOnly}
+                            onChange={(e) => handleFieldChange(decl.fieldName, e.target.checked)}
+                            className="w-4 h-4 accent-gray-950 rounded"
+                          />
+                          <span className="text-xs font-medium text-gray-900">
+                            {decl.title} <span className="text-red-500">*</span>
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-gray-600 shrink-0">
+                          {decl.actionLabel}
+                        </span>
+                      </label>
+                      {errors[decl.fieldName] && (
+                        <p className="text-[11px] text-red-600 mt-0.5">{errors[decl.fieldName]}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Digital Signature */}
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <label className="block text-xs font-semibold text-gray-900 mb-1">
+                  Digital Signature (Full Legal Name) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={String(formData.digitalSignature || "")}
+                  disabled={isReadOnly}
+                  onChange={(e) => handleFieldChange("digitalSignature", e.target.value)}
+                  placeholder="e.g. Ramesh Anand Patil"
+                  className="w-full max-w-md h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs text-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950"
+                />
+                {errors.digitalSignature && (
+                  <p className="text-[11px] text-red-600 mt-1">{errors.digitalSignature}</p>
+                )}
+                <p className="text-[11px] text-gray-500 mt-1.5">
+                  Your digital acknowledgment will be recorded with the date and time of submission on the final Review &amp; Submit step.
+                </p>
+              </div>
+            </div>
+          ) : (
+                        <DynamicFieldRenderer
+                          field={field}
+                          value={formData[field.name]}
+                          onChange={(val) => handleFieldChange(field.name, val)}
+                          error={errors[field.name]}
+                          disabled={isReadOnly}
+                        />
+                      )}
+                      {matchedPolicy && errors[field.name] && (
+                        <p className="text-xs text-red-600 mt-1">{errors[field.name]}</p>
+                      )}
+                    </div>
+                  );
+                })}
             </div>
           )}
 
@@ -852,7 +1287,131 @@ export function SelfOnboardingPage() {
                   <ArrowLeft className="w-4 h-4" />
                   <span>Previous Section</span>
                 </button>
-              ) : (
+              ) : currentSection.id === "sec-policies" ||
+            currentSection.title.toLowerCase().includes("agreements") ||
+            currentSection.title.toLowerCase().includes("declarations") ? (
+            <div className="space-y-6">
+              {/* 1. Company Policies & Acknowledgements (7) */}
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                    1. Company Policies &amp; Acknowledgements
+                  </h3>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Please read and acknowledge all 7 company policies below.
+                  </p>
+                </div>
+                <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden bg-white">
+                  {COMPANY_POLICIES_LIST.map((pol, idx) => {
+                    const isAccepted = Boolean(formData[pol.fieldName]);
+                    const ackMeta = (formData.policyAcknowledgements as Record<string, any>)?.[
+                      pol.fieldName
+                    ];
+                    return (
+                      <div
+                        key={pol.fieldName}
+                        className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
+                          isAccepted ? "bg-emerald-50/40" : "bg-white"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-gray-950">
+                              {idx + 1}. {pol.title}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                              Required
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            {isAccepted && ackMeta?.acceptedAt
+                              ? `Accepted (${pol.version}) on ${new Date(ackMeta.acceptedAt).toLocaleString()}`
+                              : "Mandatory acknowledgement"}
+                          </p>
+                          {errors[pol.fieldName] && (
+                            <p className="text-[11px] text-red-600 mt-0.5">{errors[pol.fieldName]}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() =>
+                            setActivePolicy({ fieldName: pol.fieldName, policy: pol })
+                          }
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
+                            isAccepted
+                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200"
+                              : "bg-gray-950 text-white hover:bg-gray-800"
+                          }`}
+                        >
+                          {isAccepted ? "Accepted ✓" : "Read & Accept"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Employee Declarations (4) */}
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                    2. Employee Declarations
+                  </h3>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Please confirm each declaration below.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {EMPLOYEE_DECLARATIONS_LIST.map((decl) => (
+                    <div key={decl.fieldName}>
+                      <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50/60 cursor-pointer hover:bg-gray-100/70 transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData[decl.fieldName])}
+                            disabled={isReadOnly}
+                            onChange={(e) => handleFieldChange(decl.fieldName, e.target.checked)}
+                            className="w-4 h-4 accent-gray-950 rounded"
+                          />
+                          <span className="text-xs font-medium text-gray-900">
+                            {decl.title} <span className="text-red-500">*</span>
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-gray-600 shrink-0">
+                          {decl.actionLabel}
+                        </span>
+                      </label>
+                      {errors[decl.fieldName] && (
+                        <p className="text-[11px] text-red-600 mt-0.5">{errors[decl.fieldName]}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Digital Signature */}
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <label className="block text-xs font-semibold text-gray-900 mb-1">
+                  Digital Signature (Full Legal Name) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={String(formData.digitalSignature || "")}
+                  disabled={isReadOnly}
+                  onChange={(e) => handleFieldChange("digitalSignature", e.target.value)}
+                  placeholder="e.g. Ramesh Anand Patil"
+                  className="w-full max-w-md h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs text-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950"
+                />
+                {errors.digitalSignature && (
+                  <p className="text-[11px] text-red-600 mt-1">{errors.digitalSignature}</p>
+                )}
+                <p className="text-[11px] text-gray-500 mt-1.5">
+                  Your digital acknowledgment will be recorded with the date and time of submission on the final Review &amp; Submit step.
+                </p>
+              </div>
+            </div>
+          ) : (
                 <div />
               )}
 
@@ -872,6 +1431,33 @@ export function SelfOnboardingPage() {
           )}
         </div>
       </main>
+      <PolicyReaderModal
+        policy={activePolicy?.policy || null}
+        onClose={() => setActivePolicy(null)}
+        onAccept={() => {
+          if (activePolicy) {
+            const nowIso = new Date().toISOString();
+            setFormData((prev) => ({
+              ...prev,
+              [activePolicy.fieldName]: true,
+              policyAcknowledgements: {
+                ...((prev.policyAcknowledgements as Record<string, any>) || {}),
+                [activePolicy.fieldName]: {
+                  accepted: true,
+                  version: activePolicy.policy.version,
+                  acceptedAt: nowIso,
+                },
+              },
+            }));
+            setErrors((prev) => {
+              const next = { ...prev };
+              delete next[activePolicy.fieldName];
+              return next;
+            });
+          }
+          setActivePolicy(null);
+        }}
+      />
     </div>
   );
 }

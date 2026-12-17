@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { FileText, Mail, Send, CheckCircle2, Loader2, X } from "lucide-react";
 import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
@@ -106,8 +107,8 @@ export function SendOfferLetterModal({ employee, onClose, onSent }: SendOfferLet
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl border border-[#E6E8EC] shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E6E8EC] bg-[#FAFBFD]">
           <div>
@@ -225,7 +226,8 @@ export function SendOfferLetterModal({ employee, onClose, onSent }: SendOfferLet
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
