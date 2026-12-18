@@ -250,11 +250,11 @@ export function SalaryStructurePage() {
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-gray-100">
-                <span className="text-gray-600">Employer PF (CTC - Gross)</span>
+                <span className="text-gray-600">Employer PF</span>
                 <span className="font-mono font-semibold text-emerald-700">-{formatINR(selectedDeduction.employerPf)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-gray-100">
-                <span className="text-gray-600">Provident Fund (PF)</span>
+                <span className="text-gray-600">Employee PF</span>
                 <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.pf)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-gray-100">
