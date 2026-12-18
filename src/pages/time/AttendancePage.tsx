@@ -73,16 +73,48 @@ export function AttendancePage() {
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
+  const [recalcProgress, setRecalcProgress] = useState<{
+    processed: number;
+    total: number;
+    updated: number;
+  } | null>(null);
   const [isExportExcelOpen, setIsExportExcelOpen] = useState(false);
   const [exportMonth, setExportMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
   const handleRecalculate = async () => {
     setIsRecalculating(true);
+    setRecalcProgress({ processed: 0, total: 0, updated: 0 });
     try {
-      await apiRequest("/attendance/recalculate", { method: "POST" });
+      const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:4000/api";
+      const token = localStorage.getItem("ga_hrms_token");
+      const res = await fetch(`${baseUrl}/attendance/recalculate?stream=true`, {
+        method: "POST",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      if (!res.ok || !res.body) {
+        throw new Error(`Recalculate failed (${res.status})`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const evt = JSON.parse(line) as { processed: number; total: number; updated: number; done?: boolean };
+          setRecalcProgress({ processed: evt.processed, total: evt.total, updated: evt.updated });
+        }
+      }
       window.location.reload();
-    } finally {
+    } catch {
       setIsRecalculating(false);
+      setRecalcProgress(null);
     }
   };
   const [correctionRecord, setCorrectionRecord] = useState<AttendanceRecord | null>(null);
@@ -417,6 +449,32 @@ export function AttendancePage() {
         </div>
       ) : (
         <>
+      {recalcProgress && (
+        <div className="bg-surface-card border border-surface-border rounded-card p-3.5 shadow-card space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-text-primary">
+              Recalculating Attendance Status...
+            </span>
+            <span className="font-mono text-text-secondary tabular-nums">
+              {recalcProgress.total > 0
+                ? `${recalcProgress.processed} / ${recalcProgress.total} (${Math.round((recalcProgress.processed / recalcProgress.total) * 100)}%)`
+                : "Starting..."}
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
+            <div
+              className="h-full bg-[#A3E635] transition-all duration-200"
+              style={{
+                width:
+                  recalcProgress.total > 0
+                    ? `${Math.min(100, Math.round((recalcProgress.processed / recalcProgress.total) * 100))}%`
+                    : "5%",
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* 1. Personal Attendance Experience (Available to HR Admin, Manager, and Employee) */}
       {activeNavTab === "MY_ATTENDANCE" && (
         <EmployeeAttendanceView
