@@ -157,12 +157,12 @@ export function SalaryStructurePage() {
                   const hra = s?.hra ?? Math.round(gross * 0.3);
                   const special = s?.specialAllowance ?? Math.round(gross * 0.2);
                   const pf = s?.pfEmployee ?? Math.min(3000, Math.round(basic * 0.12));
-                  const employerPf = Math.max(0, emp.monthlyCtc - gross);
-                  const pt = s?.professionalTax ?? 200;
                   const esic = s?.esicEmployee ?? 0;
                   const employerEsic = esic > 0 ? Math.round(basic * 0.0325) : 0;
+                  const employerPf = Math.max(0, emp.monthlyCtc - gross - employerEsic);
                   const tds = s?.tdsMonthly ?? 0;
                   const otherDed = s?.otherDeductions ?? 0;
+                  const pt = s?.professionalTax ?? 200;
                   const totalDeduction = pf + pt + esic + tds + otherDed;
                   const net = gross - totalDeduction;
 
@@ -281,8 +281,16 @@ export function SalaryStructurePage() {
                 <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.otherDed)}</span>
               </div>
               <div className="flex justify-between pt-2 font-bold text-gray-950">
-                <span>Total Deduction</span>
+                <span>Total Employee Deduction</span>
                 <span className="font-mono text-rose-700">-{formatINR(selectedDeduction.total)}</span>
+              </div>
+              <div className="flex justify-between py-1 font-semibold text-gray-800">
+                <span>Total Employer Contribution</span>
+                <span className="font-mono text-rose-600">-{formatINR(selectedDeduction.employerPf + selectedDeduction.employerEsic)}</span>
+              </div>
+              <div className="flex justify-between pt-1 border-t border-gray-200 font-bold text-gray-950">
+                <span>Total Deduction (CTC to Net)</span>
+                <span className="font-mono text-rose-700">-{formatINR(selectedDeduction.total + selectedDeduction.employerPf + selectedDeduction.employerEsic)}</span>
               </div>
             </div>
           </div>
