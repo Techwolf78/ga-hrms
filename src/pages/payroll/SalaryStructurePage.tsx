@@ -17,6 +17,7 @@ export function SalaryStructurePage() {
     name: string;
     code: string;
     employerPf: number;
+    employerEsic: number;
     pf: number;
     esic: number;
     pt: number;
@@ -159,6 +160,7 @@ export function SalaryStructurePage() {
                   const employerPf = Math.max(0, emp.monthlyCtc - gross);
                   const pt = s?.professionalTax ?? 200;
                   const esic = s?.esicEmployee ?? 0;
+                  const employerEsic = esic > 0 ? Math.round(basic * 0.0325) : 0;
                   const tds = s?.tdsMonthly ?? 0;
                   const otherDed = s?.otherDeductions ?? 0;
                   const totalDeduction = pf + pt + esic + tds + otherDed;
@@ -201,6 +203,7 @@ export function SalaryStructurePage() {
                                 name: `${emp.firstName} ${emp.lastName}`,
                                 code: emp.employeeCode,
                                 employerPf,
+                                employerEsic,
                                 pf,
                                 esic,
                                 pt,
@@ -258,7 +261,11 @@ export function SalaryStructurePage() {
                 <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.pf)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-gray-100">
-                <span className="text-gray-600">ESIC</span>
+                <span className="text-gray-600">Employer ESIC</span>
+                <span className="font-mono font-semibold text-emerald-700">-{formatINR(selectedDeduction.employerEsic)}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-100">
+                <span className="text-gray-600">Employee ESIC</span>
                 <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.esic)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-gray-100">
