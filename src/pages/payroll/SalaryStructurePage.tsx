@@ -16,6 +16,7 @@ export function SalaryStructurePage() {
   const [selectedDeduction, setSelectedDeduction] = useState<{
     name: string;
     code: string;
+    employerPf: number;
     pf: number;
     esic: number;
     pt: number;
@@ -136,7 +137,6 @@ export function SalaryStructurePage() {
                 <th className="py-3 px-4">Basic (50%)</th>
                 <th className="py-3 px-4">HRA (30%)</th>
                 <th className="py-3 px-4">Special Allowance</th>
-                <th className="py-3 px-4 text-emerald-700">Employer PF</th>
                 <th className="py-3 px-4 text-rose-700">Deductions</th>
                 <th className="py-3 px-4 text-right font-bold text-gray-950">Net Salary</th>
               </tr>
@@ -144,7 +144,7 @@ export function SalaryStructurePage() {
             <tbody className="divide-y divide-gray-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-14 text-center text-gray-400 text-xs">
+                  <td colSpan={8} className="py-14 text-center text-gray-400 text-xs">
                     No employees found matching selected parameters.
                   </td>
                 </tr>
@@ -191,7 +191,6 @@ export function SalaryStructurePage() {
                       <td className="py-3.5 px-4 text-gray-600 font-mono">{formatINR(hra)}</td>
                       <td className="py-3.5 px-4 text-gray-600 font-mono">{formatINR(special)}</td>
 
-                      <td className="py-3.5 px-4 text-emerald-700 font-semibold font-mono">{formatINR(employerPf)}</td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           <span className="text-rose-600 font-semibold font-mono">-{formatINR(totalDeduction)}</span>
@@ -201,6 +200,7 @@ export function SalaryStructurePage() {
                               setSelectedDeduction({
                                 name: `${emp.firstName} ${emp.lastName}`,
                                 code: emp.employeeCode,
+                                employerPf,
                                 pf,
                                 esic,
                                 pt,
@@ -249,6 +249,10 @@ export function SalaryStructurePage() {
               </button>
             </div>
             <div className="space-y-2 text-xs">
+              <div className="flex justify-between py-1 border-b border-gray-100">
+                <span className="text-gray-600">Employer PF (CTC - Gross)</span>
+                <span className="font-mono font-semibold text-emerald-700">-{formatINR(selectedDeduction.employerPf)}</span>
+              </div>
               <div className="flex justify-between py-1 border-b border-gray-100">
                 <span className="text-gray-600">Provident Fund (PF)</span>
                 <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.pf)}</span>
