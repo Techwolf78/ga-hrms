@@ -7,7 +7,7 @@ import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./index.css";
 import { initializeHrmsStorage } from "./lib/storageInit";
 
-// Auto-reload once if a new Vercel deploy invalidated an old lazy-loaded chunk
+// Auto-reload once if a new deploy invalidated an old lazy-loaded chunk
 if (typeof window !== "undefined") {
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault();
