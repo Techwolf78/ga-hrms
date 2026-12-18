@@ -52,6 +52,15 @@ export async function apiRequest<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
+  const method = (fetchOptions.method || "GET").toUpperCase();
+  if ((method === "POST" || method === "PUT" || method === "PATCH") && !headers.has("Idempotency-Key")) {
+    const key =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    headers.set("Idempotency-Key", key);
+  }
+
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {

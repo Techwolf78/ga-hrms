@@ -452,10 +452,23 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const workingHours = calculateHours(firstIn, lastTime);
         return { ...rec, firstIn, lastOut: lastTime, workingHours };
       });
+      const dedupedAttendance = Array.from(
+        mergedAttendance
+          .reduce((map, rec) => {
+            const key = rec.employeeId && rec.date ? `${rec.employeeId}::${rec.date}` : rec.id;
+            const existing = map.get(key);
+            if (existing && existing.firstIn && existing.lastOut && (!rec.firstIn || !rec.lastOut)) {
+              return map;
+            }
+            map.set(key, rec);
+            return map;
+          }, new Map<string, AttendanceRecord>())
+          .values()
+      );
       setShifts(attData.shifts || []);
       storage.set(STORAGE_KEYS.SHIFTS, attData.shifts || []);
-      setAttendance(mergedAttendance);
-      storage.set(STORAGE_KEYS.ATTENDANCE, mergedAttendance);
+      setAttendance(dedupedAttendance);
+      storage.set(STORAGE_KEYS.ATTENDANCE, dedupedAttendance);
       const mergedRegs = mergeRegSnapshots(attData.regularizations || []);
       setRegularizations(mergedRegs);
       storage.set(STORAGE_KEYS.REGULARIZATIONS, mergedRegs);
