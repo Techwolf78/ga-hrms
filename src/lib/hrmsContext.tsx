@@ -1502,9 +1502,21 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const rows = res?.attendanceRecords ?? res?.records;
       if (!Array.isArray(rows) || rows.length === 0) return;
       setAttendance((prev) => {
-        const byId = new Map(prev.map((r) => [r.id, r]));
-        for (const r of rows) byId.set(r.id, r);
-        return Array.from(byId.values());
+        const byKey = new Map<string, AttendanceRecord>();
+        const keyOf = (r: AttendanceRecord) =>
+          r.employeeId && r.date ? `${r.employeeId}::${r.date}` : r.id;
+        const hasPunches = (r: AttendanceRecord) => Boolean(r.firstIn && r.lastOut);
+        for (const r of prev) byKey.set(keyOf(r), r);
+        for (const r of rows) {
+          const key = keyOf(r);
+          const existing = byKey.get(key);
+          // Avoid overwriting a record that has punches with an empty-punch duplicate
+          if (existing && hasPunches(existing) && !hasPunches(r)) {
+            continue;
+          }
+          byKey.set(key, r);
+        }
+        return Array.from(byKey.values());
       });
     } catch {
       // Ignore if offline

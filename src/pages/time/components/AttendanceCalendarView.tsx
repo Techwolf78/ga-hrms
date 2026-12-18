@@ -77,10 +77,16 @@ export function AttendanceCalendarView({
   const [selectedMonth, setSelectedMonth] = useState(initialDateParts.month);
   const [selectedDateStr, setSelectedDateStr] = useState<string>(currentDate);
 
-  // Compute records map by YYYY-MM-DD
+  // Compute records map by YYYY-MM-DD (prefer records with punch times)
   const recordMap = useMemo(() => {
     const map = new Map<string, AttendanceRecord>();
-    records.forEach((r) => map.set(r.date, r));
+    records.forEach((r) => {
+      const existing = map.get(r.date);
+      if (existing && existing.firstIn && existing.lastOut && (!r.firstIn || !r.lastOut)) {
+        return;
+      }
+      map.set(r.date, r);
+    });
     return map;
   }, [records]);
 
