@@ -151,17 +151,18 @@ export function SalaryStructurePage() {
               ) : (
                 filtered.map((emp, idx) => {
                   const s = salaryStructures.find((item) => item.employeeId === emp.id);
-                  const basic = s?.basic ?? Math.round(emp.monthlyCtc * 0.5);
-                  const hra = s?.hra ?? Math.round(emp.monthlyCtc * 0.3);
-                  const special = s?.specialAllowance ?? Math.round(emp.monthlyCtc * 0.2);
+                  const gross = s?.monthlyCtc ?? emp.monthlyCtc;
+                  const basic = s?.basic ?? Math.round(gross * 0.5);
+                  const hra = s?.hra ?? Math.round(gross * 0.3);
+                  const special = s?.specialAllowance ?? Math.round(gross * 0.2);
                   const pf = s?.pfEmployee ?? Math.min(3000, Math.round(basic * 0.12));
-                  const employerPf = (s as any)?.pfEmployer ?? Math.round(Math.min(basic + special, 25000) * 0.13);
+                  const employerPf = Math.max(0, emp.monthlyCtc - gross);
                   const pt = s?.professionalTax ?? 200;
                   const esic = s?.esicEmployee ?? 0;
                   const tds = s?.tdsMonthly ?? 0;
                   const otherDed = s?.otherDeductions ?? 0;
                   const totalDeduction = pf + pt + esic + tds + otherDed;
-                  const net = emp.monthlyCtc - totalDeduction;
+                  const net = gross - totalDeduction;
 
                   return (
                     <tr key={emp.id} className="hover:bg-gray-50/70 transition-colors text-xs">
