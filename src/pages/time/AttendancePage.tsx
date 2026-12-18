@@ -117,6 +117,21 @@ export function AttendancePage() {
       setRecalcProgress(null);
     }
   };
+
+  const handleSelfRecalculate = async () => {
+    setIsRecalculating(true);
+    try {
+      await apiRequest("/attendance/recalculate-self", {
+        method: "POST",
+        body: JSON.stringify({ month: currentDate.slice(0, 7) }),
+      });
+      await loadAttendanceMonth(currentDate.slice(0, 7));
+    } catch {
+      // Cooldown or finalized payroll
+    } finally {
+      setIsRecalculating(false);
+    }
+  };
   const [correctionRecord, setCorrectionRecord] = useState<AttendanceRecord | null>(null);
   const [prefillDate, setPrefillDate] = useState<string | undefined>(undefined);
   const [prefillEmployeeId, setPrefillEmployeeId] = useState<string | undefined>(undefined);
@@ -396,6 +411,16 @@ export function AttendancePage() {
                 Export Monthly Excel
               </Button>
             </>
+          )}
+          {isPersonalView && (
+            <Button
+              onClick={handleSelfRecalculate}
+              disabled={isRecalculating}
+              variant="outline"
+              size="md"
+            >
+              {isRecalculating ? "Syncing..." : "Sync Status"}
+            </Button>
           )}
           <Button
             onClick={() => handleOpenCorrection()}
