@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Coins, Search, ShieldCheck, Info, FileSpreadsheet, RotateCcw } from "lucide-react";
+import { Coins, Search, ShieldCheck, Info, FileSpreadsheet, RotateCcw, Eye, X } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { Avatar } from "../../components/ui/Avatar";
 import { Badge } from "../../components/ui/Badge";
@@ -13,6 +13,16 @@ export function SalaryStructurePage() {
 
   const [sortBy, setSortBy] = useState<"name" | "ctc">("ctc");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [selectedDeduction, setSelectedDeduction] = useState<{
+    name: string;
+    code: string;
+    pf: number;
+    esic: number;
+    pt: number;
+    tds: number;
+    otherDed: number;
+    total: number;
+  } | null>(null);
 
   const filtered = employees
     .filter((e) => {
@@ -126,16 +136,15 @@ export function SalaryStructurePage() {
                 <th className="py-3 px-4">Basic (50%)</th>
                 <th className="py-3 px-4">HRA (30%)</th>
                 <th className="py-3 px-4">Special Allowance</th>
-                <th className="py-3 px-4 text-rose-700">PF 12% (₹25k Cap)</th>
-                <th className="py-3 px-4 text-rose-700">PT (MH)</th>
-                <th className="py-3 px-4 text-rose-700">Est. TDS</th>
+                <th className="py-3 px-4 text-emerald-700">Employer PF</th>
+                <th className="py-3 px-4 text-rose-700">Deductions</th>
                 <th className="py-3 px-4 text-right font-bold text-gray-950">Net Salary</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-14 text-center text-gray-400 text-xs">
+                  <td colSpan={9} className="py-14 text-center text-gray-400 text-xs">
                     No employees found matching selected parameters.
                   </td>
                 </tr>
@@ -146,11 +155,13 @@ export function SalaryStructurePage() {
                   const hra = s?.hra ?? Math.round(emp.monthlyCtc * 0.3);
                   const special = s?.specialAllowance ?? Math.round(emp.monthlyCtc * 0.2);
                   const pf = s?.pfEmployee ?? Math.min(3000, Math.round(basic * 0.12));
+                  const employerPf = (s as any)?.pfEmployer ?? Math.round(Math.min(basic + special, 25000) * 0.13);
                   const pt = s?.professionalTax ?? 200;
                   const esic = s?.esicEmployee ?? 0;
                   const tds = s?.tdsMonthly ?? 0;
                   const otherDed = s?.otherDeductions ?? 0;
-                  const net = emp.monthlyCtc - (pf + pt + esic + tds + otherDed);
+                  const totalDeduction = pf + pt + esic + tds + otherDed;
+                  const net = emp.monthlyCtc - totalDeduction;
 
                   return (
                     <tr key={emp.id} className="hover:bg-gray-50/70 transition-colors text-xs">
@@ -179,9 +190,32 @@ export function SalaryStructurePage() {
                       <td className="py-3.5 px-4 text-gray-600 font-mono">{formatINR(hra)}</td>
                       <td className="py-3.5 px-4 text-gray-600 font-mono">{formatINR(special)}</td>
 
-                      <td className="py-3.5 px-4 text-rose-600 font-semibold font-mono">-{formatINR(pf)}</td>
-                      <td className="py-3.5 px-4 text-rose-600 font-mono">-{formatINR(pt)}</td>
-                      <td className="py-3.5 px-4 text-rose-600 font-mono">-{formatINR(tds)}</td>
+                      <td className="py-3.5 px-4 text-emerald-700 font-semibold font-mono">{formatINR(employerPf)}</td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2">
+                          <span className="text-rose-600 font-semibold font-mono">-{formatINR(totalDeduction)}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedDeduction({
+                                name: `${emp.firstName} ${emp.lastName}`,
+                                code: emp.employeeCode,
+                                pf,
+                                esic,
+                                pt,
+                                tds,
+                                otherDed,
+                                total: totalDeduction,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-gray-200 bg-gray-50 hover:bg-gray-100 text-[11px] font-medium text-gray-700"
+                            title="View Deduction Breakdown"
+                          >
+                            <Eye className="w-3 h-3" />
+                            View
+                          </button>
+                        </div>
+                      </td>
 
                       <td className="py-3.5 px-4 text-right font-bold text-gray-950 text-xs font-mono">
                         {formatINR(net)}
@@ -194,6 +228,54 @@ export function SalaryStructurePage() {
           </table>
         </div>
       </div>
+
+      {selectedDeduction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-xl w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-gray-950">Deduction Breakdown</h3>
+                <p className="text-xs text-gray-500">
+                  {selectedDeduction.name} ({selectedDeduction.code})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDeduction(null)}
+                className="p-1 rounded-lg hover:bg-gray-100 text-gray-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between py-1 border-b border-gray-100">
+                <span className="text-gray-600">Provident Fund (PF)</span>
+                <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.pf)}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-100">
+                <span className="text-gray-600">ESIC</span>
+                <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.esic)}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-100">
+                <span className="text-gray-600">Profession Tax (PT)</span>
+                <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.pt)}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-100">
+                <span className="text-gray-600">TDS</span>
+                <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.tds)}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-100">
+                <span className="text-gray-600">Other Deduction</span>
+                <span className="font-mono font-semibold text-rose-600">-{formatINR(selectedDeduction.otherDed)}</span>
+              </div>
+              <div className="flex justify-between pt-2 font-bold text-gray-950">
+                <span>Total Deduction</span>
+                <span className="font-mono text-rose-700">-{formatINR(selectedDeduction.total)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
