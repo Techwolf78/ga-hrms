@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { apiRequest } from "../../lib/apiClient";
+import { usePublicBranding } from "../../hooks/usePublicBranding";
 
 interface OfferVerifyData {
   employeeId: string;
@@ -66,6 +67,7 @@ function fmtInr(n: number) {
 
 export function PublicOfferPage() {
   const [searchParams] = useSearchParams();
+  const branding = usePublicBranding();
   const token = searchParams.get("token") || "";
 
   const [loading, setLoading] = useState(true);
@@ -130,7 +132,7 @@ export function PublicOfferPage() {
           <div>
             <div className="flex items-center gap-2 text-[#A3E635] text-xs font-bold uppercase tracking-wider">
               <FileCheck2 className="w-4 h-4" />
-              Gryphon Academy Pvt. Ltd.
+              {branding?.name || "HRMS Portal"}
             </div>
             <h1 className="text-xl font-bold mt-1">Employment Offer Portal</h1>
           </div>
@@ -188,7 +190,7 @@ export function PublicOfferPage() {
                 <p className="text-sm text-[#4B5563] mt-1.5 leading-relaxed">
                   We are pleased to offer you the position of{" "}
                   <span className="font-semibold text-[#111312]">{data.offer.position}</span> at{" "}
-                  <span className="font-semibold text-[#111312]">Gryphon Academy Pvt. Ltd.</span>{" "}
+                  <span className="font-semibold text-[#111312]">{branding?.name || "our organization"}</span>.{" "}
                   Please review your profile placement and compensation details below.
                 </p>
               </div>

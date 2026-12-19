@@ -44,20 +44,13 @@ export function PayslipsPage() {
 
   // Resolved current employee identity
   const currentEmployee = useMemo(() => {
-    if (isSuperAdmin && !user?.employeeId) return null;
+    if (!user?.employeeId) return null;
     return (
       employees.find(
-        (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId
-      ) ||
-      (isEmployee
-        ? employees.find((e) => e.employeeCode === "EMP-1004") || employees[3]
-        : isManager
-        ? employees.find((e) => e.employeeCode === "EMP-1003") || employees[2]
-        : isHrAdmin
-        ? employees.find((e) => e.employeeCode === "EMP-1002") || employees[1]
-        : null)
+        (e) => e.id === user.employeeId || e.employeeCode === user.employeeId
+      ) || null
     );
-  }, [employees, user?.employeeId, role, isSuperAdmin, isEmployee, isManager, isHrAdmin]);
+  }, [employees, user?.employeeId]);
 
   // Tab State: Manager & HR Admin can switch views
   const [activeTab, setActiveTab] = useState<"CORPORATE_REGISTER" | "MY_PAYSLIPS" | "TEAM_COMPENSATION">(() => {
@@ -126,9 +119,9 @@ export function PayslipsPage() {
         `${emp?.firstName || ""} ${emp?.lastName || ""}`,
         dept?.name || "N/A",
         branch?.name || "N/A",
-        emp?.bankName || "HDFC Bank",
-        emp?.accountNumber || "987654321012",
-        emp?.ifscCode || "HDFC0001234",
+        emp?.bankName || "",
+        emp?.accountNumber || "",
+        emp?.ifscCode || "",
         p.grossSalary,
         p.totalDeductions,
         p.netSalary,
@@ -378,7 +371,7 @@ export function PayslipsPage() {
                 </span>
               </div>
               <p className="text-sm font-bold text-[#1B2430] mt-2 font-mono">
-                PAN: {currentEmployee?.pan || "ABCDE1234F"}
+                PAN: {currentEmployee?.pan || "Not Provided"}
               </p>
               <div className="mt-2 flex items-center justify-between text-[11px] text-[#697586]">
                 <span>New Regime (Sec 115BAC)</span>
@@ -513,7 +506,7 @@ export function PayslipsPage() {
                   </div>
                   <h4 className="font-bold text-xs text-[#1B2430]">EPF Passbook Statement</h4>
                   <p className="text-[11px] text-[#697586] mt-1">
-                    UAN: {currentEmployee?.uan || "101234567890"} • EPFO Portal Sync Active.
+                    UAN: {currentEmployee?.uan || "Not Provided"}
                   </p>
                 </div>
                 <Button
@@ -741,7 +734,9 @@ export function PayslipsPage() {
                 <span className="text-2xl font-bold text-[#1B2430]">{filteredCorporatePayroll.length}</span>
                 <span className="text-xs text-[#697586]">records</span>
               </div>
-              <p className="text-[11px] text-[#188038] mt-2 font-medium">Across all 4 company branches</p>
+              <p className="text-[11px] text-[#188038] mt-2 font-medium">
+                Across {branches.length} company {branches.length === 1 ? "branch" : "branches"}
+              </p>
             </div>
 
             <div className="p-4 rounded-2xl border border-[#DDE3EA] bg-white shadow-xs">

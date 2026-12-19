@@ -97,7 +97,7 @@ export function PayslipModal({ isOpen, onClose, payrollRecord }: PayslipModalPro
             <div className="p-4 pb-3 relative">
               <div className="sm:absolute sm:left-4 sm:top-3 mb-2 sm:mb-0">
                 <img
-                  src="/brand/gryphon-logo.png"
+                  src={company.logo || "/brand/gryphon-logo.png"}
                   alt={company.name}
                   className="h-14 w-auto object-contain mix-blend-multiply"
                 />
@@ -109,9 +109,11 @@ export function PayslipModal({ isOpen, onClose, payrollRecord }: PayslipModalPro
                 <p className="text-[11px] text-gray-800 uppercase max-w-md mx-auto">
                   {company.headquarters}
                 </p>
-                <p className="text-[11px] text-gray-800 uppercase">
-                  MAHARASHTRA
-                </p>
+                {branch?.state && (
+                  <p className="text-[11px] text-gray-800 uppercase">
+                    {branch.state}
+                  </p>
+                )}
               </div>
             </div>
 

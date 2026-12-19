@@ -41,7 +41,7 @@ export interface LeaveOverviewPageProps {
 }
 
 export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) {
-  const { leaveRequests, leaveTypes, leaveBalances, employees, holidays } = useHrms();
+  const { leaveRequests, leaveTypes, leaveBalances, employees, holidays, branches } = useHrms();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -58,18 +58,13 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
 
   // Resolved current employee identity
   const currentEmployee = useMemo(() => {
-    if (!user) return null;
+    if (!user?.employeeId) return null;
     return (
       employees.find(
         (e) => e.id === user.employeeId || e.employeeCode === user.employeeId
-      ) ||
-      (isManager
-        ? employees.find((e) => e.employeeCode === "EMP-1003") || employees[2]
-        : isEmployee
-        ? employees.find((e) => e.employeeCode === "EMP-1004") || employees[3]
-        : null)
+      ) || null
     );
-  }, [employees, user, isManager, isEmployee]);
+  }, [employees, user]);
 
   // Direct reports for Manager
   const directReports = useMemo(() => {
@@ -205,7 +200,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               ? "Track your statutory casual, sick, and earned leave quotas, and submit time-off requests."
               : isManager
               ? "Monitor direct reports' scheduled absences, team shift coverage, and process leave requests."
-              : "Monitor organizational leave utilization, pending approvals, and statutory quota balances across 4 branches."}
+              : `Monitor organizational leave utilization, pending approvals, and statutory quota balances across ${branches.length} ${branches.length === 1 ? "branch" : "branches"}.`}
           </p>
         </div>
 

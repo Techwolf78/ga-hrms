@@ -86,7 +86,7 @@ export function Sidebar({
 }: SidebarProps) {
   const location = useLocation();
   const { user } = useAuth();
-  const { leaveRequests, regularizations, notifications, company, employees } = useHrms();
+  const { leaveRequests, regularizations, notifications, company, employees, branches } = useHrms();
 
   const role: UserRole = user?.role || "EMPLOYEE";
   const isSuperAdmin = role === "SUPER_ADMIN";
@@ -149,13 +149,13 @@ export function Sidebar({
     (r) => r.status === "PENDING" && directReports.some((dr) => dr.id === r.employeeId || dr.employeeCode === r.employeeId)
   ).length;
 
-  const employeePendingLeaves = leaveRequests.filter(
-    (l) => l.status === "PENDING" && (l.employeeId === user?.employeeId || l.employeeId === "EMP-1004")
-  ).length;
+  const employeePendingLeaves = user?.employeeId
+    ? leaveRequests.filter((l) => l.status === "PENDING" && l.employeeId === user.employeeId).length
+    : 0;
 
-  const employeePendingRegs = regularizations.filter(
-    (r) => r.status === "PENDING" && (r.employeeId === user?.employeeId || r.employeeId === "EMP-1004")
-  ).length;
+  const employeePendingRegs = user?.employeeId
+    ? regularizations.filter((r) => r.status === "PENDING" && r.employeeId === user.employeeId).length
+    : 0;
 
   // =========================================================================
   // ROLE-TAILORED DYNAMIC SIDEBAR ARCHITECTURE
@@ -533,10 +533,12 @@ export function Sidebar({
           <div className="px-2.5 py-1.5 rounded-lg bg-white border border-[#DDE3EA] flex items-center justify-between gap-2 text-xs shadow-2xs">
             <div className="truncate">
               <p className="font-semibold text-[#1B2430] truncate leading-tight">
-                {company.name || "Gryphon Technologies"}
+                {company.name || "Organization"}
               </p>
               <p className="text-[11px] text-[#697586] truncate mt-0.5">
-                {company.headquarters ? "Pune HQ (4 Branches)" : "In-House Workplace"}
+                {branches.length > 0
+                  ? `${branches[0].name || "Head Office"} (${branches.length} ${branches.length === 1 ? "Branch" : "Branches"})`
+                  : "In-House Workplace"}
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-[#80B6A1] shrink-0" />

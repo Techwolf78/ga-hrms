@@ -195,7 +195,9 @@ export function ReportsPage() {
                 <div>
                   <CardTitle>Regional Branch Staffing Strength</CardTitle>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Headcount distribution across Pune HQ, Bengaluru Tech Park, Mumbai, and Delhi.
+                    {branches.length > 0
+                      ? `Headcount distribution across ${branches.map((b) => b.name).join(", ")}.`
+                      : "Headcount distribution across configured branches."}
                   </p>
                 </div>
                 <Button
@@ -287,7 +289,15 @@ export function ReportsPage() {
               <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 On-Time Rate
               </span>
-              <p className="text-2xl font-bold text-gray-950 mt-1 font-mono">94.2%</p>
+              <p className="text-2xl font-bold text-gray-950 mt-1 font-mono">
+                {presentAttendanceCount > 0
+                  ? `${Math.round(
+                      (attendance.filter((a) => a.status === "PRESENT").length /
+                        presentAttendanceCount) *
+                        1000
+                    ) / 10}%`
+                  : "—"}
+              </p>
             </div>
           </div>
 
@@ -470,7 +480,9 @@ export function ReportsPage() {
               <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 Statutory Compliance
               </span>
-              <p className="text-2xl font-bold text-emerald-700 mt-1 font-mono">100% Compliant</p>
+              <p className="text-2xl font-bold text-emerald-700 mt-1 font-mono">
+                {payroll.length > 0 ? "Computed" : "—"}
+              </p>
             </div>
           </div>
 

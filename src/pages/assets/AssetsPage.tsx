@@ -50,7 +50,7 @@ const CATEGORIES: { key: AssetCategory | "ALL"; label: string; icon: any }[] = [
 ];
 
 export function AssetsPage() {
-  const { assets, employees, addAsset, allocateAsset, returnAsset } = useHrms();
+  const { assets, employees, branches, addAsset, allocateAsset, returnAsset } = useHrms();
   const { user } = useAuth();
   const { success: toastSuccess, info: toastInfo } = useToast();
 
@@ -62,18 +62,13 @@ export function AssetsPage() {
 
   // Resolved current employee identity
   const currentEmployee = useMemo(() => {
-    if (!user) return null;
+    if (!user?.employeeId) return null;
     return (
       employees.find(
         (e) => e.id === user.employeeId || e.employeeCode === user.employeeId
-      ) ||
-      (isManager
-        ? employees.find((e) => e.employeeCode === "EMP-1003") || employees[2]
-        : isEmployee
-        ? employees.find((e) => e.employeeCode === "EMP-1004") || employees[3]
-        : null)
+      ) || null
     );
-  }, [employees, user, isManager, isEmployee]);
+  }, [employees, user]);
 
   // Direct reports for Manager
   const directReports = useMemo(() => {
@@ -260,7 +255,7 @@ export function AssetsPage() {
               ? "Assigned primary workstation, external displays, accessories, and active software licenses."
               : isManager
               ? "Oversee corporate hardware deployed across your direct reports, track device health, and request upgrades."
-              : "Enterprise inventory, device assignments, procurement value, and warranties across all 4 branches."}
+              : `Enterprise inventory, device assignments, procurement value, and warranties across ${branches.length} ${branches.length === 1 ? "branch" : "branches"}.`}
           </p>
         </div>
 
@@ -1040,7 +1035,7 @@ export function AssetsPage() {
               <div className="p-4 border-b border-[#DDE3EA]">
                 <h2 className="text-sm font-bold text-[#1B2430]">Staff Hardware Allocations Matrix</h2>
                 <p className="text-xs text-[#697586]">
-                  Active company devices deployed to team members across all 4 branches.
+                  Active company devices deployed to team members across {branches.length} {branches.length === 1 ? "branch" : "branches"}.
                 </p>
               </div>
 

@@ -1278,17 +1278,30 @@ export function EmployeeProfilePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="p-3.5 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA]">
                       <span className="font-bold text-[#1B2430] block mb-1">Present Residential Address</span>
-                      <p className="text-[#4B5D6B]">{employee.presentAddress || "Flat 402, Green Meadows, Baner Road"}</p>
-                      <p className="text-[#697586] text-[11px] mt-0.5">
-                        {employee.presentCity || "Pune"}, {employee.presentState || "Maharashtra"} - {employee.presentPincode || "411045"}
-                      </p>
+                      <p className="text-[#4B5D6B]">{employee.presentAddress || "Not provided"}</p>
+                      {(employee.presentCity || employee.presentState || employee.presentPincode) && (
+                        <p className="text-[#697586] text-[11px] mt-0.5">
+                          {[employee.presentCity, employee.presentState].filter(Boolean).join(", ")}
+                          {employee.presentPincode ? ` - ${employee.presentPincode}` : ""}
+                        </p>
+                      )}
                     </div>
                     <div className="p-3.5 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA]">
                       <span className="font-bold text-[#1B2430] block mb-1">Permanent Hometown Address</span>
-                      <p className="text-[#4B5D6B]">{employee.permanentAddress || employee.presentAddress || "Flat 402, Green Meadows, Baner Road"}</p>
-                      <p className="text-[#697586] text-[11px] mt-0.5">
-                        {employee.permanentCity || employee.presentCity || "Pune"}, {employee.permanentState || employee.presentState || "Maharashtra"} - {employee.permanentPincode || employee.presentPincode || "411045"}
-                      </p>
+                      <p className="text-[#4B5D6B]">{employee.permanentAddress || employee.presentAddress || "Not provided"}</p>
+                      {(employee.permanentCity || employee.presentCity || employee.permanentState || employee.presentState || employee.permanentPincode || employee.presentPincode) && (
+                        <p className="text-[#697586] text-[11px] mt-0.5">
+                          {[
+                            employee.permanentCity || employee.presentCity,
+                            employee.permanentState || employee.presentState,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                          {(employee.permanentPincode || employee.presentPincode)
+                            ? ` - ${employee.permanentPincode || employee.presentPincode}`
+                            : ""}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

@@ -9,10 +9,12 @@ import {
 import { useAuth, DEMO_USERS } from "../../lib/authContext";
 import { UserRole } from "../../types/hrms";
 import { GaHrmsLogo } from "../../components/ui/GaHrmsLogo";
+import { usePublicBranding } from "../../hooks/usePublicBranding";
 import { WaterRippleHero } from "../../components/ui/WaterRippleHero";
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const branding = usePublicBranding();
   const { isAuthenticated, user, login } = useAuth();
 
   // Dynamic Scroll State for Glassmorphism Transparency
@@ -181,7 +183,7 @@ export function LandingPage() {
                 className="h-4 w-auto object-contain brightness-110"
               />
               <span className="text-[11px] font-semibold tracking-wide text-white/90">
-                Gryphon Academy Pvt. Ltd.
+                {branding?.name || "HRMS Portal"}
               </span>
             </div>
 
@@ -449,12 +451,14 @@ export function LandingPage() {
           <div className="flex items-center gap-2">
             <GaHrmsLogo size="xs" variant="light" />
             <span>
-              © {new Date().getFullYear()} FLOU. All rights reserved.
+              © {new Date().getFullYear()} {branding?.name || "HRMS"}. All rights reserved.
             </span>
           </div>
-          <div>
-            <span>Baner, Pune 411045</span>
-          </div>
+          {branding?.address && (
+            <div>
+              <span>{branding.address}</span>
+            </div>
+          )}
         </div>
       </footer>
     </div>

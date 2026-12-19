@@ -175,7 +175,7 @@ export function PayrollDashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           label="Total Monthly Gross"
-          value={formatCompactINR(totalGross || 4850000)}
+          value={formatCompactINR(totalGross)}
           icon={<WalletCards className="w-6 h-6 text-gray-700" />}
           subtitle="Fixed base + allowances"
           accentColor="neutral"
@@ -183,7 +183,7 @@ export function PayrollDashboardPage() {
 
         <KpiCard
           label="Statutory Deductions"
-          value={formatCompactINR(totalDeductions || 345000)}
+          value={formatCompactINR(totalDeductions)}
           icon={<Coins className="w-6 h-6 text-rose-600" />}
           subtitle="PF, ESIC, PT & TDS split"
           accentColor="rose"
@@ -192,19 +192,17 @@ export function PayrollDashboardPage() {
 
         <KpiCard
           label="Net Take-Home Disbursed"
-          value={formatCompactINR(totalNet || 4505000)}
+          value={formatCompactINR(totalNet)}
           icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />}
-          trend={{ value: "100% On-time", isPositive: true }}
-          subtitle="Transferred via NEFT/CMS"
+          subtitle={octRecords.length > 0 ? "Processed payroll run" : "No payroll processed yet"}
           accentColor="emerald"
         />
 
         <KpiCard
           label="Processed Staff Count"
-          value={octRecords.length || 32}
+          value={octRecords.length}
           icon={<Receipt className="w-6 h-6 text-[#111312]" />}
-          trend={{ value: "32/32 Active", isPositive: true }}
-          subtitle="Zero failed transfers"
+          subtitle={`${employees.filter((e) => e.status === "ACTIVE").length} active employees`}
           accentColor="indigo"
         />
       </div>

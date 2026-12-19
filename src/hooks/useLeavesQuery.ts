@@ -20,10 +20,7 @@ export function useLeavesBootstrap(enabled = true) {
   return useQuery({
     queryKey: LEAVES_QUERY_KEY,
     queryFn: async () => {
-      const res = await apiRequest<{ success: boolean; data: LeavesBootstrapData }>(
-        "/api/leaves/bootstrap"
-      );
-      return res.data;
+      return apiRequest<LeavesBootstrapData>("/leaves/bootstrap");
     },
     enabled,
     staleTime: 60 * 1000,
@@ -50,7 +47,7 @@ export function useApplyLeave() {
 
   return useMutation({
     mutationFn: async (payload: ApplyLeavePayload) => {
-      return apiRequest<{ success: boolean; data: LeaveRequest }>("/api/leaves/requests", {
+      return apiRequest<LeaveRequest>("/leaves/requests", {
         method: "POST",
         body: JSON.stringify(payload),
       });

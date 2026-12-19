@@ -94,8 +94,10 @@ export function AuditLogsPage() {
             Audit Coverage
           </span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#111312] font-mono">100%</span>
-            <span className="text-xs text-[#188038] font-semibold">All Modules</span>
+            <span className="text-2xl font-bold text-[#111312] font-mono">
+              {new Set(auditLogs.map((l) => l.module)).size}
+            </span>
+            <span className="text-xs text-[#188038] font-semibold">Active Modules</span>
           </div>
         </div>
       </div>

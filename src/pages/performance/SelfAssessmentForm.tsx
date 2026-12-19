@@ -223,7 +223,7 @@ export function SelfAssessmentForm({
             <h3 className="text-base font-bold text-slate-900">
               Employee Self-Assessment Form
             </h3>
-            <p className="text-xs text-slate-500">Gryphon Academy Pvt. Ltd.</p>
+            <p className="text-xs text-slate-500">Employee Performance Review</p>
           </div>
           {readOnly ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">

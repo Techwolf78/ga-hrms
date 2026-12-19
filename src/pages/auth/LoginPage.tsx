@@ -15,6 +15,7 @@ import { useAuth, DEMO_USERS, DEMO_PERSONAS } from "../../lib/authContext";
 import { UserRole } from "../../types/hrms";
 import { Input } from "../../components/ui/Input";
 import { GaHrmsLogo } from "../../components/ui/GaHrmsLogo";
+import { usePublicBranding } from "../../hooks/usePublicBranding";
 
 const REMEMBER_EMAIL_KEY = "ga_hrms_remember_email";
 
@@ -23,12 +24,12 @@ export function LoginPage() {
     try {
       const remembered = localStorage.getItem(REMEMBER_EMAIL_KEY);
       if (remembered && !remembered.endsWith("@ga-hrms.io")) return remembered;
-      return "hrmsadmin123@gryphonacademy.co.in";
+      return "";
     } catch {
-      return "hrmsadmin123@gryphonacademy.co.in";
+      return "";
     }
   });
-  const [password, setPassword] = useState("Password@123");
+  const [password, setPassword] = useState("");
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<string>("SUPER_ADMIN");
@@ -36,6 +37,7 @@ export function LoginPage() {
   const [resetMessage, setResetMessage] = useState<string | null>(null);
 
   const { loginWithEmailPassword, isLoading, error, clearError } = useAuth();
+  const branding = usePublicBranding();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -203,7 +205,8 @@ export function LoginPage() {
               </div>
             )}
 
-            {/* Quick Demo Account Switcher */}
+            {/* Quick Demo Account Switcher (DEV only) */}
+            {import.meta.env.DEV && (
             <div className="p-3.5 rounded-2xl bg-[#F7F9FB] border border-[#DDE3EA] space-y-2.5">
               <div className="flex items-center justify-between text-[11px] text-[#697586]">
                 <span className="font-bold uppercase tracking-wider">
@@ -239,6 +242,7 @@ export function LoginPage() {
                 })}
               </div>
             </div>
+            )}
 
             {/* Sign In Form */}
             <form onSubmit={handleLogin} className="space-y-4">
@@ -247,7 +251,7 @@ export function LoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@gryphonacademy.co.in"
+                placeholder="name@company.com"
                 leftIcon={<Mail className="w-4 h-4 text-[#80B6A1]" />}
                 required
               />
@@ -329,11 +333,13 @@ export function LoginPage() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <GaHrmsLogo size="xs" variant="light" />
-            <span>© {new Date().getFullYear()} FLOU. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} {branding?.name || "HRMS"}. All rights reserved.</span>
           </div>
-          <div>
-            <span>Baner, Pune 411045</span>
-          </div>
+          {branding?.address && (
+            <div>
+              <span>{branding.address}</span>
+            </div>
+          )}
         </div>
       </footer>
     </div>

@@ -22,9 +22,9 @@ export function ConsolidatedReviewSection({
   isSubmitting = false,
   isResubmission = false,
 }: ConsolidatedReviewSectionProps) {
-  const [agreed, setAgreed] = useState(true);
+  const [agreed, setAgreed] = useState(false);
   const [signature, setSignature] = useState(
-    formData["digitalSignature"] || formData["digital_signature"] || formData["fullName"] || "Ramesh Anand Patil"
+    formData["digitalSignature"] || formData["digital_signature"] || formData["fullName"] || ""
   );
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [validationError, setValidationError] = useState("");

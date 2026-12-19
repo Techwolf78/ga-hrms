@@ -43,18 +43,13 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
 
   // Resolved current employee identity
   const currentEmployee = useMemo(() => {
-    if (!user) return null;
+    if (!user?.employeeId) return null;
     return (
       employees.find(
         (e) => e.id === user.employeeId || e.employeeCode === user.employeeId
-      ) ||
-      (isManager
-        ? employees.find((e) => e.employeeCode === "EMP-1003") || employees[2]
-        : isEmployee
-          ? employees.find((e) => e.employeeCode === "EMP-1004") || employees[3]
-          : null)
+      ) || null
     );
-  }, [employees, user, isManager, isEmployee]);
+  }, [employees, user]);
 
   // Direct reports for Manager
   const directReports = useMemo(() => {

@@ -18,10 +18,7 @@ export function useAttendanceBootstrap(enabled = true) {
   return useQuery({
     queryKey: ATTENDANCE_QUERY_KEY,
     queryFn: async () => {
-      const res = await apiRequest<{ success: boolean; data: AttendanceBootstrapData }>(
-        "/api/attendance/bootstrap"
-      );
-      return res.data;
+      return apiRequest<AttendanceBootstrapData>("/attendance/bootstrap");
     },
     enabled,
     staleTime: 30 * 1000,
@@ -46,13 +43,10 @@ export function useAttendancePunch() {
 
   return useMutation({
     mutationFn: async (payload: PunchPayload) => {
-      return apiRequest<{ success: boolean; data: AttendanceRecord }>(
-        "/api/attendance/punch",
-        {
-          method: "POST",
-          body: JSON.stringify(payload),
-        }
-      );
+      return apiRequest<AttendanceRecord>("/attendance/punch", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
     },
     onMutate: async (payload) => {
       await queryClient.cancelQueries({ queryKey: ATTENDANCE_QUERY_KEY });
