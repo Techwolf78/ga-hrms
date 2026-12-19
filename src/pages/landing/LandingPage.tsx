@@ -29,10 +29,8 @@ export function LandingPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleLaunchRole = (role: UserRole) => {
-    const demo = DEMO_USERS[role];
-    login(demo.email, role);
-    navigate("/dashboard");
+  const handleLaunchRole = (_role: UserRole) => {
+    navigate("/login");
   };
 
   return (
@@ -110,11 +108,10 @@ export function LandingPage() {
       {/* Floating Detached Pill Navbar with Dynamic Mirror Glassmorphism Reflection */}
       <div className="sticky top-4 z-50 w-full px-4 sm:px-6 pointer-events-none flex flex-col items-center">
         <header
-          className={`pointer-events-auto relative w-full max-w-5xl rounded-full border transition-colors duration-200 overflow-hidden ${
-            scrolled
-              ? "bg-white/80 backdrop-blur-md border-white/60 shadow-[0_8px_24px_0_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.7)] ring-1 ring-black/[0.03]"
-              : "bg-white/90 backdrop-blur-md border-white/80 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/[0.04]"
-          }`}
+          className={`pointer-events-auto relative w-full max-w-5xl rounded-full border transition-colors duration-200 overflow-hidden ${scrolled
+            ? "bg-white/80 backdrop-blur-md border-white/60 shadow-[0_8px_24px_0_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.7)] ring-1 ring-black/[0.03]"
+            : "bg-white/90 backdrop-blur-md border-white/80 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/[0.04]"
+            }`}
         >
           {/* Optical Top Mirror Highlight (Glass Bevel Reflection) */}
           <div className="absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
@@ -191,11 +188,10 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={() => setWeather("SUNNY")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all ${
-                  weather === "SUNNY"
-                    ? "bg-[#A3E635] text-[#111312] shadow-xs"
-                    : "text-white/80 hover:text-white"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all ${weather === "SUNNY"
+                  ? "bg-[#A3E635] text-[#111312] shadow-xs"
+                  : "text-white/80 hover:text-white"
+                  }`}
                 title="Sunny Sky"
               >
                 <Sun className="w-3.5 h-3.5" />
@@ -204,11 +200,10 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={() => setWeather("RAINY")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all ${
-                  weather === "RAINY"
-                    ? "bg-[#111312] text-[#A3E635] border border-white/15 shadow-xs"
-                    : "text-white/80 hover:text-white"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all ${weather === "RAINY"
+                  ? "bg-[#111312] text-[#A3E635] border border-white/15 shadow-xs"
+                  : "text-white/80 hover:text-white"
+                  }`}
                 title="Rainy Clouds & Raindrops"
               >
                 <CloudRain className="w-3.5 h-3.5" />

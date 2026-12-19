@@ -1,12 +1,102 @@
 import React, { useState } from "react";
-import { Briefcase, Users, Plus, Building2 } from "lucide-react";
+import { Briefcase, Users, Plus, Pencil, Trash2, X } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { apiRequest } from "../../lib/apiClient";
+import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { formatINR } from "../../lib/utils";
 
 export function DesignationsPage() {
-  const { designations, departments, employees } = useHrms();
+  const { designations, departments, employees, refreshAll } = useHrms() as any;
+  const { success, error: showError } = useToast();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    code: "",
+    departmentId: "",
+    level: "L1",
+    minCtc: 25000,
+    maxCtc: 50000,
+  });
+
+  const openAdd = () => {
+    setEditingId(null);
+    setForm({
+      title: "",
+      code: "",
+      departmentId: departments[0]?.id || "",
+      level: "L1",
+      minCtc: 25000,
+      maxCtc: 50000,
+    });
+    setModalOpen(true);
+  };
+
+  const openEdit = (d: any) => {
+    setEditingId(d.id);
+    setForm({
+      title: d.title || "",
+      code: d.code || "",
+      departmentId: d.departmentId || departments[0]?.id || "",
+      level: d.level || "L1",
+      minCtc: Number(d.minCtc) || 0,
+      maxCtc: Number(d.maxCtc) || 0,
+    });
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.code.trim()) {
+      showError("Title and Code are required");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        title: form.title.trim(),
+        code: form.code.trim().toUpperCase(),
+        departmentId: form.departmentId || null,
+        level: form.level.trim() || "L1",
+        minCtc: Number(form.minCtc) || 0,
+        maxCtc: Number(form.maxCtc) || 0,
+      };
+      if (editingId) {
+        await apiRequest(`/organization/designations/${editingId}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        success("Designation updated");
+      } else {
+        await apiRequest("/organization/designations", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        success("Designation created");
+      }
+      setModalOpen(false);
+      await refreshAll?.();
+    } catch (err: any) {
+      showError(err?.message || "Failed to save designation");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (d: any) => {
+    if (!window.confirm(`Delete designation "${d.title}"?`)) return;
+    try {
+      await apiRequest(`/organization/designations/${d.id}`, { method: "DELETE" });
+      success("Designation deleted");
+      await refreshAll?.();
+    } catch (err: any) {
+      showError(err?.message || "Failed to delete designation");
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -19,6 +109,10 @@ export function DesignationsPage() {
             Corporate hierarchy levels, role titles, and standard compensation brackets.
           </p>
         </div>
+        <Button onClick={openAdd} size="sm" className="gap-1.5">
+          <Plus className="w-4 h-4" />
+          Add Designation
+        </Button>
       </div>
 
       <div className="bg-white rounded-3xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] overflow-hidden">
@@ -32,6 +126,7 @@ export function DesignationsPage() {
                 <th className="py-3.5 px-5">Career Level</th>
                 <th className="py-3.5 px-5">Standard CTC Band (Monthly)</th>
                 <th className="py-3.5 px-5 text-center">Incumbents</th>
+                <th className="py-3.5 px-5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDF1F6]">
@@ -69,6 +164,26 @@ export function DesignationsPage() {
                         {count}
                       </span>
                     </td>
+                    <td className="py-3.5 px-5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(desig)}
+                          className="p-1.5 rounded-lg border border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#4B5D6B]"
+                          title="Edit"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(desig)}
+                          className="p-1.5 rounded-lg border border-[#DDE3EA] hover:bg-rose-50 text-rose-600"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -76,6 +191,109 @@ export function DesignationsPage() {
           </table>
         </div>
       </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleSave}
+            className="bg-white rounded-2xl border border-[#DDE3EA] shadow-xl w-full max-w-md p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-[#EDF1F6] pb-3">
+              <h2 className="text-base font-bold text-[#111312]">
+                {editingId ? "Edit Designation" : "Add Designation"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-[#F7F9FB] text-[#697586]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#111312] mb-1">Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.title}
+                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                  className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-sm"
+                  placeholder="e.g. Senior Software Engineer"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#111312] mb-1">Code *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.code}
+                    onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+                    className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-sm font-mono uppercase"
+                    placeholder="SSE"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#111312] mb-1">Career Level</label>
+                  <input
+                    type="text"
+                    value={form.level}
+                    onChange={(e) => setForm((f) => ({ ...f, level: e.target.value }))}
+                    className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-sm"
+                    placeholder="L3"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-[#111312] mb-1">Department</label>
+                <select
+                  value={form.departmentId}
+                  onChange={(e) => setForm((f) => ({ ...f, departmentId: e.target.value }))}
+                  className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-sm bg-white"
+                >
+                  <option value="">Corporate / All</option>
+                  {departments.map((dept) => (
+                    <option key={dept.id} value={dept.id}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#111312] mb-1">Min Monthly CTC</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.minCtc}
+                    onChange={(e) => setForm((f) => ({ ...f, minCtc: Number(e.target.value) }))}
+                    className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#111312] mb-1">Max Monthly CTC</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.maxCtc}
+                    onChange={(e) => setForm((f) => ({ ...f, maxCtc: Number(e.target.value) }))}
+                    className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={saving}>
+                {saving ? "Saving..." : editingId ? "Save Changes" : "Create"}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

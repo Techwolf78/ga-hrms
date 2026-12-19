@@ -2,14 +2,14 @@ import { storage, STORAGE_KEYS } from "./storage";
 import { CurrentUser } from "../types/hrms";
 
 export const DEFAULT_USER: CurrentUser = {
-  id: "SuperAdmin",
-  name: "Ummeaiman Ansari",
-  email: "hrmsadmin@gryphonacademy.co.in",
-  role: "SUPER_ADMIN",
+  id: "",
+  name: "User",
+  email: "",
+  role: "EMPLOYEE",
   avatar: "",
-  employeeId: "SuperAdmin",
-  designation: "Management Trainee - Human Resources",
-  department: "Information Technology",
+  employeeId: "",
+  designation: "",
+  department: "",
 };
 
 const DATA_SOURCE_VERSION = "backend_v1_gryphon";
