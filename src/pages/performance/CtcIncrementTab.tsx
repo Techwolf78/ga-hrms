@@ -156,7 +156,7 @@ export function CtcIncrementTab() {
             />
           </div>
 
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
             <label className="block font-semibold text-[#111312] mb-1">Remarks (Optional)</label>
             <input
               type="text"
@@ -165,6 +165,11 @@ export function CtcIncrementTab() {
               placeholder="Annual appraisal / promotion / retention..."
               className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs"
             />
+          </div>
+
+          <div className="md:col-span-1 text-xs bg-[#F7F9FB] rounded-xl px-3 py-2 border border-[#DDE3EA]">
+            <span className="text-[#697586] block">Current Monthly CTC</span>
+            <span className="font-bold text-[#111312] font-mono">{formatINR(prevMonthly)}</span>
           </div>
 
           <div className="md:col-span-1 text-xs bg-[#F7F9FB] rounded-xl px-3 py-2 border border-[#DDE3EA]">
