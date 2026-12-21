@@ -36,7 +36,7 @@ export function CtcIncrementTab() {
   const defaultEffective = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}-01`;
 
   const [employeeId, setEmployeeId] = useState("");
-  const [cycleName, setCycleName] = useState("Dec 2026");
+  const [cycleName, setCycleName] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
   const [effectiveMonth, setEffectiveMonth] = useState(defaultEffective.slice(0, 7));
   const [incrementPercent, setIncrementPercent] = useState<number>(10);
   const [remarks, setRemarks] = useState("");
@@ -70,11 +70,16 @@ export function CtcIncrementTab() {
     setSaving(true);
     try {
       const effectiveDate = `${effectiveMonth}-01`;
+      const [cy, cm] = cycleName.split("-").map(Number);
+      const formattedCycle =
+        cy && cm
+          ? new Date(cy, cm - 1, 1).toLocaleString("en-US", { month: "short", year: "numeric" })
+          : cycleName.trim() || "Ad-hoc";
       await apiRequest("/appraisals/ctc-revisions", {
         method: "POST",
         body: JSON.stringify({
           employeeId,
-          cycleName: cycleName.trim() || "Ad-hoc",
+          cycleName: formattedCycle,
           effectiveDate,
           incrementPercent: Number(incrementPercent) || 0,
           remarks: remarks.trim() || undefined,
@@ -123,12 +128,11 @@ export function CtcIncrementTab() {
           </div>
 
           <div>
-            <label className="block font-semibold text-[#111312] mb-1">Cycle</label>
+            <label className="block font-semibold text-[#111312] mb-1">Cycle (Month)</label>
             <input
-              type="text"
+              type="month"
               value={cycleName}
               onChange={(e) => setCycleName(e.target.value)}
-              placeholder="Dec 2026 / Mar 2027"
               className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs"
             />
           </div>
