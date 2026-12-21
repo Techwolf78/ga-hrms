@@ -24,6 +24,23 @@ interface CtcRevisionItem {
   createdAt: string;
 }
 
+function solveGrossFromMonthlyCtc(targetCtc: number): number {
+  if (targetCtc <= 0) return 0;
+  let lo = 0;
+  let hi = targetCtc;
+  for (let i = 0; i < 25; i++) {
+    const mid = Math.round((lo + hi) / 2);
+    const basic = Math.round(mid * 0.5);
+    const special = Math.max(0, mid - basic - Math.round(mid * 0.3));
+    const empPf = Math.round(Math.min(basic + special, 25000) * 0.13);
+    const empEsic = basic <= 21000 ? Math.round(basic * 0.0325) : 0;
+    const ctc = mid + empPf + empEsic;
+    if (ctc < targetCtc) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 export function CtcIncrementTab() {
   const { employees, refreshAll } = useHrms() as any;
   const { success, error: showError } = useToast();
@@ -275,7 +292,7 @@ export function CtcIncrementTab() {
       <CtcCalculatorModal
         isOpen={calcOpen}
         onClose={() => setCalcOpen(false)}
-        initialGross={Math.round(previewNewMonthly * 0.9)}
+        initialGross={solveGrossFromMonthlyCtc(previewNewMonthly)}
       />
     </div>
   );
