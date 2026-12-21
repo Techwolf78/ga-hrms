@@ -176,7 +176,16 @@ export function PayrollRunPage() {
 
     setIsProcessing(true);
     setTimeout(() => {
-      processPayrollRun(selectedMonth, selectedEmpIds);
+      const overrides: Record<string, { incentive?: number; tds?: number }> = {};
+      for (const id of selectedEmpIds) {
+        if (customIncentives[id] !== undefined || customTds[id] !== undefined) {
+          overrides[id] = {
+            ...(customIncentives[id] !== undefined ? { incentive: customIncentives[id] } : {}),
+            ...(customTds[id] !== undefined ? { tds: customTds[id] } : {}),
+          };
+        }
+      }
+      processPayrollRun(selectedMonth, selectedEmpIds, overrides);
       setIsProcessing(false);
       setIsCompleted(true);
     }, 800);

@@ -1875,7 +1875,11 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- PAYROLL RUN WORKFLOW ---
   const processPayrollRun = useCallback(
-    (month: string, employeeIds: string[]) => {
+    (
+      month: string,
+      employeeIds: string[],
+      overrides?: Record<string, { incentive?: number; tds?: number }>
+    ) => {
       const monthName = month === "2026-11" ? "November 2026" : month === "2026-10" ? "October 2026" : "September 2026";
       const newPayrollRecords: PayrollRecord[] = employeeIds.map((empId) => {
         const emp = employees.find((e) => e.id === empId);
@@ -1953,7 +1957,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       toast.success(`Payroll for ${monthName} processed successfully for ${employeeIds.length} employees!`);
       void apiRequest<{ payrollRecords: PayrollRecord[]; payslips: Payslip[] }>("/payroll/run", {
         method: "POST",
-        body: JSON.stringify({ month, employeeIds }),
+        body: JSON.stringify({ month, employeeIds, overrides }),
       })
         .then((res) => {
           if (res?.payrollRecords?.length) {
