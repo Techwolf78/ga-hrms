@@ -1,0 +1,254 @@
+import React, { useEffect, useState } from "react";
+import { TrendingUp, Calendar, Plus, CheckCircle2, Clock } from "lucide-react";
+import { useHrms } from "../../lib/hrmsContext";
+import { apiRequest } from "../../lib/apiClient";
+import { useToast } from "../../lib/toastContext";
+import { Button } from "../../components/ui/Button";
+import { Badge } from "../../components/ui/Badge";
+import { formatINR } from "../../lib/utils";
+
+interface CtcRevisionItem {
+  id: string;
+  employeeId: string;
+  cycleName: string;
+  effectiveDate: string;
+  previousMonthlyCtc: number;
+  previousAnnualCtc: number;
+  incrementPercent: number;
+  newMonthlyCtc: number;
+  newAnnualCtc: number;
+  status: "SCHEDULED" | "APPLIED";
+  remarks?: string | null;
+  approvedBy?: string | null;
+  createdAt: string;
+}
+
+export function CtcIncrementTab() {
+  const { employees, refreshAll } = useHrms() as any;
+  const { success, error: showError } = useToast();
+
+  const [revisions, setRevisions] = useState<CtcRevisionItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const now = new Date();
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const defaultEffective = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}-01`;
+
+  const [employeeId, setEmployeeId] = useState("");
+  const [cycleName, setCycleName] = useState("Dec 2026");
+  const [effectiveMonth, setEffectiveMonth] = useState(defaultEffective.slice(0, 7));
+  const [incrementPercent, setIncrementPercent] = useState<number>(10);
+  const [remarks, setRemarks] = useState("");
+
+  const loadRevisions = async () => {
+    setLoading(true);
+    try {
+      const data = await apiRequest<CtcRevisionItem[]>("/appraisals/ctc-revisions");
+      setRevisions(Array.isArray(data) ? data : []);
+    } catch {
+      setRevisions([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRevisions();
+  }, []);
+
+  const selectedEmp = employees.find((e: any) => e.id === employeeId);
+  const prevMonthly = selectedEmp?.monthlyCtc || 0;
+  const previewNewMonthly = Math.round(prevMonthly * (1 + (Number(incrementPercent) || 0) / 100));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!employeeId) {
+      showError("Please select an employee");
+      return;
+    }
+    setSaving(true);
+    try {
+      const effectiveDate = `${effectiveMonth}-01`;
+      await apiRequest("/appraisals/ctc-revisions", {
+        method: "POST",
+        body: JSON.stringify({
+          employeeId,
+          cycleName: cycleName.trim() || "Ad-hoc",
+          effectiveDate,
+          incrementPercent: Number(incrementPercent) || 0,
+          remarks: remarks.trim() || undefined,
+        }),
+      });
+      success(`CTC increment saved (effective ${effectiveDate})`);
+      setRemarks("");
+      await loadRevisions();
+      await refreshAll?.();
+    } catch (err: any) {
+      showError(err?.message || "Failed to save CTC increment");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-[#DDE3EA] p-4 sm:p-5 shadow-[0_2px_16px_rgba(3,45,66,0.03)]">
+        <div className="flex items-center gap-2 mb-4">
+          <TrendingUp className="w-5 h-5 text-emerald-600" />
+          <div>
+            <h2 className="text-base font-bold text-[#111312]">Grant CTC Increment</h2>
+            <p className="text-xs text-[#697586]">
+              Percentage applies directly on Monthly CTC. Choose the 1st of any month for effective date.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end text-xs">
+          <div className="md:col-span-2">
+            <label className="block font-semibold text-[#111312] mb-1">Employee *</label>
+            <select
+              required
+              value={employeeId}
+              onChange={(e) => setEmployeeId(e.target.value)}
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs bg-white"
+            >
+              <option value="">Select Employee...</option>
+              {employees.map((e: any) => (
+                <option key={e.id} value={e.id}>
+                  {e.firstName} {e.lastName} ({e.employeeCode}) — {formatINR(e.monthlyCtc)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#111312] mb-1">Cycle</label>
+            <input
+              type="text"
+              value={cycleName}
+              onChange={(e) => setCycleName(e.target.value)}
+              placeholder="Dec 2026 / Mar 2027"
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#111312] mb-1">Effective From (1st of Month)</label>
+            <input
+              type="month"
+              required
+              value={effectiveMonth}
+              onChange={(e) => setEffectiveMonth(e.target.value)}
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#111312] mb-1">Increment %</label>
+            <input
+              type="number"
+              step="0.5"
+              required
+              value={incrementPercent}
+              onChange={(e) => setIncrementPercent(Number(e.target.value))}
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs font-mono"
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <label className="block font-semibold text-[#111312] mb-1">Remarks (Optional)</label>
+            <input
+              type="text"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder="Annual appraisal / promotion / retention..."
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div className="md:col-span-1 text-xs bg-[#F7F9FB] rounded-xl px-3 py-2 border border-[#DDE3EA]">
+            <span className="text-[#697586] block">New Monthly CTC</span>
+            <span className="font-bold text-emerald-700 font-mono">{formatINR(previewNewMonthly)}</span>
+          </div>
+
+          <div>
+            <Button type="submit" size="sm" disabled={saving} className="w-full gap-1.5">
+              <Plus className="w-4 h-4" />
+              {saving ? "Saving..." : "Apply Increment"}
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#EDF1F6] flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#111312]">CTC Revision History</h3>
+          <span className="text-xs text-[#697586]">{revisions.length} record(s)</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-[#F7F9FB] border-b border-[#EDF1F6] text-[11px] uppercase tracking-wider text-[#697586] font-semibold">
+                <th className="py-3 px-4">Employee</th>
+                <th className="py-3 px-4">Cycle</th>
+                <th className="py-3 px-4">Effective Date</th>
+                <th className="py-3 px-4">Previous CTC</th>
+                <th className="py-3 px-4">Increment %</th>
+                <th className="py-3 px-4">New CTC</th>
+                <th className="py-3 px-4">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EDF1F6]">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-[#697586]">Loading revisions...</td>
+                </tr>
+              ) : revisions.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-[#697586]">
+                    No CTC revisions recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                revisions.map((r) => {
+                  const emp = employees.find((e: any) => e.id === r.employeeId);
+                  return (
+                    <tr key={r.id} className="hover:bg-[#F7F9FB]">
+                      <td className="py-3 px-4 font-semibold text-[#111312]">
+                        {emp ? `${emp.firstName} ${emp.lastName} (${emp.employeeCode})` : r.employeeId}
+                      </td>
+                      <td className="py-3 px-4 text-[#4B5D6B]">{r.cycleName}</td>
+                      <td className="py-3 px-4 font-mono text-[#4B5D6B]">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5" />
+                          {r.effectiveDate}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#697586]">{formatINR(r.previousMonthlyCtc)}</td>
+                      <td className="py-3 px-4 font-mono font-semibold text-emerald-700">+{r.incrementPercent}%</td>
+                      <td className="py-3 px-4 font-mono font-bold text-[#111312]">{formatINR(r.newMonthlyCtc)}</td>
+                      <td className="py-3 px-4">
+                        {r.status === "APPLIED" ? (
+                          <Badge variant="success" size="sm" className="gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Applied
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning" size="sm" className="gap-1">
+                            <Clock className="w-3 h-3" />
+                            Scheduled
+                          </Badge>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

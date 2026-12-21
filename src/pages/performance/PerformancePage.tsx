@@ -1,13 +1,16 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Award, CheckCircle2, Clock, Users } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
 import { KpiCard } from "../../components/ui/KpiCard";
 import { AppraisalModuleView } from "./AppraisalModuleView";
+import { CtcIncrementTab } from "./CtcIncrementTab";
 
 export function PerformancePage() {
   const { employeeAppraisals, appraisalCycles, employees } = useHrms();
   const { user } = useAuth();
+  const isAdminOrHr = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
+  const [perfTab, setPerfTab] = useState<"APPRAISALS" | "INCREMENTS">("APPRAISALS");
 
   const role = user?.role || "EMPLOYEE";
   const isAdmin = role === "SUPER_ADMIN" || role === "HR_ADMIN";
@@ -155,7 +158,34 @@ export function PerformancePage() {
         </div>
       )}
 
-      <AppraisalModuleView />
+      {isAdminOrHr && (
+        <div className="flex items-center gap-2 border-b border-[#DDE3EA] pb-2">
+          <button
+            type="button"
+            onClick={() => setPerfTab("APPRAISALS")}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              perfTab === "APPRAISALS"
+                ? "bg-[#111312] text-white"
+                : "bg-white text-[#4B5D6B] border border-[#DDE3EA] hover:bg-[#F7F9FB]"
+            }`}
+          >
+            Appraisals & OKRs
+          </button>
+          <button
+            type="button"
+            onClick={() => setPerfTab("INCREMENTS")}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              perfTab === "INCREMENTS"
+                ? "bg-[#111312] text-white"
+                : "bg-white text-[#4B5D6B] border border-[#DDE3EA] hover:bg-[#F7F9FB]"
+            }`}
+          >
+            Increment & CTC Revision
+          </button>
+        </div>
+      )}
+
+      {perfTab === "INCREMENTS" && isAdminOrHr ? <CtcIncrementTab /> : <AppraisalModuleView />}
     </div>
   );
 }
