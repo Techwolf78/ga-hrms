@@ -1436,6 +1436,12 @@ export function CtcCalculatorModal({
               <span className="font-extrabold text-gray-950 text-sm">{formatINR(calculations.totalCtcAnnual)}</span>
               <span className="text-[10px] text-gray-500 font-sans font-semibold">({(calculations.totalCtcAnnual / 100000).toFixed(2)} LPA)</span>
             </div>
+            <div className="h-4 w-px bg-gray-300" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-bold text-gray-500 uppercase font-sans">Monthly CTC:</span>
+              <span className="font-extrabold text-gray-950 text-sm">{formatINR(Math.round(calculations.totalCtcAnnual / 12))}</span>
+              <span className="text-[10px] text-gray-400 font-sans">/mo</span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
