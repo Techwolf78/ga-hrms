@@ -89,7 +89,7 @@ export function LeavePoliciesPage() {
             Leave Policies &amp; Accrual Rules
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
-            Configurable statutory annual quotas, monthly accrual schedules, and year-end carry-forward limits for GA Enterprise.
+            Configurable statutory annual quotas, monthly accrual schedules, and year-end carry-forward limits.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">

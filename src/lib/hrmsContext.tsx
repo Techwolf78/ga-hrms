@@ -2021,12 +2021,14 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updated = notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n));
     storage.set(STORAGE_KEYS.NOTIFICATIONS, updated);
     setNotifications(updated);
+    apiRequest(`/system/notifications/${id}/read`, { method: "PATCH" }).catch(() => {});
   }, [notifications]);
 
   const markAllNotificationsRead = useCallback(() => {
     const updated = notifications.map((n) => ({ ...n, isRead: true }));
     storage.set(STORAGE_KEYS.NOTIFICATIONS, updated);
     setNotifications(updated);
+    apiRequest("/system/notifications/read-all", { method: "POST" }).catch(() => {});
     toast.info("All notifications marked as read.");
   }, [notifications, toast]);
 
@@ -2093,6 +2095,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updated = [newJob, ...jobs];
     storage.set(STORAGE_KEYS.JOBS, updated);
     setJobs(updated);
+    apiRequest<JobPosting>("/recruitment/jobs", {
+      method: "POST",
+      body: JSON.stringify(jobData),
+    }).catch(() => {});
     toast.success(`Job requisition "${newJob.title}" created.`);
     recordAuditLog(`Job Requisition Created: ${newJob.title}`, "SYSTEM", `Openings: ${newJob.openingsCount}`, user || undefined);
     return newJob;
@@ -2102,6 +2108,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updated = jobs.map((j) => (j.id === id ? { ...j, status } : j));
     storage.set(STORAGE_KEYS.JOBS, updated);
     setJobs(updated);
+    apiRequest(`/recruitment/jobs/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }).catch(() => {});
     toast.info(`Job status updated to ${status}.`);
   }, [jobs, toast]);
 
@@ -2118,6 +2128,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updatedJobs = jobs.map((j) => (j.id === newCandidate.jobId ? { ...j, applicantsCount: j.applicantsCount + 1 } : j));
     storage.set(STORAGE_KEYS.JOBS, updatedJobs);
     setJobs(updatedJobs);
+    apiRequest<Candidate>("/recruitment/candidates", {
+      method: "POST",
+      body: JSON.stringify(candidateData),
+    }).catch(() => {});
     toast.success(`Candidate "${newCandidate.fullName}" added to pipeline.`);
     return newCandidate;
   }, [candidates, jobs, toast]);
@@ -2127,6 +2141,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updated = candidates.map((c) => (c.id === id ? { ...c, stage } : c));
     storage.set(STORAGE_KEYS.CANDIDATES, updated);
     setCandidates(updated);
+    apiRequest(`/recruitment/candidates/${id}/stage`, {
+      method: "PATCH",
+      body: JSON.stringify({ stage }),
+    }).catch(() => {});
     toast.success(`Candidate ${cand?.fullName || ""} moved to stage: ${stage}.`);
     recordAuditLog(`Candidate Stage Updated`, "EMPLOYEE", `${cand?.fullName} -> ${stage}`, user || undefined);
   }, [candidates, user, toast]);
@@ -2140,6 +2158,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updated = [newAsset, ...assets];
     storage.set(STORAGE_KEYS.ASSETS, updated);
     setAssets(updated);
+    apiRequest<CompanyAsset>("/assets", {
+      method: "POST",
+      body: JSON.stringify(assetData),
+    }).catch(() => {});
     toast.success(`Asset "${newAsset.name}" [${newAsset.assetTag}] registered.`);
     recordAuditLog(`Asset Registered: ${newAsset.assetTag}`, "SETTINGS", newAsset.name, user || undefined);
     return newAsset;
@@ -2162,6 +2184,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     storage.set(STORAGE_KEYS.ASSETS, updated);
     setAssets(updated);
+    apiRequest(`/assets/${assetId}/allocate`, {
+      method: "POST",
+      body: JSON.stringify({ employeeId }),
+    }).catch(() => {});
     toast.success(`Asset allocated to ${employeeName}.`);
     recordAuditLog(`Asset Allocated`, "EMPLOYEE", `Asset ID ${assetId} assigned to ${employeeName}`, user || undefined);
   }, [assets, employees, departments, user, toast]);
@@ -2182,6 +2208,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     storage.set(STORAGE_KEYS.ASSETS, updated);
     setAssets(updated);
+    apiRequest(`/assets/${assetId}/return`, { method: "POST" }).catch(() => {});
     toast.info(`Asset ${targetAsset?.assetTag || ""} checked back into available stock.`);
     recordAuditLog(`Asset Returned`, "SYSTEM", `Asset ${targetAsset?.assetTag} returned to IT Stock`, user || undefined);
   }, [assets, user, toast]);

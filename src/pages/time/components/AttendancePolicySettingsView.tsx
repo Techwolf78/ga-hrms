@@ -1,18 +1,33 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Lock, Unlock, Save } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { useHrms } from "../../../lib/hrmsContext";
 import { useToast } from "../../../lib/toastContext";
+import { apiRequest } from "../../../lib/apiClient";
 
 export function AttendancePolicySettingsView() {
   const { settings, updateSettings } = useHrms();
   const toast = useToast();
 
+  const currentMonth = new Date().toISOString().slice(0, 7);
   const [periodLocked, setPeriodLocked] = useState(false);
   const [showLockConfirm, setShowLockConfirm] = useState(false);
   const [standardHours, setStandardHours] = useState(settings?.dailyStandardHours ?? 0);
+
+  useEffect(() => {
+    setStandardHours(settings?.dailyStandardHours ?? 0);
+  }, [settings?.dailyStandardHours]);
+
+  useEffect(() => {
+    apiRequest<Array<{ month: string; isLocked: boolean }>>("/attendance/periods")
+      .then((periods) => {
+        const match = periods.find((p) => p.month === currentMonth);
+        if (match) setPeriodLocked(match.isLocked);
+      })
+      .catch(() => {});
+  }, [currentMonth]);
 
   const handleSavePolicy = () => {
     updateSettings({
@@ -21,14 +36,24 @@ export function AttendancePolicySettingsView() {
     toast.success("Attendance standard hours saved.");
   };
 
-  const handleTogglePeriodLock = () => {
-    setPeriodLocked(!periodLocked);
-    setShowLockConfirm(false);
-    toast.info(
-      !periodLocked
-        ? "Attendance period locked for payroll finalization."
-        : "Attendance period reopened for authorized corrections."
-    );
+  const handleTogglePeriodLock = async () => {
+    const nextLocked = !periodLocked;
+    try {
+      await apiRequest(`/attendance/periods/${currentMonth}/lock`, {
+        method: "POST",
+        body: JSON.stringify({ isLocked: nextLocked }),
+      });
+      setPeriodLocked(nextLocked);
+      toast.info(
+        nextLocked
+          ? `Attendance period (${currentMonth}) locked for payroll finalization.`
+          : `Attendance period (${currentMonth}) reopened for authorized corrections.`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update attendance period lock.");
+    } finally {
+      setShowLockConfirm(false);
+    }
   };
 
   return (

@@ -1,28 +1,50 @@
-import React from "react";
-import { UserCheck, Shield, Check, X, ShieldAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Shield, Check, X, Loader2 } from "lucide-react";
 import { useAuth } from "../../lib/authContext";
+import { apiRequest } from "../../lib/apiClient";
 import { UserRole } from "../../types/hrms";
-import { Button } from "../../components/ui/Button";
-import { Badge } from "../../components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Card";
+
+interface RoleEntry {
+  role: UserRole;
+  permissions: string[];
+}
 
 export function UsersRolesPage() {
   const { user, switchRole } = useAuth();
+  const [roles, setRoles] = useState<RoleEntry[]>([]);
+  const [allPermissions, setAllPermissions] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const permissionsMatrix = [
-    { module: "Dashboard & Executive KPIs", superAdmin: true, hrAdmin: true, manager: true, employee: true },
-    { module: "Employee Directory & Profiles", superAdmin: true, hrAdmin: true, manager: true, employee: false },
-    { module: "Add / Terminate Employee", superAdmin: true, hrAdmin: true, manager: false, employee: false },
-    { module: "Departments & Hierarchy", superAdmin: true, hrAdmin: true, manager: false, employee: false },
-    { module: "Time & Attendance Register", superAdmin: true, hrAdmin: true, manager: true, employee: true },
-    { module: "Approve Missed Punch Regularization", superAdmin: true, hrAdmin: true, manager: true, employee: false },
-    { module: "Leave Applications & Approvals", superAdmin: true, hrAdmin: true, manager: true, employee: true },
-    { module: "Configure Statutory Leave Policies", superAdmin: true, hrAdmin: true, manager: false, employee: false },
-    { module: "Execute Monthly Payroll Run", superAdmin: true, hrAdmin: true, manager: false, employee: false },
-    { module: "Download Confidential Payslips", superAdmin: true, hrAdmin: true, manager: true, employee: true },
-    { module: "Company Settings & Policies", superAdmin: true, hrAdmin: true, manager: false, employee: false },
-    { module: "Security & Audit Log", superAdmin: true, hrAdmin: true, manager: false, employee: false },
-  ];
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    Promise.all([
+      apiRequest<RoleEntry[]>("/system/roles"),
+      apiRequest<string[]>("/system/permissions"),
+    ])
+      .then(([roleData, permData]) => {
+        if (cancelled) return;
+        setRoles(Array.isArray(roleData) ? roleData : []);
+        setAllPermissions(Array.isArray(permData) ? permData : []);
+      })
+      .catch((err: any) => {
+        if (!cancelled) setError(err?.message || "Failed to load roles & permissions");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const roleColumns = roles.length > 0
+    ? roles.map((r) => r.role)
+    : (["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE"] as UserRole[]);
+
+  const rolePermSet = new Map(roles.map((r) => [r.role, new Set(r.permissions)]));
 
   return (
     <div className="space-y-4">
@@ -30,10 +52,10 @@ export function UsersRolesPage() {
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-[#111312] tracking-tight">
-            Role-Based Access Control (RBAC) & Permissions
+            Role-Based Access Control (RBAC) &amp; Permissions
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
-            Multi-tier permission governance across Super Admin, HR, Department Managers, and Employee Self-Service.
+            Live permission matrix loaded directly from the backend RBAC configuration.
           </p>
         </div>
       </div>
@@ -60,7 +82,7 @@ export function UsersRolesPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {(["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE"] as UserRole[]).map((r) => {
+          {roleColumns.map((r) => {
             const isActive = user?.role === r;
             return (
               <button
@@ -86,55 +108,53 @@ export function UsersRolesPage() {
           <div>
             <CardTitle>Enterprise Permissions Matrix</CardTitle>
             <p className="text-xs text-gray-500 mt-0.5">
-              Granular capabilities assigned per administrative hierarchy.
+              {allPermissions.length} permissions across {roleColumns.length} roles (synced from backend).
             </p>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
-                <tr className="bg-gray-50/80 border-b border-gray-200 text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
-                  <th className="py-3.5 px-4">Capability / Module</th>
-                  <th className="py-3.5 px-4 text-center">Super Admin</th>
-                  <th className="py-3.5 px-4 text-center">HR Admin</th>
-                  <th className="py-3.5 px-4 text-center">Manager</th>
-                  <th className="py-3.5 px-4 text-center">Employee (ESS)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-xs">
-                {permissionsMatrix.map((item, idx) => (
-                  <tr key={idx} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="py-3 px-4 font-semibold text-gray-900">{item.module}</td>
-                    <td className="py-3 px-4 text-center">
-                      <Check className="w-4 h-4 text-emerald-600 mx-auto" />
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      {item.hrAdmin ? (
-                        <Check className="w-4 h-4 text-emerald-600 mx-auto" />
-                      ) : (
-                        <X className="w-4 h-4 text-gray-300 mx-auto" />
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      {item.manager ? (
-                        <Check className="w-4 h-4 text-emerald-600 mx-auto" />
-                      ) : (
-                        <X className="w-4 h-4 text-gray-300 mx-auto" />
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      {item.employee ? (
-                        <Check className="w-4 h-4 text-emerald-600 mx-auto" />
-                      ) : (
-                        <X className="w-4 h-4 text-gray-300 mx-auto" />
-                      )}
-                    </td>
+          {loading ? (
+            <div className="py-12 flex items-center justify-center gap-2 text-xs text-gray-500">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading permissions matrix...</span>
+            </div>
+          ) : error ? (
+            <div className="py-8 px-4 text-center text-xs text-red-600">{error}</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="bg-gray-50/80 border-b border-gray-200 text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
+                    <th className="py-3.5 px-4">Permission Key</th>
+                    {roleColumns.map((role) => (
+                      <th key={role} className="py-3.5 px-4 text-center">
+                        {role.replace("_", " ")}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-gray-100 text-xs">
+                  {allPermissions.map((perm) => (
+                    <tr key={perm} className="hover:bg-gray-50/70 transition-colors">
+                      <td className="py-3 px-4 font-mono font-medium text-gray-900">{perm}</td>
+                      {roleColumns.map((role) => {
+                        const allowed = rolePermSet.get(role)?.has(perm) ?? false;
+                        return (
+                          <td key={role} className="py-3 px-4 text-center">
+                            {allowed ? (
+                              <Check className="w-4 h-4 text-emerald-600 mx-auto" />
+                            ) : (
+                              <X className="w-4 h-4 text-gray-300 mx-auto" />
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

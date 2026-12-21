@@ -214,7 +214,7 @@ export function PayrollRunPage() {
             Payroll Successfully Finalized!
           </h2>
           <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
-            October 2026 payroll has been locked for {selectedEmpIds.length} employees with total net
+            {selectedMonth} payroll has been locked for {selectedEmpIds.length} employees with total net
             disbursement of <strong className="text-gray-950">{formatINR(totalNet)}</strong>. Individual payslips and NEFT disbursement registers are ready.
           </p>
 
@@ -248,8 +248,18 @@ export function PayrollRunPage() {
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 className="mt-1 text-base font-bold text-gray-950 bg-transparent border-none focus:outline-none cursor-pointer"
               >
-                <option value="2026-11">November 2026</option>
-                <option value="2026-10">October 2026</option>
+                {Array.from({ length: 6 }, (_, i) => {
+                  const d = new Date();
+                  d.setDate(1);
+                  d.setMonth(d.getMonth() - i);
+                  const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+                  const label = d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+                  return (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 

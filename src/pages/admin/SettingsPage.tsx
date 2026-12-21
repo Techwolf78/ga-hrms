@@ -50,6 +50,28 @@ export function SettingsPage() {
   const [allowWebPunchIn, setAllowWebPunchIn] = useState(settings.allowWebPunchIn ?? false);
   const [isSaved, setIsSaved] = useState(false);
 
+  // Re-sync local form state whenever settings hydrate from the backend
+  useEffect(() => {
+    setCompanyName(settings.companyName || "");
+    setLegalEntityName(settings.legalEntityName || "");
+    setCin(settings.cin || "");
+    setGstin(settings.gstin || "");
+    setPan(settings.pan || "");
+    setAddress(settings.address || "");
+    setContactEmail(settings.contactEmail || "");
+    setContactPhone(settings.contactPhone || "");
+    setWebsite(settings.website || "");
+    setWorkingDays(settings.workingDaysPerWeek || 5);
+    setStandardHours(settings.dailyStandardHours || 9);
+    setGracePeriod(settings.gracePeriodMinutes || 15);
+    setPayrollDay(settings.payrollCycleDay || 30);
+    setEpfEnabled(settings.epfEnabled ?? true);
+    setEsicEnabled(settings.esicEnabled ?? true);
+    setPtEnabled(settings.ptEnabled ?? true);
+    setCompactMode(settings.compactMode ?? false);
+    setAllowWebPunchIn(settings.allowWebPunchIn ?? false);
+  }, [settings]);
+
   const handleSave = () => {
     updateSettings({
       companyName,

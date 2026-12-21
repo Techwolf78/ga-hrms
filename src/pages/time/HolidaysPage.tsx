@@ -43,13 +43,14 @@ export function HolidaysPage() {
   );
 
   // Filters & sorting
+  const currentYear = new Date().getFullYear();
   const availableYears = useMemo(() => {
-    const years = new Set<number>([2025, 2026, 2027]);
+    const years = new Set<number>([currentYear - 1, currentYear, currentYear + 1]);
     holidays.forEach((h) => years.add(getHolidayYear(h)));
     return Array.from(years).sort((a, b) => a - b);
-  }, [holidays]);
+  }, [holidays, currentYear]);
 
-  const [selectedYear, setSelectedYear] = useState<number>(2026);
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [searchQuery, setSearchQuery] = useState("");
   const [classificationFilter, setClassificationFilter] = useState<"ALL" | "PUBLIC" | "OPTIONAL">("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | HolidayStatus>("ALL");

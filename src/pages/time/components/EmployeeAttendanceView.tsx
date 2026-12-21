@@ -178,7 +178,7 @@ export function EmployeeAttendanceView({
                 showEmployeeColumn={false}
                 defaultSortField="date"
                 defaultSortAsc={false}
-                customTitle="My October 2026 Attendance Register (31 Days)"
+                customTitle="My Attendance Register"
               />
             </div>
           )}

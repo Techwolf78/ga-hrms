@@ -1,8 +1,8 @@
 # GA-HRMS — Developer Handover Plan
 
-> **Last Updated:** 19 Dec 2026  
+> **Last Updated:** 21 Dec 2026  
 > **Repos:** `ga-hrms` (frontend) & `ga-hrms-backend` (backend)  
-> **Build Status:** `npx tsc --noEmit` passes with **0 errors** on both repos.
+> **Build Status:** `npx tsc --noEmit` passes with **0 errors** on both repos; `ga-hrms-api` live & synced with PostgreSQL.
 
 ---
 
@@ -53,32 +53,44 @@
   - **Airtel `hrms` cell:** ~₹3,100/mo excl. GST → **~₹3,658/mo (~₹43,896/yr) incl. GST** *(using live `gryphon` CostLens commit rate)*.
   - **AWS Lightsail 4 GB benchmark:** ~₹2,367/mo excl. GST → **~₹2,793/mo (~₹33,517/yr) incl. GST** *(incl. AWS SES)*.
 
+### E. Phase 3 — Master Data, Designations & Live RBAC ✅
+- **Designations CRUD:** Full Add/Edit/Delete UI in `src/pages/people/DesignationsPage.tsx`.
+- **Master Options CRUD:** Backend `/organization/master-options` + `MasterOption` Prisma model + frontend `src/hooks/useMasterOptions.ts`.
+- **Live RBAC Matrix:** `src/pages/admin/UsersRolesPage.tsx` now fetches live `GET /system/roles` and `GET /system/permissions`.
+
+### F. Phase 4 — Configurable Policy Engines ✅
+- **Frontend dynamic pickers & sync:**
+  - `src/pages/time/HolidaysPage.tsx` — dynamic current-year range.
+  - `src/pages/time/components/EmployeeAttendanceView.tsx` — removed stale `"October 2026"` label.
+  - `src/pages/time/components/AttendanceCalendarView.tsx` — live `workingDaysCount` & `"0.0"` avg fallback.
+  - `src/pages/admin/SettingsPage.tsx` — `useEffect` sync when `settings` hydrates from API.
+  - `src/pages/leave/LeaveOverviewPage.tsx` — dynamic FY label & current year badge.
+  - `src/pages/leave/LeavePoliciesPage.tsx` — removed hardcoded `"for GA Enterprise."`.
+  - `src/pages/payroll/PayrollRunPage.tsx` — dynamic 6-month picker & `{selectedMonth}` confirmation.
+  - `src/pages/payroll/PayslipsPage.tsx` — dynamic month dropdowns from `payroll`.
+- **Backend schema (`prisma/schema.prisma`, pushed to PostgreSQL):**
+  - `CompanySettings`: `probationPeriodDays`, `fiscalYearStartMonth`, `timezone`, `locale`, `currency`.
+  - `Shift`: `lateMarkAllowedTill`, `daySchedules`.
+  - `LeaveType`: `allowDuringProbation`, `maxConsecutiveDays`, `maxInstancesPerYear`, `maxDaysPerInstance`, `requiresDocumentAfterDays`, `accrualRuleText`.
+  - New `AttendancePeriod` model for DB-backed monthly attendance locks.
+
+### G. Phase 5 — `localStorage`-Only Modules → Backend APIs ✅
+- **Backend (`ga-hrms-backend`):**
+  - `src/modules/attendance/attendancePeriods.routes.ts` — `GET /api/attendance/periods`, `POST /api/attendance/periods/:month/lock`.
+  - `src/modules/assets/assets.routes.ts` — `GET/POST/DELETE /api/assets`, `POST /:id/allocate`, `POST /:id/return`.
+  - `src/modules/recruitment/recruitment.routes.ts` — created (existing `recruitmentRouter` in `app.ts` retained).
+- **Frontend (`ga-hrms`):**
+  - `src/pages/time/components/AttendancePolicySettingsView.tsx` — period lock persisted via `/attendance/periods`.
+  - `src/lib/hrmsContext.tsx` — wired `markNotificationRead`, `markAllNotificationsRead`, `addJob`, `updateJobStatus`, `addCandidate`, `updateCandidateStage`, `addAsset`, `allocateAsset`, `returnAsset` to backend APIs.
+
 ---
 
-## 2. Remaining Work — Next Steps (Phases 3–6)
+## 2. Remaining Work — Saved for Last (Phase 6)
 
-1. **Optional quick cleanup from Phase 1:**
-   - Delete unused duplicate `src/lib/api.ts`.
-   - Remove remaining hardcoded demo records in `authContext.tsx` (`DEMO_USERS`), `storageInit.ts` (`DEFAULT_USER`), and `LandingPage.tsx` (`handleLaunchRole("EMPLOYEE")` cards).
-2. **Phase 3 — Master Data & Dropdown CRUD:**
-   - Wire full Designations CRUD (`POST/PATCH/DELETE /organization/designations`) + Add/Edit/Delete UI in `DesignationsPage.tsx`.
-   - Add `/organization/master-options` CRUD for shared dropdowns (salutations, genders, blood groups, marital statuses, employment types, work modes, document categories, asset categories).
-   - Add `/admin/roles` & `/admin/permissions` CRUD replacing static `permissionsMatrix` in `UsersRolesPage.tsx`.
-3. **Phase 4 — Configurable Policy Engines:**
-   - Move hardcoded leave rules (`CL`/`EL`/`SL`, 90-day probation, 9-day carry-forward, sandwich policy) onto `LeaveType` / `CompanySettings`.
-   - Move `lateMarkAllowedTill` & `daySchedules` onto individual `Shift` records (stop overwriting global `settings` in `ShiftsPage.tsx`).
-   - Unify conflicting payroll/statutory formulas (`25%` vs `30%` HRA, EPF/ESIC/PT/TDS slabs) into a single backend statutory config.
-   - Persist monthly attendance period lock (`AttendancePolicySettingsView.tsx`) in DB.
-4. **Phase 5 — Migrate `localStorage`-Only Modules to Backend APIs:**
-   - **Recruitment/ATS** (`jobs`, `candidates`)
-   - **Assets & IT Helpdesk** (`assets`, tickets, requisitions)
-   - **Documents** (real file upload/download + delete in `DocumentsPage.tsx`)
-   - **Geo-Selfie Punch** (persist punch record + coords via `POST /attendance/punch`)
-   - **Payroll Runs & Holds** (replace `localStorage`/`sessionStorage` + hardcoded `2026-11`)
-   - **Notifications & Audit Logs** (mark-read APIs + server-side audit logging)
-5. **Phase 6 — Dynamic Policies, Templates & Appraisal Forms:**
-   - Migrate 7 hardcoded policies & 4 declarations from `PolicyReaderModal.tsx` to DB CRUD.
-   - Move email/letter templates and `SelfAssessmentForm.tsx` 21 questions & rating scales to DB CRUD.
+- **Phase 6 — Dynamic Policies, Templates & Appraisal Forms:**
+  - Migrate 7 hardcoded policies & 4 declarations from `PolicyReaderModal.tsx` to DB CRUD.
+  - Move email/letter templates and `SelfAssessmentForm.tsx` 21 questions & rating scales to DB CRUD.
+  - Optional: delete old unused `scripts/seed-firestore.ts`.
 
 ---
 

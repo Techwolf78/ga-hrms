@@ -325,7 +325,11 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
           {/* A. Personal Leave Balance Cards */}
           <div>
             <h2 className="text-sm font-bold text-[#1B2430] uppercase tracking-wider mb-3">
-              Statutory Leave Entitlements (FY 2026–27)
+              Statutory Leave Entitlements (FY {(() => {
+                const now = new Date();
+                const startYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+                return `${startYear}–${String(startYear + 1).slice(-2)}`;
+              })()})
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {myBalances.slice(0, 4).map((policy) => {
@@ -549,7 +553,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                     <CardTitle>Upcoming Holidays</CardTitle>
                   </div>
                   <Badge variant="neutral" size="sm">
-                    2026
+                    {new Date().getFullYear()}
                   </Badge>
                 </CardHeader>
                 <CardContent className="space-y-3">

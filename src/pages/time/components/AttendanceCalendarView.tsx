@@ -218,7 +218,8 @@ export function AttendanceCalendarView({
   const totalHours = records.reduce((acc, r) => acc + (r.workingHours || 0), 0);
   const averageHoursPerWorkingDay = totalPresent + totalLate > 0 
     ? (totalHours / (totalPresent + totalLate)).toFixed(1) 
-    : "8.5";
+    : "0.0";
+  const workingDaysCount = Math.max(0, records.length - totalWeekOff - totalHolidays);
 
   // Today's record
   const todayRecord = recordMap.get(currentDate);
@@ -231,7 +232,9 @@ export function AttendanceCalendarView({
           <div className="flex items-baseline gap-1.5">
             <span className="text-text-secondary text-[11px] font-medium">Present Days</span>
             <span className="font-bold text-text-primary text-sm">{totalPresent}</span>
-            <span className="text-[10px] text-emerald-600 font-medium">({((totalPresent / 22) * 100).toFixed(0)}%)</span>
+            <span className="text-[10px] text-emerald-600 font-medium">
+              ({workingDaysCount > 0 ? ((totalPresent / workingDaysCount) * 100).toFixed(0) : 0}%)
+            </span>
           </div>
 
           <div className="h-4 w-px bg-surface-border hidden sm:block" />

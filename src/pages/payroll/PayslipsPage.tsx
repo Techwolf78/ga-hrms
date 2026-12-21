@@ -485,7 +485,7 @@ export function PayslipsPage() {
                   </div>
                   <h4 className="font-bold text-xs text-[#1B2430]">Form 16 (Part A & B)</h4>
                   <p className="text-[11px] text-[#697586] mt-1">
-                    Annual TDS certificate issued by GA Enterprise for FY 2025–26.
+                    Annual TDS certificate issued by the organization for the previous financial year.
                   </p>
                 </div>
                 <Button
@@ -612,9 +612,14 @@ export function PayslipsPage() {
                 className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               >
                 <option value="ALL">All Pay Months</option>
-                <option value="2026-11">November 2026</option>
-                <option value="2026-10">October 2026</option>
-                <option value="2026-09">September 2026</option>
+                {Array.from(new Set(payroll.map((p) => p.month)))
+                  .sort()
+                  .reverse()
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
               </select>
 
               {(selectedMonth !== "ALL" || searchQuery) && (
@@ -790,9 +795,14 @@ export function PayslipsPage() {
                 className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               >
                 <option value="ALL">All Pay Months</option>
-                <option value="2026-11">November 2026</option>
-                <option value="2026-10">October 2026</option>
-                <option value="2026-09">September 2026</option>
+                {Array.from(new Set(payroll.map((p) => p.month)))
+                  .sort()
+                  .reverse()
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
               </select>
 
               <select
