@@ -39,6 +39,7 @@ export function PayrollRunPage() {
   const [isCompleted, setIsCompleted] = useState(false);
   const [previewRows, setPreviewRows] = useState<Record<string, any> | null>(null);
   const [customIncentives, setCustomIncentives] = useState<Record<string, number>>({});
+  const [customTds, setCustomTds] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
@@ -379,8 +380,10 @@ export function PayrollRunPage() {
                     const isSelected = selectedEmpIds.includes(emp.id);
                     const c = getEmployeePayrollComponents(emp);
                     const incVal = customIncentives[emp.id] ?? c.incentive;
+                    const tdsVal = customTds[emp.id] ?? c.tds;
                     const adjGross = c.payableAsPerAttendance + incVal;
-                    const adjNet = Math.max(0, adjGross - c.totalDeduction);
+                    const adjTotalDeduction = c.pt + c.esic + c.pf + tdsVal + c.deduction;
+                    const adjNet = Math.max(0, adjGross - adjTotalDeduction);
 
                     return (
                       <tr
@@ -457,11 +460,25 @@ export function PayrollRunPage() {
                         <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.pt)}</td>
                         <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.esic)}</td>
                         <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.pf)}</td>
-                        <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.tds)}</td>
+                        <td className="py-3 px-3">
+                          <input
+                            type="number"
+                            min={0}
+                            value={tdsVal}
+                            onChange={(e) =>
+                              setCustomTds((prev) => ({
+                                ...prev,
+                                [emp.id]: Number(e.target.value) || 0,
+                              }))
+                            }
+                            className="w-24 rounded-lg border border-rose-200 px-2 py-1 text-xs font-mono text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                            title="Custom TDS Override"
+                          />
+                        </td>
                         <td className="py-3 px-3 text-rose-600 font-mono">-{formatINR(c.deduction)}</td>
-                        <td className="py-3 px-3 text-rose-700 font-mono font-semibold">-{formatINR(c.totalDeduction)}</td>
+                        <td className="py-3 px-3 text-rose-700 font-mono font-semibold">-{formatINR(adjTotalDeduction)}</td>
                         <td className="py-3 px-3 text-right font-bold text-gray-950 font-mono text-xs">
-                          {formatINR(c.net)}
+                          {formatINR(adjNet)}
                         </td>
                       </tr>
                     );
