@@ -1,9 +1,20 @@
 # Deep Hardcoded Data Audit & CRUD Migration Plan
 
-A full read-only scan of **`src/` (~115 files)** found **6 major categories** of hardcoded data, static policies, fake KPIs, and `localStorage`-only features. Nothing in the repo was modified during this scan (aside from the earlier `Sidebar.tsx` `"4 Branches"` fix).
+> **Status (Updated 21 Dec 2026):** Phases **1–5 ✅ Complete** · **Phase 6 ⏳ Pending (saved for last)**  
+> Both `ga-hrms` (`cf97c94`) and `ga-hrms-backend` (`867996f`) pass `npx tsc --noEmit` with **0 errors** and are pushed to `main`.
 
-> [!IMPORTANT]
-> The backend repository (`ga-hrms-backend`) is **outside this active workspace**. Any backend endpoints, database tables, or letter/email templates referenced below should also be audited and updated once `ga-hrms-backend` is added to the workspace.
+| Phase | Scope | Status |
+| :--- | :--- | :---: |
+| **Phase 1** | Security, auth hygiene, fake KPIs/branch counts, `EMP-100x` fallbacks, API client cleanup | ✅ Done |
+| **Phase 2** | Dynamic company branding (`GET /api/public/branding`, `usePublicBranding`) | ✅ Done |
+| **Phase 3** | Designations CRUD, `MasterOption` CRUD + `useMasterOptions`, live RBAC matrix (`UsersRolesPage.tsx`) | ✅ Done |
+| **Phase 4** | Dynamic year/FY/month pickers, `SettingsPage` sync, DB policy schema (`CompanySettings`, `Shift`, `LeaveType`, `AttendancePeriod`) | ✅ Done |
+| **Phase 5** | Backend APIs & wiring for `AttendancePeriod` lock, `Assets`, `Recruitment`, and `Notifications` read | ✅ Done |
+| **Phase 6** | Dynamic policies (`PolicyReaderModal.tsx`), letter/email templates, `SelfAssessmentForm.tsx` questions | ⏳ Saved for last |
+
+---
+
+A full read-only scan of **`src/` (~115 files)** found **6 major categories** of hardcoded data, static policies, fake KPIs, and `localStorage`-only features.
 
 ---
 
