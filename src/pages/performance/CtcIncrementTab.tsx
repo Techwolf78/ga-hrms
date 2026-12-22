@@ -1,5 +1,22 @@
-import React, { useEffect, useState } from "react";
-import { TrendingUp, Calendar, Plus, CheckCircle2, Clock, Calculator, RotateCcw, FileText } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  TrendingUp,
+  Calendar,
+  Plus,
+  CheckCircle2,
+  Clock,
+  Calculator,
+  RotateCcw,
+  FileText,
+  Bold,
+  Italic,
+  Underline,
+  List,
+  ListOrdered,
+  Undo2,
+  Redo2,
+  Eraser,
+} from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { apiRequest, getAuthToken } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
@@ -59,6 +76,7 @@ export function CtcIncrementTab() {
   const [incrementPercent, setIncrementPercent] = useState<number>(10);
   const [newDesignationId, setNewDesignationId] = useState("");
   const [keyResponsibilities, setKeyResponsibilities] = useState("");
+  const editorRef = useRef<HTMLDivElement>(null);
   const [remarks, setRemarks] = useState("");
   const [calcOpen, setCalcOpen] = useState(false);
 
@@ -111,6 +129,7 @@ export function CtcIncrementTab() {
       success(`CTC increment saved (effective ${effectiveDate})`);
       setRemarks("");
       setKeyResponsibilities("");
+      if (editorRef.current) editorRef.current.innerHTML = "";
       await loadRevisions();
       await refreshAll?.();
     } catch (err: any) {
@@ -276,15 +295,43 @@ export function CtcIncrementTab() {
           </div>
           <div className="md:col-span-5">
             <label className="block font-semibold text-[#111312] mb-1">
-              Key Responsibilities (Optional — one bullet per line; end subheadings with ":")
+              Key Responsibilities (Optional)
             </label>
-            <textarea
-              rows={3}
-              value={keyResponsibilities}
-              onChange={(e) => setKeyResponsibilities(e.target.value)}
-              placeholder={"Software Engineering:\nDevelop and maintain company websites, applications, and internal tools\nImplement new features based on business requirements"}
-              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs"
-            />
+            <div className="rounded-xl border border-[#DDE3EA] overflow-hidden bg-white">
+              <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 bg-[#F7F9FB] border-b border-[#DDE3EA]">
+                {[
+                  { cmd: "undo", icon: <Undo2 className="w-3.5 h-3.5" />, title: "Undo" },
+                  { cmd: "redo", icon: <Redo2 className="w-3.5 h-3.5" />, title: "Redo" },
+                  { cmd: "bold", icon: <Bold className="w-3.5 h-3.5" />, title: "Bold" },
+                  { cmd: "italic", icon: <Italic className="w-3.5 h-3.5" />, title: "Italic" },
+                  { cmd: "underline", icon: <Underline className="w-3.5 h-3.5" />, title: "Underline" },
+                  { cmd: "insertUnorderedList", icon: <List className="w-3.5 h-3.5" />, title: "Bullet List" },
+                  { cmd: "insertOrderedList", icon: <ListOrdered className="w-3.5 h-3.5" />, title: "Numbered List" },
+                  { cmd: "removeFormat", icon: <Eraser className="w-3.5 h-3.5" />, title: "Clear Formatting" },
+                ].map((btn) => (
+                  <button
+                    key={btn.cmd}
+                    type="button"
+                    title={btn.title}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      document.execCommand(btn.cmd, false);
+                      if (editorRef.current) setKeyResponsibilities(editorRef.current.innerHTML);
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-white hover:shadow-xs text-[#4B5D6B] hover:text-[#111312] transition-colors"
+                  >
+                    {btn.icon}
+                  </button>
+                ))}
+              </div>
+              <div
+                ref={editorRef}
+                contentEditable
+                onInput={(e) => setKeyResponsibilities(e.currentTarget.innerHTML)}
+                className="min-h-[100px] max-h-[220px] overflow-y-auto px-3 py-2 text-xs text-[#111312] focus:outline-none [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                data-placeholder="Type or format Key Responsibilities here..."
+              />
+            </div>
           </div>
         </form>
       </div>
