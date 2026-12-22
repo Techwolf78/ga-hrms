@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { TrendingUp, Calendar, Plus, CheckCircle2, Clock, Calculator, RotateCcw } from "lucide-react";
+import { TrendingUp, Calendar, Plus, CheckCircle2, Clock, Calculator, RotateCcw, FileText } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
-import { apiRequest } from "../../lib/apiClient";
+import { apiRequest, getAuthToken } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
@@ -112,6 +112,22 @@ export function CtcIncrementTab() {
       showError(err?.message || "Failed to save CTC increment");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleViewLetter = async (r: CtcRevisionItem) => {
+    try {
+      const base = (import.meta.env.VITE_API_URL || "http://localhost:4000/api").replace(/\/+$/, "");
+      const token = getAuthToken();
+      const res = await fetch(`${base}/appraisals/ctc-revisions/${r.id}/letter`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error("Failed to load Increment Letter PDF");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (err: any) {
+      showError(err?.message || "Failed to open Increment Letter");
     }
   };
 
@@ -266,7 +282,23 @@ export function CtcIncrementTab() {
               ) : (
                 revisions.map((r) => {
                   const emp = employees.find((e: any) => e.id === r.employeeId);
-                  const handleUndo = async (r: CtcRevisionItem) => {
+                  const handleViewLetter = async (r: CtcRevisionItem) => {
+    try {
+      const base = (import.meta.env.VITE_API_URL || "http://localhost:4000/api").replace(/\/+$/, "");
+      const token = getAuthToken();
+      const res = await fetch(`${base}/appraisals/ctc-revisions/${r.id}/letter`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error("Failed to load Increment Letter PDF");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (err: any) {
+      showError(err?.message || "Failed to open Increment Letter");
+    }
+  };
+
+  const handleUndo = async (r: CtcRevisionItem) => {
     if (!window.confirm(`Undo ${r.incrementPercent}% increment (${r.cycleName})?`)) return;
     try {
       await apiRequest(`/appraisals/ctc-revisions/${r.id}`, { method: "DELETE" });
@@ -307,15 +339,26 @@ export function CtcIncrementTab() {
                         )}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleUndo(r)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700"
-                          title="Undo Increment"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Undo
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleViewLetter(r)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#DDE3EA] bg-white hover:bg-gray-50 text-[11px] font-semibold text-[#111312]"
+                            title="View / Download Increment Letter PDF"
+                          >
+                            <FileText className="w-3 h-3" />
+                            Letter
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUndo(r)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700"
+                            title="Undo Increment"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            Undo
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
