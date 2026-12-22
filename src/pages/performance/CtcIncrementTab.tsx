@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { TrendingUp, Calendar, Plus, CheckCircle2, Clock, Calculator } from "lucide-react";
+import { TrendingUp, Calendar, Plus, CheckCircle2, Clock, Calculator, RotateCcw } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
@@ -112,6 +112,18 @@ export function CtcIncrementTab() {
       showError(err?.message || "Failed to save CTC increment");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleUndo = async (r: CtcRevisionItem) => {
+    if (!window.confirm(`Undo ${r.incrementPercent}% increment (${r.cycleName})?`)) return;
+    try {
+      await apiRequest(`/appraisals/ctc-revisions/${r.id}`, { method: "DELETE" });
+      success("CTC revision undone");
+      await loadRevisions();
+      await refreshAll?.();
+    } catch (err: any) {
+      showError(err?.message || "Failed to undo CTC revision");
     }
   };
 
@@ -237,23 +249,36 @@ export function CtcIncrementTab() {
                 <th className="py-3 px-4">Increment %</th>
                 <th className="py-3 px-4">New CTC</th>
                 <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDF1F6]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-[#697586]">Loading revisions...</td>
+                  <td colSpan={8} className="py-10 text-center text-[#697586]">Loading revisions...</td>
                 </tr>
               ) : revisions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-[#697586]">
+                  <td colSpan={8} className="py-10 text-center text-[#697586]">
                     No CTC revisions recorded yet.
                   </td>
                 </tr>
               ) : (
                 revisions.map((r) => {
                   const emp = employees.find((e: any) => e.id === r.employeeId);
-                  return (
+                  const handleUndo = async (r: CtcRevisionItem) => {
+    if (!window.confirm(`Undo ${r.incrementPercent}% increment (${r.cycleName})?`)) return;
+    try {
+      await apiRequest(`/appraisals/ctc-revisions/${r.id}`, { method: "DELETE" });
+      success("CTC revision undone");
+      await loadRevisions();
+      await refreshAll?.();
+    } catch (err: any) {
+      showError(err?.message || "Failed to undo CTC revision");
+    }
+  };
+
+  return (
                     <tr key={r.id} className="hover:bg-[#F7F9FB]">
                       <td className="py-3 px-4 font-semibold text-[#111312]">
                         {emp ? `${emp.firstName} ${emp.lastName} (${emp.employeeCode})` : r.employeeId}
@@ -280,6 +305,17 @@ export function CtcIncrementTab() {
                             Scheduled
                           </Badge>
                         )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleUndo(r)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700"
+                          title="Undo Increment"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Undo
+                        </button>
                       </td>
                     </tr>
                   );
