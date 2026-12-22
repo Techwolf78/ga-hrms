@@ -42,7 +42,7 @@ function solveGrossFromMonthlyCtc(targetCtc: number): number {
 }
 
 export function CtcIncrementTab() {
-  const { employees, refreshAll } = useHrms() as any;
+  const { employees, designations, refreshAll } = useHrms() as any;
   const { success, error: showError } = useToast();
 
   const [revisions, setRevisions] = useState<CtcRevisionItem[]>([]);
@@ -57,6 +57,7 @@ export function CtcIncrementTab() {
   const [cycleName, setCycleName] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
   const [effectiveMonth, setEffectiveMonth] = useState(defaultEffective.slice(0, 7));
   const [incrementPercent, setIncrementPercent] = useState<number>(10);
+  const [newDesignationId, setNewDesignationId] = useState("");
   const [remarks, setRemarks] = useState("");
   const [calcOpen, setCalcOpen] = useState(false);
 
@@ -101,6 +102,7 @@ export function CtcIncrementTab() {
           cycleName: formattedCycle,
           effectiveDate,
           incrementPercent: Number(incrementPercent) || 0,
+          newDesignationId: newDesignationId || undefined,
           remarks: remarks.trim() || undefined,
         }),
       });
@@ -214,7 +216,23 @@ export function CtcIncrementTab() {
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="md:col-span-1">
+            <label className="block font-semibold text-[#111312] mb-1">New Designation (Optional)</label>
+            <select
+              value={newDesignationId}
+              onChange={(e) => setNewDesignationId(e.target.value)}
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs bg-white"
+            >
+              <option value="">Keep Current Designation</option>
+              {(designations ?? []).map((d: any) => (
+                <option key={d.id} value={d.id}>
+                  {d.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-1">
             <label className="block font-semibold text-[#111312] mb-1">Remarks (Optional)</label>
             <input
               type="text"
