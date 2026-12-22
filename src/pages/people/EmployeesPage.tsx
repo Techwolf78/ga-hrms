@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
@@ -338,6 +339,12 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
   const [offerTargetEmployee, setOfferTargetEmployee] = useState<Employee | null>(null);
   const [probationTargetEmployee, setProbationTargetEmployee] = useState<Employee | null>(null);
   const [openActionRowId, setOpenActionRowId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{
+    top: number;
+    bottom: number;
+    right: number;
+    openUp: boolean;
+  } | null>(null);
 
   const handleSendSingleCredentials = (emp: Employee) => {
     setSelectedCredEmailType(emp.personalEmail ? "both" : "work");
@@ -1239,7 +1246,21 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setOpenActionRowId((prev) => (prev === emp.id ? null : emp.id));
+                                if (openActionRowId === emp.id) {
+                                  setOpenActionRowId(null);
+                                  setActionMenuPos(null);
+                                } else {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  const openUp = spaceBelow < 280;
+                                  setActionMenuPos({
+                                    top: rect.bottom + 4,
+                                    bottom: window.innerHeight - rect.top + 4,
+                                    right: Math.max(8, window.innerWidth - rect.right),
+                                    openUp,
+                                  });
+                                  setOpenActionRowId(emp.id);
+                                }
                               }}
                               className="p-1.5 rounded-lg text-[#68707D] hover:text-[#111312] hover:bg-[#F0F2F5] transition-colors"
                               title="More actions"
@@ -1247,13 +1268,27 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                               <MoreVertical className="w-4 h-4" />
                             </button>
 
-                            {openActionRowId === emp.id && (
-                              <>
-                                <div
-                                  className="fixed inset-0 z-30"
-                                  onClick={() => setOpenActionRowId(null)}
-                                />
-                                <div className="absolute right-0 mt-1 w-52 bg-white border border-[#DDE3EA] rounded-xl shadow-elevated z-40 py-1.5 text-left text-xs">
+                            {openActionRowId === emp.id &&
+                              actionMenuPos &&
+                              createPortal(
+                                <>
+                                  <div
+                                    className="fixed inset-0 z-40"
+                                    onClick={() => {
+                                      setOpenActionRowId(null);
+                                      setActionMenuPos(null);
+                                    }}
+                                  />
+                                  <div
+                                    style={{
+                                      position: "fixed",
+                                      right: actionMenuPos.right,
+                                      ...(actionMenuPos.openUp
+                                        ? { bottom: actionMenuPos.bottom }
+                                        : { top: actionMenuPos.top }),
+                                    }}
+                                    className="w-52 bg-white border border-[#DDE3EA] rounded-xl shadow-elevated z-50 py-1.5 text-left text-xs"
+                                  >
                                   <button
                                     onClick={() => {
                                       setOpenActionRowId(null);
@@ -1388,7 +1423,8 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                                     </>
                                   )}
                                 </div>
-                              </>
+                              </>,
+                              document.body
                             )}
                           </div>
                         </div>
