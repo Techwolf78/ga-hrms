@@ -408,7 +408,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                           <span className="text-[12px] font-bold text-[#1B2430] uppercase tracking-wider">
-                            ACCUMULATED EL
+                            AEL
                           </span>
                         </div>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
