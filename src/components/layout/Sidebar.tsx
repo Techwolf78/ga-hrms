@@ -23,6 +23,7 @@ import {
   UserPlus,
   Settings,
   Bell,
+  Megaphone,
   ScrollText,
   PanelLeftClose,
   PanelLeftOpen,
@@ -368,6 +369,7 @@ export function Sidebar({
           group: "Administration",
           collapsible: true,
           items: [
+            { label: "Announcements", path: "/announcements", icon: Megaphone },
             { label: "Activity Stream", path: "/admin/audit-logs", icon: ScrollText },
             {
               label: "Notifications",
@@ -458,6 +460,7 @@ export function Sidebar({
         group: "Administration",
         collapsible: true,
         items: [
+          { label: "Announcements", path: "/announcements", icon: Megaphone },
           { label: "Activity Stream", path: "/admin/audit-logs", icon: ScrollText },
           { label: "Access & Roles", path: "/admin/users-roles", icon: ShieldCheck },
           {

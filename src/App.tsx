@@ -47,6 +47,7 @@ const SelfAssessmentPage = lazy(() => import("./pages/performance/SelfAssessment
 const ManagerReviewPage = lazy(() => import("./pages/performance/ManagerReviewPage").then((m) => ({ default: m.ManagerReviewPage })));
 const SelfOnboardingPage = lazy(() => import("./pages/people/SelfOnboardingPage").then((m) => ({ default: m.SelfOnboardingPage })));
 const OnboardingSetupPage = lazy(() => import("./pages/admin/OnboardingSetupPage").then((m) => ({ default: m.OnboardingSetupPage })));
+const AnnouncementsPage = lazy(() => import("./pages/announcements/AnnouncementsPage").then((m) => ({ default: m.AnnouncementsPage })));
 
 function PageLoader() {
   return (
@@ -388,6 +389,14 @@ function MainAppContent() {
           <Route path="/notifications" element={<Navigate to="/admin/notifications" replace />} />
           <Route path="/settings" element={<Navigate to="/admin/settings" replace />} />
           <Route path="/audit-logs" element={<Navigate to="/admin/audit-logs" replace />} />
+          <Route
+            path="/announcements"
+            element={
+              <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN"]}>
+                <AnnouncementsPage />
+              </RoleRoute>
+            }
+          />
 
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

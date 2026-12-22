@@ -31,6 +31,7 @@ import {
   ArrowDown,
   FileText,
   Award,
+  MoreVertical,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { PageSkeleton } from "../../components/ui/PageSkeleton";
@@ -336,6 +337,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
   const [isSendingSingleCred, setIsSendingSingleCred] = useState(false);
   const [offerTargetEmployee, setOfferTargetEmployee] = useState<Employee | null>(null);
   const [probationTargetEmployee, setProbationTargetEmployee] = useState<Employee | null>(null);
+  const [openActionRowId, setOpenActionRowId] = useState<string | null>(null);
 
   const handleSendSingleCredentials = (emp: Employee) => {
     setSelectedCredEmailType(emp.personalEmail ? "both" : "work");
@@ -1170,122 +1172,225 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                         className="py-3 px-4 text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center justify-end gap-1">
-                          {/* 1. View Profile (All Roles) */}
-                          <button
-                            onClick={() => navigate(`/people/employees/${emp.id}`)}
-                            className="p-1.5 rounded-lg text-[#68707D] hover:text-[#1B2430] hover:bg-[#F0F4F8] transition-colors"
-                            title="View Employee Profile"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-
-                          {/* 2. Employee Role: Mail action */}
-                          {isEmployee && (
-                            <a
-                              href={`mailto:${emp.email}`}
-                              className="p-1.5 rounded-lg text-[#111312] hover:text-[#3F6212] hover:bg-[#ECFCCB] transition-colors"
-                              title={`Email ${emp.firstName}`}
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Primary Next-Step Action (clear label for non-tech HR) */}
+                          {(isSuperAdmin || isHrAdmin) && !emp.onboardingCompleted ? (
+                            emp.offerStatus === "ACCEPTED" ? (
+                              (() => {
+                                const dossier = getCandidateDossier(emp.id);
+                                const isDossierSubmitted =
+                                  dossier?.status === "SUBMITTED" || dossier?.status === "RESUBMITTED";
+                                return isDossierSubmitted ? (
+                                  <button
+                                    onClick={() => setReviewingEmployee(emp)}
+                                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#188038] text-white hover:bg-[#136c30] transition-colors whitespace-nowrap"
+                                  >
+                                    Review Docs
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleSendSingleCredentials(emp)}
+                                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1F8476] text-white hover:bg-[#196d61] transition-colors whitespace-nowrap"
+                                  >
+                                    Send Invite
+                                  </button>
+                                );
+                              })()
+                            ) : emp.offerStatus === "SENT" ? (
+                              <button
+                                onClick={() => setOfferTargetEmployee(emp)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition-colors whitespace-nowrap"
+                              >
+                                Resend Offer
+                              </button>
+                            ) : emp.offerStatus === "REJECTED" ? (
+                              <button
+                                onClick={() => setOfferTargetEmployee(emp)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FCE8E6] text-[#C62828] border border-[#FECDD3] hover:bg-[#FBD5D5] transition-colors whitespace-nowrap"
+                              >
+                                Revise Offer
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => setOfferTargetEmployee(emp)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+                              >
+                                Send Offer
+                              </button>
+                            )
+                          ) : (isSuperAdmin || isHrAdmin) && emp.status === "PROBATION" && emp.onboardingCompleted ? (
+                            <button
+                              onClick={() => setProbationTargetEmployee(emp)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#ECFCCB] text-[#3F6212] border border-[#BEF264] hover:bg-[#D9F99D] transition-colors whitespace-nowrap"
                             >
-                              <Mail className="w-4 h-4" />
-                            </a>
+                              Confirm Probation
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => navigate(`/people/employees/${emp.id}`)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#F7F9FB] text-[#1B2430] border border-[#DDE3EA] hover:bg-[#EEF2F6] transition-colors whitespace-nowrap"
+                            >
+                              View
+                            </button>
                           )}
 
-                          {/* 3. Manager & Admin Actions: Jump to attendance & leaves */}
-                          {!isEmployee && (
-                            <>
-                              <button
-                                onClick={() => navigate(`/time/attendance?emp=${emp.id}`)}
-                                className="p-1.5 rounded-lg text-[#68707D] hover:text-[#188038] hover:bg-[#E6F4EA] transition-colors"
-                                title="View Attendance"
-                              >
-                                <Clock className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => navigate(`/leave/requests?emp=${emp.id}`)}
-                                className="p-1.5 rounded-lg text-[#68707D] hover:text-[#111312] hover:bg-[#ECFCCB] transition-colors"
-                                title="View Leaves"
-                              >
-                                <CalendarCheck2 className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
+                          {/* More Actions Dropdown with clear text labels */}
+                          <div className="relative">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenActionRowId((prev) => (prev === emp.id ? null : emp.id));
+                              }}
+                              className="p-1.5 rounded-lg text-[#68707D] hover:text-[#111312] hover:bg-[#F0F2F5] transition-colors"
+                              title="More actions"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
 
-                          {/* 4. Super Admin & HR Admin Exclusive Controls */}
-                          {(isSuperAdmin || isHrAdmin) && (
-                            <>
-                              <button
-                                onClick={() => setReviewingEmployee(emp)}
-                                className="p-1.5 rounded-lg text-[#111312] hover:text-[#3F6212] hover:bg-[#ECFCCB] transition-colors"
-                                title="Inspect Candidate Onboarding Dossier"
-                              >
-                                <FileCheck className="w-4 h-4" />
-                              </button>
+                            {openActionRowId === emp.id && (
+                              <>
+                                <div
+                                  className="fixed inset-0 z-30"
+                                  onClick={() => setOpenActionRowId(null)}
+                                />
+                                <div className="absolute right-0 mt-1 w-52 bg-white border border-[#DDE3EA] rounded-xl shadow-elevated z-40 py-1.5 text-left text-xs">
+                                  <button
+                                    onClick={() => {
+                                      setOpenActionRowId(null);
+                                      navigate(`/people/employees/${emp.id}`);
+                                    }}
+                                    className="w-full px-3 py-2 flex items-center gap-2 text-[#1B2430] hover:bg-[#F7F9FB]"
+                                  >
+                                    <Eye className="w-3.5 h-3.5 text-[#68707D]" />
+                                    View Profile
+                                  </button>
 
-                              {docStat.isPending && (
-                                <button
-                                  onClick={() => handleApproveOnboarding(emp)}
-                                  className="p-1.5 rounded-lg text-[#188038] hover:text-[#136c30] hover:bg-[#E6F4EA] transition-colors"
-                                  title="Approve Onboarding & Activate Employee"
-                                >
-                                  <UserCheck className="w-4 h-4" />
-                                </button>
-                              )}
+                                  {emp.email && (
+                                    <a
+                                      href={`mailto:${emp.email}`}
+                                      onClick={() => setOpenActionRowId(null)}
+                                      className="w-full px-3 py-2 flex items-center gap-2 text-[#1B2430] hover:bg-[#F7F9FB]"
+                                    >
+                                      <Mail className="w-3.5 h-3.5 text-[#68707D]" />
+                                      Email Employee
+                                    </a>
+                                  )}
 
-                              {!emp.onboardingCompleted && (
-                                <button
-                                  onClick={() => setOfferTargetEmployee(emp)}
-                                  className="p-1.5 rounded-lg text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors"
-                                  title={
-                                    emp.offerStatus === "ACCEPTED"
-                                      ? "Offer Accepted (View / Resend Offer)"
-                                      : emp.offerStatus === "SENT"
-                                      ? "Resend Offer Letter"
-                                      : emp.offerStatus === "REJECTED"
-                                      ? "Offer Rejected (Revise & Resend)"
-                                      : "Send Offer Letter"
-                                  }
-                                >
-                                  <FileText className="w-4 h-4" />
-                                </button>
-                              )}
+                                  {!isEmployee && (
+                                    <>
+                                      <button
+                                        onClick={() => {
+                                          setOpenActionRowId(null);
+                                          navigate(`/time/attendance?emp=${emp.id}`);
+                                        }}
+                                        className="w-full px-3 py-2 flex items-center gap-2 text-[#1B2430] hover:bg-[#F7F9FB]"
+                                      >
+                                        <Clock className="w-3.5 h-3.5 text-[#68707D]" />
+                                        View Attendance
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setOpenActionRowId(null);
+                                          navigate(`/leave/requests?emp=${emp.id}`);
+                                        }}
+                                        className="w-full px-3 py-2 flex items-center gap-2 text-[#1B2430] hover:bg-[#F7F9FB]"
+                                      >
+                                        <CalendarCheck2 className="w-3.5 h-3.5 text-[#68707D]" />
+                                        View Leaves
+                                      </button>
+                                    </>
+                                  )}
 
-                              {emp.status === "PROBATION" && emp.onboardingCompleted && (
-                                <button
-                                  onClick={() => setProbationTargetEmployee(emp)}
-                                  className="p-1.5 rounded-lg text-[#65A30D] hover:bg-[#ECFCCB] transition-colors"
-                                  title="Generate Probation Completion Letter"
-                                >
-                                  <Award className="w-4 h-4" />
-                                </button>
-                              )}
+                                  {(isSuperAdmin || isHrAdmin) && (
+                                    <>
+                                      <div className="my-1 border-t border-[#EAEEF2]" />
+                                      <button
+                                        onClick={() => {
+                                          setOpenActionRowId(null);
+                                          setReviewingEmployee(emp);
+                                        }}
+                                        className="w-full px-3 py-2 flex items-center gap-2 text-[#1B2430] hover:bg-[#F7F9FB]"
+                                      >
+                                        <FileCheck className="w-3.5 h-3.5 text-[#68707D]" />
+                                        Onboarding Dossier
+                                      </button>
 
-                              <button
-                                onClick={() => handleSendSingleCredentials(emp)}
-                                disabled={!emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"}
-                                className={`p-1.5 rounded-lg transition-colors ${
-                                  !emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"
-                                    ? "text-[#9CA3AF] cursor-not-allowed opacity-50"
-                                    : "text-[#111312] hover:text-[#3F6212] hover:bg-[#ECFCCB]"
-                                }`}
-                                title={
-                                  !emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"
-                                    ? "Available after candidate accepts offer"
-                                    : "Send Portal Credentials"
-                                }
-                              >
-                                <Send className="w-4 h-4" />
-                              </button>
+                                      {docStat.isPending && (
+                                        <button
+                                          onClick={() => {
+                                            setOpenActionRowId(null);
+                                            handleApproveOnboarding(emp);
+                                          }}
+                                          className="w-full px-3 py-2 flex items-center gap-2 text-[#188038] hover:bg-[#E6F4EA] font-medium"
+                                        >
+                                          <UserCheck className="w-3.5 h-3.5" />
+                                          Approve Onboarding
+                                        </button>
+                                      )}
 
-                              <button
-                                onClick={() => setEmployeeToDelete(emp)}
-                                className="p-1.5 rounded-lg text-[#68707D] hover:text-[#C62828] hover:bg-[#FCE8E6] transition-colors"
-                                title="Delete Employee"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
+                                      {!emp.onboardingCompleted && (
+                                        <button
+                                          onClick={() => {
+                                            setOpenActionRowId(null);
+                                            setOfferTargetEmployee(emp);
+                                          }}
+                                          className="w-full px-3 py-2 flex items-center gap-2 text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                                        >
+                                          <FileText className="w-3.5 h-3.5" />
+                                          {emp.offerStatus === "ACCEPTED"
+                                            ? "View / Resend Offer"
+                                            : emp.offerStatus === "SENT"
+                                            ? "Resend Offer Letter"
+                                            : "Send Offer Letter"}
+                                        </button>
+                                      )}
+
+                                      {emp.status === "PROBATION" && emp.onboardingCompleted && (
+                                        <button
+                                          onClick={() => {
+                                            setOpenActionRowId(null);
+                                            setProbationTargetEmployee(emp);
+                                          }}
+                                          className="w-full px-3 py-2 flex items-center gap-2 text-[#3F6212] hover:bg-[#ECFCCB]"
+                                        >
+                                          <Award className="w-3.5 h-3.5" />
+                                          Probation Letter
+                                        </button>
+                                      )}
+
+                                      <button
+                                        onClick={() => {
+                                          setOpenActionRowId(null);
+                                          handleSendSingleCredentials(emp);
+                                        }}
+                                        disabled={!emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"}
+                                        className={`w-full px-3 py-2 flex items-center gap-2 ${
+                                          !emp.onboardingCompleted && emp.offerStatus !== "ACCEPTED"
+                                            ? "text-[#9CA3AF] cursor-not-allowed"
+                                            : "text-[#1B2430] hover:bg-[#F7F9FB]"
+                                        }`}
+                                      >
+                                        <Send className="w-3.5 h-3.5" />
+                                        Send Portal Credentials
+                                      </button>
+
+                                      <div className="my-1 border-t border-[#EAEEF2]" />
+                                      <button
+                                        onClick={() => {
+                                          setOpenActionRowId(null);
+                                          setEmployeeToDelete(emp);
+                                        }}
+                                        className="w-full px-3 py-2 flex items-center gap-2 text-[#C62828] hover:bg-[#FCE8E6]"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        Delete Employee
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </td>
                     </tr>
