@@ -25,23 +25,34 @@ export function LeavePoliciesPage() {
   const [editingPolicy, setEditingPolicy] = useState<LeaveType | null>(null);
 
   const [annualQuota, setAnnualQuota] = useState(12);
-  const [monthlyAccrual, setMonthlyAccrual] = useState(1.0);
+  const [accrualDays, setAccrualDays] = useState(30);
   const [carryForwardMax, setCarryForwardMax] = useState(0);
 
   const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
 
+  const toAccrualDays = (policy: LeaveType) => {
+    if (policy.accrualDays !== undefined && policy.accrualDays !== null) {
+      return policy.accrualDays;
+    }
+    if (policy.annualQuota <= 0 || policy.monthlyAccrual <= 0) return 0;
+    return Math.round(360 / policy.annualQuota);
+  };
+
   const handleOpenEdit = (policy: LeaveType) => {
     setEditingPolicy(policy);
     setAnnualQuota(policy.annualQuota);
-    setMonthlyAccrual(policy.monthlyAccrual);
+    setAccrualDays(toAccrualDays(policy));
     setCarryForwardMax(policy.carryForwardMax);
   };
 
   const handleSave = () => {
     if (!editingPolicy) return;
+    const days = Number(accrualDays);
+    const monthlyAccrual = days > 0 ? Number((30 / days).toFixed(2)) : 0;
     updateLeavePolicy(editingPolicy.id, {
       annualQuota: Number(annualQuota),
-      monthlyAccrual: Number(monthlyAccrual),
+      monthlyAccrual,
+      accrualDays: days,
       carryForwardMax: Number(carryForwardMax),
     });
     setEditingPolicy(null);
@@ -50,11 +61,11 @@ export function LeavePoliciesPage() {
   const handleApply2027Policy = () => {
     leaveTypes.forEach((lt) => {
       if (lt.code === "CL") {
-        updateLeavePolicy(lt.id, { annualQuota: 8, monthlyAccrual: 0.67, carryForwardMax: 0 });
+        updateLeavePolicy(lt.id, { annualQuota: 8, monthlyAccrual: 0.67, accrualDays: 45, carryForwardMax: 0 });
       } else if (lt.code === "EL") {
-        updateLeavePolicy(lt.id, { annualQuota: 12, monthlyAccrual: 1, carryForwardMax: 9 });
+        updateLeavePolicy(lt.id, { annualQuota: 12, monthlyAccrual: 1, accrualDays: 30, carryForwardMax: 9 });
       } else if (lt.code === "SL") {
-        updateLeavePolicy(lt.id, { annualQuota: 8, monthlyAccrual: 0.67, carryForwardMax: 0 });
+        updateLeavePolicy(lt.id, { annualQuota: 8, monthlyAccrual: 0.67, accrualDays: 45, carryForwardMax: 0 });
       }
     });
   };
@@ -89,7 +100,7 @@ export function LeavePoliciesPage() {
             Leave Policies &amp; Accrual Rules
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
-            Configurable statutory annual quotas, monthly accrual schedules, and year-end carry-forward limits.
+            Configurable statutory annual quotas, day-based accrual schedules, and year-end carry-forward limits.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -157,9 +168,11 @@ export function LeavePoliciesPage() {
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-[#697586]">Monthly Accrual:</span>
+                  <span className="text-[#697586]">Accrual Rate:</span>
                   <span className="font-semibold text-[#1B2430]">
-                    +{policy.monthlyAccrual} / month
+                    {toAccrualDays(policy) > 0
+                      ? `1 leave / ${toAccrualDays(policy)} days`
+                      : "No accrual"}
                   </span>
                 </div>
 
@@ -210,7 +223,7 @@ export function LeavePoliciesPage() {
         isOpen={!!editingPolicy}
         onClose={() => setEditingPolicy(null)}
         title={`Configure ${editingPolicy?.name} (${editingPolicy?.code})`}
-        description="Modify annual quotas, monthly accrual rates, and year-end carry forward caps."
+        description="Modify annual quotas, day-based accrual rates, and year-end carry forward caps."
       >
         <div className="space-y-4">
           <Input
@@ -223,11 +236,11 @@ export function LeavePoliciesPage() {
           />
 
           <Input
-            label="Monthly Accrual Rate (Days / Month)"
+            label="Accrual Interval (Days per 1 Leave)"
             type="number"
-            step="0.1"
-            value={monthlyAccrual}
-            onChange={(e) => setMonthlyAccrual(Number(e.target.value))}
+            step="1"
+            value={accrualDays}
+            onChange={(e) => setAccrualDays(Number(e.target.value))}
             min={0}
             required
           />

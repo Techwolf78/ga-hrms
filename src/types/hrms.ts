@@ -294,6 +294,7 @@ export interface LeaveType {
   name: string;
   annualQuota: number;
   monthlyAccrual: number;
+  accrualDays?: number | null;
   carryForwardMax: number;
   isEncashable: boolean;
   isPaid: boolean;
