@@ -58,6 +58,7 @@ export function CtcIncrementTab() {
   const [effectiveMonth, setEffectiveMonth] = useState(defaultEffective.slice(0, 7));
   const [incrementPercent, setIncrementPercent] = useState<number>(10);
   const [newDesignationId, setNewDesignationId] = useState("");
+  const [keyResponsibilities, setKeyResponsibilities] = useState("");
   const [remarks, setRemarks] = useState("");
   const [calcOpen, setCalcOpen] = useState(false);
 
@@ -103,11 +104,13 @@ export function CtcIncrementTab() {
           effectiveDate,
           incrementPercent: Number(incrementPercent) || 0,
           newDesignationId: newDesignationId || undefined,
+          keyResponsibilities: keyResponsibilities.trim() || undefined,
           remarks: remarks.trim() || undefined,
         }),
       });
       success(`CTC increment saved (effective ${effectiveDate})`);
       setRemarks("");
+      setKeyResponsibilities("");
       await loadRevisions();
       await refreshAll?.();
     } catch (err: any) {
@@ -270,6 +273,18 @@ export function CtcIncrementTab() {
               <Plus className="w-4 h-4" />
               {saving ? "Saving..." : "Apply Increment"}
             </Button>
+          </div>
+          <div className="md:col-span-5">
+            <label className="block font-semibold text-[#111312] mb-1">
+              Key Responsibilities (Optional — one bullet per line; end subheadings with ":")
+            </label>
+            <textarea
+              rows={3}
+              value={keyResponsibilities}
+              onChange={(e) => setKeyResponsibilities(e.target.value)}
+              placeholder={"Software Engineering:\nDevelop and maintain company websites, applications, and internal tools\nImplement new features based on business requirements"}
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs"
+            />
           </div>
         </form>
       </div>
