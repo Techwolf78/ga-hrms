@@ -143,6 +143,13 @@ export function CtcIncrementTab() {
     }
   };
 
+  const latestByEmployee = Object.values(
+    revisions.reduce<Record<string, CtcRevisionItem>>((acc, r) => {
+      if (!acc[r.employeeId]) acc[r.employeeId] = r;
+      return acc;
+    }, {})
+  );
+
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-[#DDE3EA] p-4 sm:p-5 shadow-[0_2px_16px_rgba(3,45,66,0.03)]">
@@ -252,7 +259,7 @@ export function CtcIncrementTab() {
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#EDF1F6] flex items-center justify-between">
           <h3 className="text-sm font-bold text-[#111312]">CTC Revision History</h3>
-          <span className="text-xs text-[#697586]">{revisions.length} record(s)</span>
+          <span className="text-xs text-[#697586]">{latestByEmployee.length} employee(s)</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -273,14 +280,14 @@ export function CtcIncrementTab() {
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-[#697586]">Loading revisions...</td>
                 </tr>
-              ) : revisions.length === 0 ? (
+              ) : latestByEmployee.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-[#697586]">
                     No CTC revisions recorded yet.
                   </td>
                 </tr>
               ) : (
-                revisions.map((r) => {
+                latestByEmployee.map((r) => {
                   const emp = employees.find((e: any) => e.id === r.employeeId);
                   const handleViewLetter = async (r: CtcRevisionItem) => {
     try {
@@ -309,6 +316,13 @@ export function CtcIncrementTab() {
       showError(err?.message || "Failed to undo CTC revision");
     }
   };
+
+  const latestByEmployee = Object.values(
+    revisions.reduce<Record<string, CtcRevisionItem>>((acc, r) => {
+      if (!acc[r.employeeId]) acc[r.employeeId] = r;
+      return acc;
+    }, {})
+  );
 
   return (
                     <tr key={r.id} className="hover:bg-[#F7F9FB]">
