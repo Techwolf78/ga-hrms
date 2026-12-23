@@ -67,6 +67,9 @@ export interface CtcCalculatorModalProps {
     bonusFrequency: BonusFrequency;
     bonusAnnual: number;
     bonusMonthlyEquivalent: number;
+    joiningBonusAmount?: number;
+    joiningBonusFrequency?: BonusFrequency;
+    joiningBonusAnnual?: number;
     totalCtcWithBonus: number;
     employerPfMonthly?: number;
     employerEsiMonthly?: number;
@@ -190,10 +193,15 @@ export function CtcCalculatorModal({
     }
   };
 
-  // Performance Bonus state (Monthly, Quarterly, Half Yearly, Yearly) - OFF by default
+  // Joining Bonus state (Monthly, Quarterly, Half Yearly, Yearly) - OFF by default
   const [includeBonus, setIncludeBonus] = useState<boolean>(initialIncludeBonus || (Boolean(initialBonusAmount) && initialBonusAmount > 0));
   const [bonusFrequency, setBonusFrequency] = useState<BonusFrequency>(initialBonusFrequency || "YEARLY");
   const [bonusAmount, setBonusAmount] = useState<number>(initialBonusAmount || 0);
+
+  // PLI (Performance Linked Incentive) state - same rules, OFF by default
+  const [includePli, setIncludePli] = useState<boolean>(false);
+  const [pliFrequency, setPliFrequency] = useState<BonusFrequency>("YEARLY");
+  const [pliAmount, setPliAmount] = useState<number>(0);
 
   // Accordion open/close state
   const [isEarningsOpen, setIsEarningsOpen] = useState(true);
@@ -247,9 +255,14 @@ export function CtcCalculatorModal({
     type: "PERCENT" | "FIXED",
     defaultValue: number
   ) => {
-    if (name.toLowerCase().includes("performance bonus")) {
+    if (name.toLowerCase().includes("joining bonus") || name.toLowerCase().includes("performance bonus")) {
       setIncludeBonus(true);
       if (bonusAmount <= 0) setBonusAmount(25000);
+      return;
+    }
+    if (name.toLowerCase().includes("pli")) {
+      setIncludePli(true);
+      if (pliAmount <= 0) setPliAmount(25000);
       return;
     }
     const existing = components.find((c) => c.name === name);
@@ -328,6 +341,54 @@ export function CtcCalculatorModal({
       }
     }
   }, [includeBonus, bonusFrequency, bonusAmount]);
+
+  // PLI (Performance Linked Incentive) Calculations based on user selected frequency
+  const pliMetrics = useMemo(() => {
+    if (!includePli || pliAmount <= 0) {
+      return {
+        annualPli: 0,
+        monthlyPliEquivalent: 0,
+        frequencyLabel: "Yearly",
+        displayLabel: "₹0 / year",
+      };
+    }
+    switch (pliFrequency) {
+      case "MONTHLY": {
+        const annualPli = pliAmount * 12;
+        return {
+          annualPli,
+          monthlyPliEquivalent: pliAmount,
+          frequencyLabel: "Monthly",
+          displayLabel: `₹${pliAmount.toLocaleString("en-IN")} / month`,
+        };
+      }
+      case "QUARTERLY": {
+        const annualPli = pliAmount * 4;
+        return {
+          annualPli,
+          monthlyPliEquivalent: Math.round(annualPli / 12),
+          frequencyLabel: "Quarterly",
+          displayLabel: `₹${pliAmount.toLocaleString("en-IN")} / quarter`,
+        };
+      }
+      case "HALF_YEARLY": {
+        const annualPli = pliAmount * 2;
+        return {
+          annualPli,
+          monthlyPliEquivalent: Math.round(annualPli / 12),
+          frequencyLabel: "Half Yearly",
+          displayLabel: `₹${pliAmount.toLocaleString("en-IN")} / half-year`,
+        };
+      }
+      default:
+        return {
+          annualPli: pliAmount,
+          monthlyPliEquivalent: Math.round(pliAmount / 12),
+          frequencyLabel: "Yearly",
+          displayLabel: `₹${pliAmount.toLocaleString("en-IN")} / year`,
+        };
+    }
+  }, [includePli, pliFrequency, pliAmount]);
 
   // Main Indian Payroll & CTC Calculations Engine
   const calculations = useMemo(() => {
@@ -459,9 +520,9 @@ export function CtcCalculatorModal({
     const totalEmployerMonthly = employerPfMonthly + employerEsiMonthly;
     const totalEmployerAnnual = employerPfAnnual + employerEsiAnnual;
 
-    // 6. Total Cost to Company (CTC) = Gross + Employer Contributions + Bonus
-    const bonusMonthly = bonusMetrics.monthlyBonusEquivalent;
-    const bonusAnnual = bonusMetrics.annualBonus;
+    // 6. Total Cost to Company (CTC) = Gross + Employer Contributions + Joining Bonus + PLI
+    const bonusMonthly = bonusMetrics.monthlyBonusEquivalent + pliMetrics.monthlyPliEquivalent;
+    const bonusAnnual = bonusMetrics.annualBonus + pliMetrics.annualPli;
     const totalCtcMonthly = totalGrossMonthly + totalEmployerMonthly + bonusMonthly;
     const totalCtcAnnual = totalGrossAnnual + totalEmployerAnnual + bonusAnnual;
 
@@ -561,7 +622,7 @@ export function CtcCalculatorModal({
       basicRatio,
       isCodeOnWagesCompliant,
     };
-  }, [monthlyGross, components, isPfChecked, isEsiChecked, bonusMetrics]);
+  }, [monthlyGross, components, isPfChecked, isEsiChecked, bonusMetrics, pliMetrics]);
 
   const handleApply = () => {
     if (onApply) {
@@ -575,10 +636,13 @@ export function CtcCalculatorModal({
         esiMonthly: calculations.employeeEsiMonthly,
         ptMonthly: calculations.ptMonthly,
         netInHand: calculations.netInHandMonthly,
-        bonusAmount: includeBonus ? bonusAmount : 0,
-        bonusFrequency,
-        bonusAnnual: bonusMetrics.annualBonus,
-        bonusMonthlyEquivalent: bonusMetrics.monthlyBonusEquivalent,
+        bonusAmount: includePli ? pliAmount : 0,
+        bonusFrequency: pliFrequency,
+        bonusAnnual: pliMetrics.annualPli,
+        bonusMonthlyEquivalent: pliMetrics.monthlyPliEquivalent,
+        joiningBonusAmount: includeBonus ? bonusAmount : 0,
+        joiningBonusFrequency: bonusFrequency,
+        joiningBonusAnnual: bonusMetrics.annualBonus,
         totalCtcWithBonus: calculations.totalCtcAnnual,
         employerPfMonthly: calculations.employerPfMonthly,
         employerEsiMonthly: calculations.employerEsiMonthly,
@@ -768,7 +832,7 @@ export function CtcCalculatorModal({
                   </div>
                   <div className="flex items-center justify-between py-1 px-1.5 hover:bg-gray-50 rounded">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-gray-700">Performance Bonus</span>
+                      <span className="text-gray-700">Joining Bonus</span>
                       {includeBonus && (
                         <span className="text-[9px] font-semibold text-gray-800 bg-gray-100 px-1 rounded border border-gray-200">
                           Active
@@ -784,7 +848,31 @@ export function CtcCalculatorModal({
                           if (bonusAmount <= 0) setBonusAmount(25000);
                         }}
                         className="p-1 rounded text-gray-500 hover:text-gray-950 hover:bg-gray-100 transition-colors"
-                        title="Add Performance Bonus"
+                        title="Add Joining Bonus"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between py-1 px-1.5 hover:bg-gray-50 rounded">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-gray-700">PLI (Performance Linked Incentive)</span>
+                      {includePli && (
+                        <span className="text-[9px] font-semibold text-gray-800 bg-gray-100 px-1 rounded border border-gray-200">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    {includePli ? (
+                      <span className="text-[10px] text-gray-500 font-medium px-1">Active</span>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setIncludePli(true);
+                          if (pliAmount <= 0) setPliAmount(25000);
+                        }}
+                        className="p-1 rounded text-gray-500 hover:text-gray-950 hover:bg-gray-100 transition-colors"
+                        title="Add PLI (Performance Linked Incentive)"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -1127,12 +1215,12 @@ export function CtcCalculatorModal({
                     <td className="border-b border-gray-100"></td>
                   </tr>
 
-                  {/* Optional Performance Bonus */}
+                  {/* Optional Joining Bonus */}
                   {includeBonus && (
                     <tr className="border-b border-gray-100 hover:bg-gray-50/60 transition-colors">
                       <td className="py-1.5 px-3 border-b border-gray-100">
                         <div className="font-semibold text-gray-950 text-xs flex items-center gap-2">
-                          <span>Performance Bonus (Variable)</span>
+                          <span>Joining Bonus</span>
                           <select
                             value={bonusFrequency}
                             onChange={(e) => setBonusFrequency(e.target.value as BonusFrequency)}
@@ -1176,7 +1264,64 @@ export function CtcCalculatorModal({
                             setBonusAmount(0);
                           }}
                           className="text-gray-400 hover:text-gray-950 p-1 rounded-md hover:bg-gray-100 transition-colors"
-                          title="Remove Performance Bonus"
+                          title="Remove Joining Bonus"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+
+                  {/* Optional PLI (Performance Linked Incentive) */}
+                  {includePli && (
+                    <tr className="border-b border-gray-100 hover:bg-gray-50/60 transition-colors">
+                      <td className="py-1.5 px-3 border-b border-gray-100">
+                        <div className="font-semibold text-gray-950 text-xs flex items-center gap-2">
+                          <span>PLI (Performance Linked Incentive)</span>
+                          <select
+                            value={pliFrequency}
+                            onChange={(e) => setPliFrequency(e.target.value as BonusFrequency)}
+                            className="text-[10px] font-bold text-gray-800 bg-gray-50 hover:bg-gray-100 border border-gray-300 rounded px-1.5 py-0.5 focus:outline-none cursor-pointer"
+                          >
+                            <option value="MONTHLY">Monthly</option>
+                            <option value="QUARTERLY">Quarterly</option>
+                            <option value="HALF_YEARLY">Half Yearly</option>
+                            <option value="YEARLY">Yearly</option>
+                          </select>
+                        </div>
+                        <p className="text-[10px] text-gray-500 mt-0.5">{pliMetrics.displayLabel}</p>
+                      </td>
+                      <td className="py-1.5 px-3 border-b border-gray-100">
+                        <div className="relative flex items-center">
+                          <span className="absolute left-2.5 text-xs font-bold text-gray-500">₹</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={pliAmount === 0 ? "" : pliAmount}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+                              setPliAmount(raw === "" ? 0 : Number(raw));
+                            }}
+                            onFocus={(e) => e.target.select()}
+                            placeholder="0"
+                            className="w-24 pl-6 pr-2 py-1 text-xs font-semibold text-gray-950 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-gray-950 focus:ring-1 focus:ring-gray-950 font-mono shadow-2xs"
+                          />
+                        </div>
+                      </td>
+                      <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
+                        +{formatINR(pliMetrics.monthlyPliEquivalent)}
+                      </td>
+                      <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
+                        +{formatINR(pliMetrics.annualPli)}
+                      </td>
+                      <td className="py-1.5 px-2 text-center border-b border-gray-100">
+                        <button
+                          onClick={() => {
+                            setIncludePli(false);
+                            setPliAmount(0);
+                          }}
+                          className="text-gray-400 hover:text-gray-950 p-1 rounded-md hover:bg-gray-100 transition-colors"
+                          title="Remove PLI"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1457,6 +1602,9 @@ export function CtcCalculatorModal({
                 setIncludeBonus(false);
                 setBonusFrequency("YEARLY");
                 setBonusAmount(0);
+                setIncludePli(false);
+                setPliFrequency("YEARLY");
+                setPliAmount(0);
                 setComponents([
                   { id: "basic", name: "Basic", type: "PERCENT", value: 50, category: "EARNING", isDeletable: false },
                   { id: "hra", name: "HRA", type: "PERCENT", value: 30, category: "EARNING", isDeletable: true },
