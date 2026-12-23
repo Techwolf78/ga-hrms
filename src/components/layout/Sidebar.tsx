@@ -199,7 +199,7 @@ export function Sidebar({
           group: "Finance & Claims",
           collapsible: true,
           items: [
-            { label: "My Payslips (Coming Soon)", path: "#", icon: FileSpreadsheet },
+            { label: "My Payslips", path: "/payroll/payslips", icon: FileSpreadsheet },
           ],
         },
         {
@@ -267,7 +267,7 @@ export function Sidebar({
           group: "Compensation & Reviews",
           collapsible: true,
           items: [
-            { label: "Team & My Payslips (Coming Soon)", path: "#", icon: FileSpreadsheet },
+            { label: "Team & My Payslips", path: "/payroll/payslips", icon: FileSpreadsheet },
             { label: "Team OKRs & Reviews", path: "/performance", icon: Target },
             { label: "Team Assets", path: "/assets", icon: Laptop },
           ],
