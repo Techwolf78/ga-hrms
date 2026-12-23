@@ -135,6 +135,7 @@ export function CtcIncrementTab() {
   const editorRef = useRef<HTMLDivElement>(null);
   const [remarks, setRemarks] = useState("");
   const [calcOpen, setCalcOpen] = useState(false);
+  const [mailPreviewRev, setMailPreviewRev] = useState<CtcRevisionItem | null>(null);
 
   const loadRevisions = async () => {
     setLoading(true);
@@ -551,9 +552,9 @@ export function CtcIncrementTab() {
                           <button
                             type="button"
                             disabled={sendingMailId === r.id}
-                            onClick={() => handleSendMail(r)}
+                            onClick={() => setMailPreviewRev(r)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[11px] font-semibold text-sky-700 disabled:opacity-50"
-                            title="Send Increment Letter via Email"
+                            title="Preview & Send Increment Letter via Email"
                           >
                             <Mail className="w-3 h-3" />
                             {sendingMailId === r.id ? "Sending..." : "Send Mail"}
@@ -582,6 +583,126 @@ export function CtcIncrementTab() {
         onClose={() => setCalcOpen(false)}
         initialGross={solveGrossFromMonthlyCtc(previewNewMonthly)}
       />
+
+      {/* Email Preview Modal */}
+      {mailPreviewRev && (() => {
+        const emp = employees.find((e: any) => e.id === mailPreviewRev.employeeId);
+        const empName = emp ? `${emp.firstName} ${emp.lastName}` : "Employee";
+        const empEmail = emp?.email || "—";
+        const pdfName = `Increment_Letter_${emp?.employeeCode || mailPreviewRev.employeeId}_${mailPreviewRev.cycleName.replace(/\s+/g, "_")}.pdf`;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px] p-4"
+            onClick={() => setMailPreviewRev(null)}
+          >
+            <div
+              className="w-full max-w-xl bg-white rounded-2xl border border-[#DDE3EA] shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-3.5 bg-[#F7F9FB] border-b border-[#DDE3EA] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-sky-700" />
+                  <h3 className="text-sm font-bold text-[#111312]">
+                    Email Preview — Increment Letter
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMailPreviewRev(null)}
+                  className="text-xs font-semibold text-[#697586] hover:text-[#111312] px-2 py-1 rounded-lg hover:bg-white"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3 text-xs">
+                <div className="space-y-1.5 bg-[#F7F9FB] rounded-xl p-3 border border-[#DDE3EA]">
+                  <div className="flex gap-2">
+                    <span className="font-semibold text-[#697586] w-16 shrink-0">To:</span>
+                    <span className="text-[#111312] font-medium">{empName} &lt;{empEmail}&gt;</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="font-semibold text-[#697586] w-16 shrink-0">Subject:</span>
+                    <span className="text-[#111312] font-semibold">
+                      Increment &amp; CTC Revision Letter — {mailPreviewRev.cycleName}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#DDE3EA] p-4 space-y-3 text-[#1B2430] leading-relaxed">
+                  <p>Dear <strong>{empName}</strong>,</p>
+                  <p>
+                    Congratulations! We are pleased to inform you that your compensation has been
+                    revised as part of the <strong>{mailPreviewRev.cycleName}</strong> review cycle,
+                    effective <strong>{mailPreviewRev.effectiveDate}</strong>.
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 bg-[#F7F9FB] rounded-lg p-2.5 border border-[#EAEEF2] text-center">
+                    <div>
+                      <span className="block text-[10px] text-[#697586]">Previous CTC</span>
+                      <span className="font-mono font-semibold">{formatINR(mailPreviewRev.previousMonthlyCtc)}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-[#697586]">Increment</span>
+                      <span className="font-mono font-semibold text-emerald-700">+{mailPreviewRev.incrementPercent}%</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-[#697586]">New CTC</span>
+                      <span className="font-mono font-bold text-[#111312]">{formatINR(mailPreviewRev.newMonthlyCtc)}</span>
+                    </div>
+                  </div>
+                  <p className="text-[#4B5D6B]">
+                    Please find your official Increment &amp; CTC Revision Letter attached to this
+                    email as a PDF document.
+                  </p>
+                  <p className="pt-1">
+                    Best regards,<br />
+                    <strong>HR Team — Gryphon Academy Pvt. Ltd.</strong>
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span className="font-medium text-[#111312] truncate">{pdfName}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleViewLetter(mailPreviewRev)}
+                    className="shrink-0 px-2.5 py-1 rounded-lg border border-[#DDE3EA] bg-white hover:bg-gray-50 text-[11px] font-semibold text-[#111312]"
+                  >
+                    Preview PDF
+                  </button>
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 bg-[#F7F9FB] border-t border-[#DDE3EA] flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMailPreviewRev(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={sendingMailId === mailPreviewRev.id}
+                  onClick={async () => {
+                    const target = mailPreviewRev;
+                    await handleSendMail(target);
+                    setMailPreviewRev(null);
+                  }}
+                  className="gap-1.5"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  {sendingMailId === mailPreviewRev.id ? "Sending..." : "Confirm & Send Email"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
