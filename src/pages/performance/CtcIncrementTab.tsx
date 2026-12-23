@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   TrendingUp,
   Calendar,
@@ -590,9 +591,9 @@ export function CtcIncrementTab() {
         const empName = emp ? `${emp.firstName} ${emp.lastName}` : "Employee";
         const empEmail = emp?.email || "—";
         const pdfName = `Increment-Letter-${emp?.employeeCode || mailPreviewRev.employeeId}-${mailPreviewRev.effectiveDate}.pdf`;
-        return (
+        return createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px] p-4"
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-[1px] p-4"
             onClick={() => setMailPreviewRev(null)}
           >
             <div
@@ -690,7 +691,8 @@ export function CtcIncrementTab() {
                 </Button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
     </div>
