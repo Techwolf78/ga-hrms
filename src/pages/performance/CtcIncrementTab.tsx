@@ -99,7 +99,7 @@ export function CtcIncrementTab() {
       const nextNum = (designations?.length ?? 0) + 1;
       const code = `DES-${String(nextNum).padStart(3, "0")}-${Math.floor(10 + Math.random() * 90)}`;
       const res = await apiRequest<{ success: boolean; data: { id: string; title: string } }>(
-        "/designations",
+        "/organization/designations",
         {
           method: "POST",
           body: JSON.stringify({
