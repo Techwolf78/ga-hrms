@@ -589,7 +589,7 @@ export function CtcIncrementTab() {
         const emp = employees.find((e: any) => e.id === mailPreviewRev.employeeId);
         const empName = emp ? `${emp.firstName} ${emp.lastName}` : "Employee";
         const empEmail = emp?.email || "—";
-        const pdfName = `Increment_Letter_${emp?.employeeCode || mailPreviewRev.employeeId}_${mailPreviewRev.cycleName.replace(/\s+/g, "_")}.pdf`;
+        const pdfName = `Increment-Letter-${emp?.employeeCode || mailPreviewRev.employeeId}-${mailPreviewRev.effectiveDate}.pdf`;
         return (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px] p-4"
@@ -624,39 +624,29 @@ export function CtcIncrementTab() {
                   <div className="flex gap-2">
                     <span className="font-semibold text-[#697586] w-16 shrink-0">Subject:</span>
                     <span className="text-[#111312] font-semibold">
-                      Increment &amp; CTC Revision Letter — {mailPreviewRev.cycleName}
+                      Hearty Congratulations on Your Performance Appraisal &amp; Increment ({mailPreviewRev.cycleName})
                     </span>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#DDE3EA] p-4 space-y-3 text-[#1B2430] leading-relaxed">
-                  <p>Dear <strong>{empName}</strong>,</p>
+                <div className="rounded-xl border border-[#DDE3EA] p-4 space-y-3 text-[#1f2937] leading-relaxed font-sans">
+                  <h4 className="text-base font-bold text-[#032d42]">
+                    Congratulations, {empName}!
+                  </h4>
                   <p>
-                    Congratulations! We are pleased to inform you that your compensation has been
-                    revised as part of the <strong>{mailPreviewRev.cycleName}</strong> review cycle,
-                    effective <strong>{mailPreviewRev.effectiveDate}</strong>.
+                    We would like to convey our hearty congratulations for your hard work,
+                    dedication, and valuable contributions towards Gryphon Academy&apos;s objectives.
                   </p>
-                  <div className="grid grid-cols-3 gap-2 bg-[#F7F9FB] rounded-lg p-2.5 border border-[#EAEEF2] text-center">
-                    <div>
-                      <span className="block text-[10px] text-[#697586]">Previous CTC</span>
-                      <span className="font-mono font-semibold">{formatINR(mailPreviewRev.previousMonthlyCtc)}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] text-[#697586]">Increment</span>
-                      <span className="font-mono font-semibold text-emerald-700">+{mailPreviewRev.incrementPercent}%</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] text-[#697586]">New CTC</span>
-                      <span className="font-mono font-bold text-[#111312]">{formatINR(mailPreviewRev.newMonthlyCtc)}</span>
-                    </div>
-                  </div>
-                  <p className="text-[#4B5D6B]">
-                    Please find your official Increment &amp; CTC Revision Letter attached to this
-                    email as a PDF document.
+                  <p>
+                    It is our pleasure to announce an increment of{" "}
+                    <strong>{mailPreviewRev.incrementPercent}%</strong> on your current CTC,
+                    effective from <strong>{mailPreviewRev.effectiveDate}</strong>. Your revised
+                    Annual CTC is{" "}
+                    <strong>₹{Math.round(mailPreviewRev.newAnnualCtc).toLocaleString("en-IN")}/-</strong>.
                   </p>
-                  <p className="pt-1">
-                    Best regards,<br />
-                    <strong>HR Team — Gryphon Academy Pvt. Ltd.</strong>
+                  <p>
+                    Please find your official <strong>Performance Appraisal &amp; Increment Letter</strong>{" "}
+                    attached with this email.
                   </p>
                 </div>
 
