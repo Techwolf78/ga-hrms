@@ -16,6 +16,7 @@ import {
   Undo2,
   Redo2,
   Eraser,
+  Mail,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { apiRequest, getAuthToken } from "../../lib/apiClient";
@@ -152,6 +153,23 @@ export function CtcIncrementTab() {
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (err: any) {
       showError(err?.message || "Failed to open Increment Letter");
+    }
+  };
+
+  const [sendingMailId, setSendingMailId] = useState<string | null>(null);
+
+  const handleSendMail = async (r: CtcRevisionItem) => {
+    setSendingMailId(r.id);
+    try {
+      const res = await apiRequest<{ ok: boolean; sentTo: string }>(
+        `/appraisals/ctc-revisions/${r.id}/send-email`,
+        { method: "POST" }
+      );
+      success(`Increment letter sent to ${res.sentTo}`);
+    } catch (err: any) {
+      showError(err?.message || "Failed to send increment letter email");
+    } finally {
+      setSendingMailId(null);
     }
   };
 
@@ -385,6 +403,23 @@ export function CtcIncrementTab() {
     }
   };
 
+  const [sendingMailId, setSendingMailId] = useState<string | null>(null);
+
+  const handleSendMail = async (r: CtcRevisionItem) => {
+    setSendingMailId(r.id);
+    try {
+      const res = await apiRequest<{ ok: boolean; sentTo: string }>(
+        `/appraisals/ctc-revisions/${r.id}/send-email`,
+        { method: "POST" }
+      );
+      success(`Increment letter sent to ${res.sentTo}`);
+    } catch (err: any) {
+      showError(err?.message || "Failed to send increment letter email");
+    } finally {
+      setSendingMailId(null);
+    }
+  };
+
   const handleUndo = async (r: CtcRevisionItem) => {
     if (!window.confirm(`Undo ${r.incrementPercent}% increment (${r.cycleName})?`)) return;
     try {
@@ -442,6 +477,16 @@ export function CtcIncrementTab() {
                           >
                             <FileText className="w-3 h-3" />
                             Letter
+                          </button>
+                          <button
+                            type="button"
+                            disabled={sendingMailId === r.id}
+                            onClick={() => handleSendMail(r)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[11px] font-semibold text-sky-700 disabled:opacity-50"
+                            title="Send Increment Letter via Email"
+                          >
+                            <Mail className="w-3 h-3" />
+                            {sendingMailId === r.id ? "Sending..." : "Send Mail"}
                           </button>
                           <button
                             type="button"
