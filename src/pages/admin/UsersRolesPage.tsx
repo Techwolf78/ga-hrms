@@ -49,7 +49,7 @@ export function UsersRolesPage() {
       const perms = Array.isArray(r.permissions)
         ? r.permissions
         : r.permissions && typeof r.permissions === "object"
-        ? Object.keys(r.permissions).filter((k) => Boolean((r.permissions as Record<string, unknown>)[k]))
+        ? Object.keys(r.permissions).filter((k) => Boolean((r.permissions as unknown as Record<string, unknown>)[k]))
         : [];
       return [r.role, new Set(perms)];
     })
