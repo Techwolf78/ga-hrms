@@ -1030,7 +1030,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                   </button>
                 </th>
                 <th className="py-3 px-4">Department</th>
-                <th className="py-3 px-4">Designation</th>
+                <th className="py-3 px-3 xl:px-4 hidden 2xl:table-cell">Designation</th>
                 {!isEmployee && <th className="py-3 px-4">Onboarding Docs</th>}
                 <th className="py-3 px-4">
                   <button
@@ -1056,7 +1056,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                   </button>
                 </th>
                 <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-3 xl:px-4 text-right sticky right-0 bg-[#F7F9FB] border-l border-[#EAEEF2]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F0F2F5]">
@@ -1080,24 +1080,29 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                       onClick={() => navigate(`/people/employees/${emp.id}`)}
                     >
                       {/* Name & Avatar */}
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5">
+                      <td className="py-3 px-3 xl:px-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <Avatar
                             src={emp.avatar}
                             name={`${emp.firstName} ${emp.lastName}`}
                             size="sm"
                           />
-                          <div>
-                            <div className="font-semibold text-[#111312] group-hover:text-[#111312] transition-colors flex items-center gap-1.5">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#111312] group-hover:text-[#111312] transition-colors flex items-center gap-1.5 whitespace-nowrap">
                               <span>{emp.firstName} {emp.lastName}</span>
                               {emp.familyDetails && (
                                 <span
-                                  className="inline-block w-2 h-2 rounded-full bg-[#188038]"
+                                  className="inline-block w-2 h-2 rounded-full bg-[#188038] shrink-0"
                                   title="Full Profile Completed"
                                 />
                               )}
                             </div>
-                            <div className="text-[11px] text-[#68707D]">{emp.email}</div>
+                            <div
+                              className="text-[11px] text-[#68707D] truncate max-w-[160px] xl:max-w-[200px]"
+                              title={emp.email}
+                            >
+                              {emp.email}
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -1115,7 +1120,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                       </td>
 
                       {/* Designation */}
-                      <td className="py-3 px-4 text-[#68707D]">
+                      <td className="py-3 px-3 xl:px-4 text-[#68707D] hidden 2xl:table-cell">
                         {desig?.title || "Staff Member"}
                       </td>
 
@@ -1219,7 +1224,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
                       {/* Actions: Strictly Scoped per Role */}
                       <td
-                        className="py-3 px-4 text-right"
+                        className="py-3 px-3 xl:px-4 text-right sticky right-0 bg-white group-hover:bg-[#F7F9FB] border-l border-[#F0F2F5]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-end gap-1.5">
