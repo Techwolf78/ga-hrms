@@ -1018,7 +1018,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                 <th className="py-3 px-4">Department</th>
                 <th className="py-3 px-4">Designation</th>
                 {!isEmployee && <th className="py-3 px-4">Onboarding Docs</th>}
-                <th className="py-3 px-4">Branch</th>
+                <th className="py-3 px-4">DOJ</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -1143,9 +1143,15 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                         </td>
                       )}
 
-                      {/* Branch */}
-                      <td className="py-3 px-4 text-[#68707D] text-[11px]">
-                        {branch?.name || "Pune HQ"}
+                      {/* DOJ (Date of Joining) */}
+                      <td className="py-3 px-4 text-[#68707D] text-[11px] whitespace-nowrap">
+                        {emp.joiningDate
+                          ? new Date(emp.joiningDate).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })
+                          : "—"}
                       </td>
 
                       {/* Status */}
