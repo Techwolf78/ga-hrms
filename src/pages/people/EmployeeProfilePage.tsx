@@ -1466,8 +1466,59 @@ export function EmployeeProfilePage() {
           {/* TAB 5: LEAVE */}
           {canViewAttendanceLeaves && (
             <TabContent value="leave">
-              <div className="space-y-4">
-                <h4 className="text-sm font-bold text-[#1B2430]">Leave Applications</h4>
+              <div className="space-y-5">
+                <div>
+                  <h4 className="text-sm font-bold text-[#1B2430] mb-3">Leave Balances</h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    {(() => {
+                      let storedBalances: Array<{
+                        employeeId: string;
+                        leaveTypeId: string;
+                        allocated: number;
+                        used: number;
+                        available: number;
+                      }> = [];
+                      try {
+                        storedBalances = JSON.parse(
+                          localStorage.getItem("ga_hrms_leave_balances") || "[]"
+                        );
+                      } catch {
+                        storedBalances = [];
+                      }
+
+                      return leaveTypes
+                        .filter((lt) => lt.code !== "LWP" && lt.code !== "LOP")
+                        .map((lt) => {
+                          const bal = storedBalances.find(
+                            (b) =>
+                              (b.employeeId === employee.id ||
+                                b.employeeId === employee.employeeCode) &&
+                              b.leaveTypeId === lt.id
+                          );
+                          const allocated = bal ? bal.allocated : 0;
+                          const used = bal ? bal.used : 0;
+                          const available = bal ? bal.available : 0;
+                          return (
+                            <div
+                              key={lt.id}
+                              className="p-3.5 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA]"
+                            >
+                              <span className="text-[11px] text-[#4B5D6B] font-semibold block truncate">
+                                {lt.name}
+                              </span>
+                              <p className="text-xl font-bold text-[#111312] mt-1">
+                                {available} <span className="text-xs font-medium text-[#697586]">/ {allocated}</span>
+                              </p>
+                              <p className="text-[11px] text-[#697586] mt-0.5">{used} used</p>
+                            </div>
+                          );
+                        });
+                    })()}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-bold text-[#1B2430] mb-3">Leave Applications</h4>
                 {empLeaves.length === 0 ? (
                   <p className="text-xs text-[#697586]">No leave requests recorded for this employee.</p>
                 ) : (
@@ -1492,6 +1543,7 @@ export function EmployeeProfilePage() {
                     })}
                   </div>
                 )}
+                </div>
               </div>
             </TabContent>
           )}
