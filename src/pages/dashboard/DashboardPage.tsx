@@ -528,15 +528,6 @@ export function DashboardPage({
                 </Button>
               )}
               <Button
-                onClick={() => navigate("/admin/users-roles")}
-                variant="outline"
-                size="md"
-                className={OUTLINE_PILL}
-                leftIcon={<ShieldCheck className="w-4 h-4 text-[#111312]" />}
-              >
-                Access & Roles
-              </Button>
-              <Button
                 onClick={() => navigate("/admin/settings")}
                 variant="primary"
                 size="md"

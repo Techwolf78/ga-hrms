@@ -462,7 +462,6 @@ export function Sidebar({
         items: [
           { label: "Announcements", path: "/announcements", icon: Megaphone },
           { label: "Activity Stream", path: "/admin/audit-logs", icon: ScrollText },
-          { label: "Access & Roles", path: "/admin/users-roles", icon: ShieldCheck },
           {
             label: "Notifications",
             path: "/admin/notifications",
