@@ -387,59 +387,7 @@ export function CtcIncrementTab() {
               ) : (
                 latestByEmployee.map((r) => {
                   const emp = employees.find((e: any) => e.id === r.employeeId);
-                  const handleViewLetter = async (r: CtcRevisionItem) => {
-    try {
-      const base = (import.meta.env.VITE_API_URL || "http://localhost:4000/api").replace(/\/+$/, "");
-      const token = getAuthToken();
-      const res = await fetch(`${base}/appraisals/ctc-revisions/${r.id}/letter`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error("Failed to load Increment Letter PDF");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch (err: any) {
-      showError(err?.message || "Failed to open Increment Letter");
-    }
-  };
-
-  const [sendingMailId, setSendingMailId] = useState<string | null>(null);
-
-  const handleSendMail = async (r: CtcRevisionItem) => {
-    setSendingMailId(r.id);
-    try {
-      const res = await apiRequest<{ ok: boolean; sentTo: string }>(
-        `/appraisals/ctc-revisions/${r.id}/send-email`,
-        { method: "POST" }
-      );
-      success(`Increment letter sent to ${res.sentTo}`);
-    } catch (err: any) {
-      showError(err?.message || "Failed to send increment letter email");
-    } finally {
-      setSendingMailId(null);
-    }
-  };
-
-  const handleUndo = async (r: CtcRevisionItem) => {
-    if (!window.confirm(`Undo ${r.incrementPercent}% increment (${r.cycleName})?`)) return;
-    try {
-      await apiRequest(`/appraisals/ctc-revisions/${r.id}`, { method: "DELETE" });
-      success("CTC revision undone");
-      await loadRevisions();
-      await refreshAll?.();
-    } catch (err: any) {
-      showError(err?.message || "Failed to undo CTC revision");
-    }
-  };
-
-  const latestByEmployee = Object.values(
-    revisions.reduce<Record<string, CtcRevisionItem>>((acc, r) => {
-      if (!acc[r.employeeId]) acc[r.employeeId] = r;
-      return acc;
-    }, {})
-  );
-
-  return (
+                  return (
                     <tr key={r.id} className="hover:bg-[#F7F9FB]">
                       <td className="py-3 px-4 font-semibold text-[#111312]">
                         {emp ? `${emp.firstName} ${emp.lastName} (${emp.employeeCode})` : r.employeeId}
