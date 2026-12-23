@@ -218,7 +218,24 @@ export function DashboardPage({
   const approvedLeaveCount = myLeaves.filter(
     (l) => l.status === "APPROVED",
   ).length;
-  const remainingLeaveBalance = Math.max(0, 14 - approvedLeaveCount);
+  const remainingLeaveBalance = (() => {
+    try {
+      const stored: Array<{
+        employeeId: string;
+        available: number;
+      }> = JSON.parse(localStorage.getItem("ga_hrms_leave_balances") || "[]");
+      const targetIds = new Set(
+        [user?.employeeId, currentUserEmployee?.id, currentUserEmployee?.employeeCode].filter(Boolean)
+      );
+      const mine = stored.filter((b) => targetIds.has(b.employeeId));
+      if (mine.length > 0) {
+        return mine.reduce((sum, b) => sum + (Number(b.available) || 0), 0);
+      }
+    } catch {
+      // fall through to 0
+    }
+    return 0;
+  })();
 
   // Manager scope
   const myTeamEmployees = employees.filter((e) => {
