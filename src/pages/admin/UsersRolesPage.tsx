@@ -27,7 +27,18 @@ export function UsersRolesPage() {
       .then(([roleData, permData]) => {
         if (cancelled) return;
         setRoles(Array.isArray(roleData) ? roleData : []);
-        setAllPermissions(Array.isArray(permData) ? permData : []);
+        const normalizedPerms = Array.isArray(permData)
+          ? permData
+              .map((p: unknown) =>
+                typeof p === "string"
+                  ? p
+                  : p && typeof p === "object"
+                  ? String((p as Record<string, unknown>).key ?? (p as Record<string, unknown>).name ?? "")
+                  : ""
+              )
+              .filter(Boolean)
+          : [];
+        setAllPermissions(normalizedPerms);
       })
       .catch((err: any) => {
         if (!cancelled) setError(err?.message || "Failed to load roles & permissions");
