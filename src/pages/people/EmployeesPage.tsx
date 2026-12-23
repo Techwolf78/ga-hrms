@@ -138,6 +138,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
   const [viewMode, setViewMode] = useState<"TABLE" | "GRID">("TABLE");
   const [pageSize, setPageSize] = useState<number>(10);
   const [idSortOrder, setIdSortOrder] = useState<"none" | "asc" | "desc">("none");
+  const [dojSortOrder, setDojSortOrder] = useState<"none" | "asc" | "desc">("none");
 
   // Delete modal state (Admin only)
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
@@ -235,6 +236,17 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
       return matchesSearch && matchesDept && matchesBranch && matchesStatus;
     });
 
+    if (dojSortOrder !== "none") {
+      return [...filtered].sort((a, b) => {
+        const aTime = a.joiningDate ? new Date(a.joiningDate).getTime() : NaN;
+        const bTime = b.joiningDate ? new Date(b.joiningDate).getTime() : NaN;
+        if (Number.isNaN(aTime) && Number.isNaN(bTime)) return 0;
+        if (Number.isNaN(aTime)) return 1;
+        if (Number.isNaN(bTime)) return -1;
+        return dojSortOrder === "asc" ? aTime - bTime : bTime - aTime;
+      });
+    }
+
     if (idSortOrder === "none") return filtered;
 
     return [...filtered].sort((a, b) => {
@@ -255,6 +267,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     selectedStatus,
     documents,
     idSortOrder,
+    dojSortOrder,
   ]);
 
   // Paginated records
@@ -997,6 +1010,7 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                   <button
                     type="button"
                     onClick={() => {
+                      setDojSortOrder("none");
                       setIdSortOrder((prev) =>
                         prev === "none" ? "asc" : prev === "asc" ? "desc" : "none"
                       );
@@ -1018,7 +1032,29 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                 <th className="py-3 px-4">Department</th>
                 <th className="py-3 px-4">Designation</th>
                 {!isEmployee && <th className="py-3 px-4">Onboarding Docs</th>}
-                <th className="py-3 px-4">DOJ</th>
+                <th className="py-3 px-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIdSortOrder("none");
+                      setDojSortOrder((prev) =>
+                        prev === "none" ? "asc" : prev === "asc" ? "desc" : "none"
+                      );
+                      setCurrentPage(1);
+                    }}
+                    className="inline-flex items-center gap-1 hover:text-[#111312] transition-colors cursor-pointer"
+                    title="Sort by Date of Joining"
+                  >
+                    <span>DOJ</span>
+                    {dojSortOrder === "asc" ? (
+                      <ArrowUp className="w-3.5 h-3.5 text-[#111312]" />
+                    ) : dojSortOrder === "desc" ? (
+                      <ArrowDown className="w-3.5 h-3.5 text-[#111312]" />
+                    ) : (
+                      <ArrowUpDown className="w-3.5 h-3.5 opacity-60" />
+                    )}
+                  </button>
+                </th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
