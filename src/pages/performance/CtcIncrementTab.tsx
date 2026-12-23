@@ -60,7 +60,7 @@ function solveGrossFromMonthlyCtc(targetCtc: number): number {
 }
 
 export function CtcIncrementTab() {
-  const { employees, designations, refreshAll } = useHrms() as any;
+  const { employees, designations, departments, refreshAll } = useHrms() as any;
   const { success, error: showError } = useToast();
 
   const [revisions, setRevisions] = useState<CtcRevisionItem[]>([]);
@@ -98,6 +98,12 @@ export function CtcIncrementTab() {
     try {
       const nextNum = (designations?.length ?? 0) + 1;
       const code = `DES-${String(nextNum).padStart(3, "0")}-${Math.floor(10 + Math.random() * 90)}`;
+      const deptId = selectedEmp?.departmentId || departments?.[0]?.id;
+      if (!deptId) {
+        showError("No department available. Please create a department first.");
+        setAddingDes(false);
+        return;
+      }
       const res = await apiRequest<{ success: boolean; data: { id: string; title: string } }>(
         "/organization/designations",
         {
@@ -105,8 +111,10 @@ export function CtcIncrementTab() {
           body: JSON.stringify({
             title: clean,
             code,
-            departmentId: selectedEmp?.departmentId || undefined,
+            departmentId: deptId,
             level: "Standard",
+            minCtc: 0,
+            maxCtc: 0,
           }),
         }
       );
