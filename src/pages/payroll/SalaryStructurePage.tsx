@@ -153,14 +153,17 @@ export function SalaryStructurePage() {
               ) : (
                 filtered.map((emp, idx) => {
                   const s = salaryStructures.find((item) => item.employeeId === emp.id);
-                  const gross = s?.monthlyCtc ?? emp.monthlyCtc;
-                  const basic = s?.basic ?? Math.round(gross * 0.5);
-                  const hra = s?.hra ?? Math.round(gross * 0.3);
-                  const special = s?.specialAllowance ?? Math.round(gross * 0.2);
-                  const pf = s?.pfEmployee ?? Math.min(3000, Math.round(basic * 0.12));
+                  const ctc = s?.monthlyCtc ?? emp.monthlyCtc;
+                  const basic = s?.basic ?? Math.round(ctc * 0.5);
+                  const hra = s?.hra ?? Math.round(ctc * 0.3);
+                  const special = s?.specialAllowance ?? Math.round(ctc * 0.2);
+                  const gross = s ? basic + hra + special : ctc;
+                  const pf = s?.pfEmployee ?? Math.min(3000, Math.round(Math.min(basic + special, 25000) * 0.12));
                   const esic = s?.esicEmployee ?? 0;
-                  const employerEsic = esic > 0 ? Math.round(basic * 0.0325) : 0;
-                  const employerPf = Math.max(0, emp.monthlyCtc - gross - employerEsic);
+                  const employerEsic =
+                    (s as any)?.esicEmployer ?? (basic <= 21000 && esic > 0 ? Math.round(basic * 0.0325) : 0);
+                  const employerPf =
+                    (s as any)?.pfEmployer ?? Math.round(Math.min(basic + special, 25000) * 0.13);
                   const tds = s?.tdsMonthly ?? 0;
                   const otherDed = s?.otherDeductions ?? 0;
                   const pt = s?.professionalTax ?? 200;
