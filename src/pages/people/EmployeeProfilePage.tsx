@@ -1071,32 +1071,48 @@ export function EmployeeProfilePage() {
                         Leave Balances
                       </h4>
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        {leaveTypes
-                          .filter((lt) => lt.code !== "LWP" && lt.code !== "LOP")
-                          .map((lt) => {
-                            const used = leaveRequests
-                              .filter(
-                                (l) =>
-                                  (l.employeeId === employee.id || l.employeeId === employee.employeeCode) &&
-                                  l.leaveTypeId === lt.id &&
-                                  l.status === "APPROVED"
-                              )
-                              .reduce((sum, l) => sum + (l.days || 1), 0);
-                            const remaining = Math.max(0, lt.annualQuota - used);
-                            return (
-                              <div
-                                key={lt.id}
-                                className="p-3 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA]"
-                              >
-                                <span className="text-[11px] text-[#4B5D6B] font-semibold truncate block">
-                                  {lt.name}
-                                </span>
-                                <p className="text-lg font-bold text-[#111312] mt-1">
-                                  {remaining} / {lt.annualQuota}
-                                </p>
-                              </div>
+                        {(() => {
+                          let storedBalances: Array<{
+                            employeeId: string;
+                            leaveTypeId: string;
+                            allocated: number;
+                            used: number;
+                            available: number;
+                          }> = [];
+                          try {
+                            storedBalances = JSON.parse(
+                              localStorage.getItem("ga_hrms_leave_balances") || "[]"
                             );
-                          })}
+                          } catch {
+                            storedBalances = [];
+                          }
+
+                          return leaveTypes
+                            .filter((lt) => lt.code !== "LWP" && lt.code !== "LOP")
+                            .map((lt) => {
+                              const bal = storedBalances.find(
+                                (b) =>
+                                  (b.employeeId === employee.id ||
+                                    b.employeeId === employee.employeeCode) &&
+                                  b.leaveTypeId === lt.id
+                              );
+                              const allocated = bal ? bal.allocated : 0;
+                              const remaining = bal ? bal.available : 0;
+                              return (
+                                <div
+                                  key={lt.id}
+                                  className="p-3 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA]"
+                                >
+                                  <span className="text-[11px] text-[#4B5D6B] font-semibold truncate block">
+                                    {lt.name}
+                                  </span>
+                                  <p className="text-lg font-bold text-[#111312] mt-1">
+                                    {remaining} / {allocated}
+                                  </p>
+                                </div>
+                              );
+                            });
+                        })()}
                       </div>
                     </div>
                   </>
