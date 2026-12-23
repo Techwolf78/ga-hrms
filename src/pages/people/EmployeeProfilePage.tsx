@@ -968,7 +968,7 @@ export function EmployeeProfilePage() {
                         )}
                       </div>
                       {employee.status === "PROBATION" &&
-                        (user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN" || user?.role === "MANAGER") && (
+                        (user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN") && (
                           <div className="flex items-center gap-2 shrink-0">
                             <Button
                               variant="outline"
@@ -976,13 +976,6 @@ export function EmployeeProfilePage() {
                               onClick={() => extendProbation(employee.id, 30)}
                             >
                               Extend +30d
-                            </Button>
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => confirmProbation(employee.id, user?.name)}
-                            >
-                              Confirm Full-Time
                             </Button>
                           </div>
                         )}

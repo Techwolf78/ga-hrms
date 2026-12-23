@@ -1194,7 +1194,8 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
                       <td className="py-3 px-4">
                         <div className="flex flex-col items-start gap-1">
                           {getStatusBadge(emp.status)}
-                          {emp.status === "PROBATION" &&
+                          {(isSuperAdmin || isHrAdmin) &&
+                            emp.status === "PROBATION" &&
                             emp.onboardingCompleted &&
                             emp.joiningDate &&
                             Math.floor(
