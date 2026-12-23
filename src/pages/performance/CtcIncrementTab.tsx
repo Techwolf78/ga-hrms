@@ -567,12 +567,12 @@ export function CtcIncrementTab() {
                             onClick={() => {
                               const empObj = employees.find((e: any) => e.id === r.employeeId);
                               const name = empObj ? `${empObj.firstName} ${empObj.lastName}`.trim() : "Employee";
-                              setMailSubject(`Hearty Congratulations on Your Performance Appraisal & Increment (${r.cycleName})`);
+                              setMailSubject(`Hearty Congratulations on Your Appraisal & Increment (${r.cycleName})`);
                               setMailBody(
                                 `Congratulations, ${name}!\n\n` +
                                 `We would like to convey our hearty congratulations for your hard work, dedication, and valuable contributions towards Gryphon Academy's objectives.\n\n` +
                                 `It is our pleasure to announce an increment of ${r.incrementPercent}% on your current CTC, effective from ${r.effectiveDate}. Your revised Annual CTC is ₹${Math.round(r.newAnnualCtc).toLocaleString("en-IN")}/-.\n\n` +
-                                `Please find your official Performance Appraisal & Increment Letter attached with this email.`
+                                `Please find your official Appraisal & Increment Letter attached with this email.`
                               );
                               setMailPreviewRev(r);
                             }}
