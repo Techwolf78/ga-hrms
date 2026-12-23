@@ -36,8 +36,72 @@ export function PayslipsPage() {
   const { payroll, employees, departments, designations, branches, salaryStructures } = useHrms();
   const { user } = useAuth();
 
-  const role = user?.role || "EMPLOYEE";
+  const role: string = user?.role || "EMPLOYEE";
   const isSuperAdmin = role === "SUPER_ADMIN";
+
+  if (role === "EMPLOYEE" || role === "MANAGER") {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center p-6">
+        <div className="w-full max-w-lg bg-white rounded-3xl border border-[#DDE3EA] shadow-[0_4px_24px_rgba(3,45,66,0.05)] p-8 text-center space-y-4">
+          <svg
+            viewBox="0 0 360 220"
+            className="w-full max-w-[300px] mx-auto"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            {/* Soft background blob */}
+            <ellipse cx="180" cy="188" rx="120" ry="14" fill="#E9F5F3" />
+            {/* Browser window */}
+            <rect x="64" y="34" width="212" height="142" rx="14" fill="#F7F9FB" stroke="#CBD5E1" strokeWidth="2.5" />
+            <path d="M64 48C64 40.268 70.268 34 78 34H262C269.732 34 276 40.268 276 48V62H64V48Z" fill="#E2E8F0" />
+            <circle cx="84" cy="48" r="4" fill="#F87171" />
+            <circle cx="98" cy="48" r="4" fill="#FBBF24" />
+            <circle cx="112" cy="48" r="4" fill="#34D399" />
+            {/* Payslip lines inside screen */}
+            <rect x="86" y="80" width="90" height="10" rx="5" fill="#1F8476" opacity="0.25" />
+            <rect x="86" y="100" width="126" height="8" rx="4" fill="#CBD5E1" />
+            <rect x="86" y="116" width="102" height="8" rx="4" fill="#CBD5E1" />
+            <rect x="86" y="138" width="76" height="16" rx="8" fill="#1F8476" />
+            <rect x="98" y="144" width="52" height="4" rx="2" fill="#FFFFFF" opacity="0.85" />
+            {/* Floating gear */}
+            <g transform="translate(232 92)">
+              <circle cx="24" cy="24" r="18" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="2.5" />
+              <circle cx="24" cy="24" r="7" fill="#FFFFFF" stroke="#F59E0B" strokeWidth="2.5" />
+              <rect x="21" y="0" width="6" height="8" rx="2" fill="#F59E0B" />
+              <rect x="21" y="40" width="6" height="8" rx="2" fill="#F59E0B" />
+              <rect x="0" y="21" width="8" height="6" rx="2" fill="#F59E0B" />
+              <rect x="40" y="21" width="8" height="6" rx="2" fill="#F59E0B" />
+            </g>
+            {/* Traffic cone */}
+            <path d="M52 184L64 142H76L88 184H52Z" fill="#F97316" />
+            <path d="M59 162H81L84 172H56L59 162Z" fill="#FFFFFF" />
+            <rect x="44" y="182" width="52" height="8" rx="4" fill="#334155" />
+            {/* Under-construction ribbon */}
+            <rect x="190" y="148" width="106" height="28" rx="8" fill="#032D42" />
+            <text
+              x="243"
+              y="166"
+              textAnchor="middle"
+              fill="#BEF264"
+              fontSize="10.5"
+              fontWeight="700"
+              fontFamily="system-ui, -apple-system, sans-serif"
+              letterSpacing="0.8"
+            >
+              COMING SOON
+            </text>
+          </svg>
+
+          <h2 className="text-xl font-bold text-[#111312]">Payslips — Under Development</h2>
+          <p className="text-xs text-[#697586] leading-relaxed max-w-sm mx-auto">
+            We&apos;re putting the finishing touches on your monthly payslips and downloadable PDF
+            statements. Check back soon!
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (role === "EMPLOYEE" || role === "MANAGER") {
     return (
