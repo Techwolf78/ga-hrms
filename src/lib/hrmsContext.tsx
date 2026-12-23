@@ -896,7 +896,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ? {
               ...s,
               monthlyCtc: updates.monthlyCtc!,
-              annualCtc: updates.monthlyCtc! * 12,
+              annualCtc: updates.annualCtc ?? updates.monthlyCtc! * 12,
               basic: comp.basic,
               hra: comp.hra,
               specialAllowance: comp.specialAllowance,

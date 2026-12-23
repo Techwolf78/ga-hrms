@@ -30,7 +30,12 @@ import {
   KeyRound,
   RefreshCw,
   Copy,
+  Calculator,
 } from "lucide-react";
+import {
+  CtcCalculatorModal,
+  estimateMonthlyGrossFromAnnualCtc,
+} from "./CtcCalculatorModal";
 import { apiRequest } from "../../lib/apiClient";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -156,6 +161,13 @@ export function EmployeeProfilePage() {
   const [editBankAccount, setEditBankAccount] = useState(employee?.accountNumber || "");
   const [editIfsc, setEditIfsc] = useState(employee?.ifscCode || "");
   const [editCtc, setEditCtc] = useState(employee?.monthlyCtc || 100000);
+  const [editAnnualCtc, setEditAnnualCtc] = useState(
+    employee?.annualCtc || (employee?.monthlyCtc ? employee.monthlyCtc * 12 : 0)
+  );
+  const [editMonthlyGross, setEditMonthlyGross] = useState<number | null>(
+    employee?.monthlyCtc || null
+  );
+  const [isCtcCalculatorOpen, setIsCtcCalculatorOpen] = useState(false);
   const [editDeptId, setEditDeptId] = useState(employee?.departmentId || "");
   const [editDesigId, setEditDesigId] = useState(employee?.designationId || "");
   const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
@@ -443,6 +455,12 @@ export function EmployeeProfilePage() {
 
   const handleSaveProfile = () => {
     if (hasProfileErrors) return;
+    const finalAnnualCtc = Number(editAnnualCtc) || 0;
+    const finalMonthlyCtc =
+      editMonthlyGross ??
+      (finalAnnualCtc > 0
+        ? estimateMonthlyGrossFromAnnualCtc(finalAnnualCtc)
+        : Number(editCtc) || 0);
     updateEmployee(employee.id, {
       salutation: editSalutation as any,
       firstName: editFirstName.trim() || employee.firstName,
@@ -460,8 +478,8 @@ export function EmployeeProfilePage() {
       emergencyContactPhone: editEmergencyPhone.replace(/^\+91/, "").replace(/\D/g, "") || undefined,
       ...(isAdmin
         ? {
-            monthlyCtc: Number(editCtc),
-            annualCtc: Number(editCtc) * 12,
+            monthlyCtc: finalMonthlyCtc,
+            annualCtc: finalAnnualCtc || finalMonthlyCtc * 12,
             departmentId: editDeptId,
             designationId: editDesigId,
             branchId: editBranchId,
@@ -835,7 +853,14 @@ export function EmployeeProfilePage() {
                   setEditGender(employee.gender || "");
                   setEditPhone(employee.phone);
                   setEditEmail(employee.email);
-                  setEditCtc(employee.monthlyCtc);
+                  const existingMonthly = salary?.monthlyCtc || employee.monthlyCtc || 0;
+                  const existingAnnual =
+                    salary?.annualCtc ||
+                    employee.annualCtc ||
+                    (existingMonthly ? existingMonthly * 12 : 0);
+                  setEditCtc(existingMonthly);
+                  setEditAnnualCtc(existingAnnual);
+                  setEditMonthlyGross(existingMonthly > 0 ? existingMonthly : null);
                   setEditDeptId(employee.departmentId);
                   setEditDesigId(employee.designationId);
                   setEditBranchId(employee.branchId);
@@ -2104,13 +2129,42 @@ export function EmployeeProfilePage() {
                   </div>
                 </div>
 
-                <Input
-                  label="Monthly CTC (INR)"
-                  type="number"
-                  value={editCtc}
-                  onChange={(e) => setEditCtc(Number(e.target.value))}
-                  error={profileErrors.ctc}
-                />
+                <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-gray-900">Annual CTC (INR)</label>
+                    <button
+                      type="button"
+                      onClick={() => setIsCtcCalculatorOpen(true)}
+                      className="text-[11px] font-semibold text-[#111312] hover:text-[#166C61] flex items-center gap-1"
+                    >
+                      <Calculator className="w-3 h-3" />
+                      <span>Calculate Breakdown</span>
+                    </button>
+                  </div>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={editAnnualCtc > 0 ? String(editAnnualCtc) : ""}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+                      const nextAnnual = digits ? Number(digits) : 0;
+                      setEditAnnualCtc(nextAnnual);
+                      setEditMonthlyGross(null);
+                      setEditCtc(nextAnnual > 0 ? estimateMonthlyGrossFromAnnualCtc(nextAnnual) : 0);
+                    }}
+                    placeholder="600000"
+                    error={profileErrors.ctc}
+                  />
+                  <div className="text-[11px] text-gray-500 flex justify-between pt-0.5">
+                    <span>Gross Monthly Estimate:</span>
+                    <span className="font-bold text-gray-950">
+                      {formatINR(
+                        editMonthlyGross ?? estimateMonthlyGrossFromAnnualCtc(editAnnualCtc)
+                      )}{" "}
+                      / month
+                    </span>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <Input
@@ -2176,6 +2230,21 @@ export function EmployeeProfilePage() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {isAdmin && (
+        <CtcCalculatorModal
+          isOpen={isCtcCalculatorOpen}
+          onClose={() => setIsCtcCalculatorOpen(false)}
+          initialGross={
+            editMonthlyGross || estimateMonthlyGrossFromAnnualCtc(editAnnualCtc)
+          }
+          onApply={(data) => {
+            setEditAnnualCtc(data.annualCtc);
+            setEditMonthlyGross(data.monthlyGross);
+            setEditCtc(data.monthlyGross);
+          }}
+        />
       )}
 
       {isAdmin && (
