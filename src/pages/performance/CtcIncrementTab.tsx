@@ -76,6 +76,53 @@ export function CtcIncrementTab() {
   const [effectiveMonth, setEffectiveMonth] = useState(defaultEffective.slice(0, 7));
   const [incrementPercent, setIncrementPercent] = useState<number>(10);
   const [newDesignationId, setNewDesignationId] = useState("");
+  const [desSearch, setDesSearch] = useState("");
+  const [desOpen, setDesOpen] = useState(false);
+  const [addingDes, setAddingDes] = useState(false);
+  const desRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (desRef.current && !desRef.current.contains(e.target as Node)) {
+        setDesOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const handleQuickAddDesignation = async (title: string) => {
+    const clean = title.trim();
+    if (!clean) return;
+    setAddingDes(true);
+    try {
+      const nextNum = (designations?.length ?? 0) + 1;
+      const code = `DES-${String(nextNum).padStart(3, "0")}-${Math.floor(10 + Math.random() * 90)}`;
+      const res = await apiRequest<{ success: boolean; data: { id: string; title: string } }>(
+        "/designations",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: clean,
+            code,
+            departmentId: selectedEmp?.departmentId || undefined,
+            level: "Standard",
+          }),
+        }
+      );
+      await refreshAll?.();
+      if (res?.data?.id) {
+        setNewDesignationId(res.data.id);
+      }
+      setDesSearch("");
+      setDesOpen(false);
+      success(`Designation "${clean}" added`);
+    } catch (err: any) {
+      showError(err?.message || "Failed to add designation");
+    } finally {
+      setAddingDes(false);
+    }
+  };
   const [keyResponsibilities, setKeyResponsibilities] = useState("");
   const editorRef = useRef<HTMLDivElement>(null);
   const [remarks, setRemarks] = useState("");
@@ -256,20 +303,87 @@ export function CtcIncrementTab() {
             />
           </div>
 
-          <div className="md:col-span-1">
+          <div className="md:col-span-1 relative" ref={desRef}>
             <label className="block font-semibold text-[#111312] mb-1">New Designation (Optional)</label>
-            <select
-              value={newDesignationId}
-              onChange={(e) => setNewDesignationId(e.target.value)}
-              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs bg-white"
+            <button
+              type="button"
+              onClick={() => setDesOpen((o) => !o)}
+              className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-xs bg-white text-left flex items-center justify-between"
             >
-              <option value="">Keep Current Designation</option>
-              {(designations ?? []).map((d: any) => (
-                <option key={d.id} value={d.id}>
-                  {d.title}
-                </option>
-              ))}
-            </select>
+              <span className="truncate">
+                {newDesignationId
+                  ? (designations ?? []).find((d: any) => d.id === newDesignationId)?.title || "Keep Current Designation"
+                  : "Keep Current Designation"}
+              </span>
+              <span className="text-[#697586] ml-2">▾</span>
+            </button>
+
+            {desOpen && (
+              <div className="absolute z-30 mt-1 w-full rounded-xl border border-[#DDE3EA] bg-white shadow-lg overflow-hidden">
+                <div className="p-2 border-b border-[#DDE3EA]">
+                  <input
+                    type="text"
+                    value={desSearch}
+                    onChange={(e) => setDesSearch(e.target.value)}
+                    placeholder="Search or type new designation..."
+                    autoFocus
+                    className="w-full rounded-lg border border-[#DDE3EA] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#032D42]"
+                  />
+                </div>
+                <div className="max-h-52 overflow-y-auto py-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewDesignationId("");
+                      setDesOpen(false);
+                      setDesSearch("");
+                    }}
+                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 ${
+                      !newDesignationId ? "font-semibold bg-gray-50 text-[#032D42]" : "text-[#111312]"
+                    }`}
+                  >
+                    Keep Current Designation
+                  </button>
+                  {(designations ?? [])
+                    .filter((d: any) =>
+                      !desSearch.trim() ||
+                      String(d.title || "").toLowerCase().includes(desSearch.trim().toLowerCase())
+                    )
+                    .map((d: any) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          setNewDesignationId(d.id);
+                          setDesOpen(false);
+                          setDesSearch("");
+                        }}
+                        className={`w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 ${
+                          newDesignationId === d.id ? "font-semibold bg-sky-50 text-[#032D42]" : "text-[#111312]"
+                        }`}
+                      >
+                        {d.title}
+                      </button>
+                    ))}
+                </div>
+                {desSearch.trim() &&
+                  !(designations ?? []).some(
+                    (d: any) => String(d.title || "").toLowerCase() === desSearch.trim().toLowerCase()
+                  ) && (
+                    <div className="p-2 border-t border-[#DDE3EA] bg-gray-50">
+                      <button
+                        type="button"
+                        disabled={addingDes}
+                        onClick={() => handleQuickAddDesignation(desSearch)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#032D42] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        {addingDes ? "Adding..." : `Add "${desSearch.trim()}"`}
+                      </button>
+                    </div>
+                  )}
+              </div>
+            )}
           </div>
 
           <div className="md:col-span-1">
