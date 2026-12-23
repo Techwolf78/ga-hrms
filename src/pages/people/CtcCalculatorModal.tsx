@@ -215,7 +215,7 @@ export function CtcCalculatorModal({
     { id: "pf_emp", name: "PF - Employee Contribution", type: "PERCENT", value: 12, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
     { id: "esi_emp", name: "ESI - Employee Contribution", type: "PERCENT", value: 0.75, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
     { id: "pt", name: "Profession Tax", type: "FIXED", value: 200, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
-    { id: "tds", name: "TDS / Income Tax (New Regime)", type: "PERCENT", value: 0, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
+    { id: "tds", name: "TDS", type: "PERCENT", value: 0, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
   ]);
 
   // Handle value change for a component
@@ -933,12 +933,12 @@ export function CtcCalculatorModal({
                     )}
                   </div>
                   <div className="flex items-center justify-between py-1 px-1.5 hover:bg-gray-50 rounded">
-                    <span className="text-gray-700">TDS / Income Tax</span>
+                    <span className="text-gray-700">TDS</span>
                     {components.some((c) => c.id === "tds") ? (
                       <span className="text-[10px] text-gray-400 font-medium px-1">Added</span>
                     ) : (
                       <button
-                        onClick={() => addComponent("TDS / Income Tax (New Regime)", "EMPLOYEE_DEDUCTION", "PERCENT", 0)}
+                        onClick={() => addComponent("TDS", "EMPLOYEE_DEDUCTION", "PERCENT", 0)}
                         className="p-1 rounded text-gray-500 hover:text-gray-950 hover:bg-gray-100 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -1425,7 +1425,7 @@ export function CtcCalculatorModal({
                   {/* TDS / Income Tax */}
                   <tr className="border-b border-gray-100 hover:bg-gray-50/60 transition-colors">
                     <td className="py-1.5 px-3 border-b border-gray-100">
-                      <div className="font-semibold text-gray-950 text-xs">TDS / Income Tax (New Regime)</div>
+                      <div className="font-semibold text-gray-950 text-xs">TDS</div>
                       <p className="text-[10px] text-gray-400 mt-0.5">{calculations.tdsNote}</p>
                     </td>
                     <td className="py-1.5 px-3 border-b border-gray-100">
@@ -1612,7 +1612,7 @@ export function CtcCalculatorModal({
                   { id: "pf_emp", name: "PF - Employee Contribution", type: "PERCENT", value: 12, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
                   { id: "esi_emp", name: "ESI - Employee Contribution", type: "PERCENT", value: 0.75, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
                   { id: "pt", name: "Profession Tax", type: "FIXED", value: 200, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
-                  { id: "tds", name: "TDS / Income Tax (New Regime)", type: "PERCENT", value: 0, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
+                  { id: "tds", name: "TDS", type: "PERCENT", value: 0, category: "EMPLOYEE_DEDUCTION", isDeletable: true },
                 ]);
               }}
             >
