@@ -137,6 +137,8 @@ export function CtcIncrementTab() {
   const [remarks, setRemarks] = useState("");
   const [calcOpen, setCalcOpen] = useState(false);
   const [mailPreviewRev, setMailPreviewRev] = useState<CtcRevisionItem | null>(null);
+  const [mailSubject, setMailSubject] = useState("");
+  const [mailBody, setMailBody] = useState("");
 
   const loadRevisions = async () => {
     setLoading(true);
@@ -215,12 +217,21 @@ export function CtcIncrementTab() {
 
   const [sendingMailId, setSendingMailId] = useState<string | null>(null);
 
-  const handleSendMail = async (r: CtcRevisionItem) => {
+  const handleSendMail = async (
+    r: CtcRevisionItem,
+    overrides?: { subject?: string; body?: string }
+  ) => {
     setSendingMailId(r.id);
     try {
       const res = await apiRequest<{ ok: boolean; sentTo: string }>(
         `/appraisals/ctc-revisions/${r.id}/send-email`,
-        { method: "POST" }
+        {
+          method: "POST",
+          body: JSON.stringify({
+            subject: overrides?.subject,
+            body: overrides?.body,
+          }),
+        }
       );
       success(`Increment letter sent to ${res.sentTo}`);
     } catch (err: any) {
@@ -553,7 +564,18 @@ export function CtcIncrementTab() {
                           <button
                             type="button"
                             disabled={sendingMailId === r.id}
-                            onClick={() => setMailPreviewRev(r)}
+                            onClick={() => {
+                              const empObj = employees.find((e: any) => e.id === r.employeeId);
+                              const name = empObj ? `${empObj.firstName} ${empObj.lastName}`.trim() : "Employee";
+                              setMailSubject(`Hearty Congratulations on Your Performance Appraisal & Increment (${r.cycleName})`);
+                              setMailBody(
+                                `Congratulations, ${name}!\n\n` +
+                                `We would like to convey our hearty congratulations for your hard work, dedication, and valuable contributions towards Gryphon Academy's objectives.\n\n` +
+                                `It is our pleasure to announce an increment of ${r.incrementPercent}% on your current CTC, effective from ${r.effectiveDate}. Your revised Annual CTC is ₹${Math.round(r.newAnnualCtc).toLocaleString("en-IN")}/-.\n\n` +
+                                `Please find your official Performance Appraisal & Increment Letter attached with this email.`
+                              );
+                              setMailPreviewRev(r);
+                            }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[11px] font-semibold text-sky-700 disabled:opacity-50"
                             title="Preview & Send Increment Letter via Email"
                           >
@@ -622,33 +644,25 @@ export function CtcIncrementTab() {
                     <span className="font-semibold text-[#697586] w-16 shrink-0">To:</span>
                     <span className="text-[#111312] font-medium">{empName} &lt;{empEmail}&gt;</span>
                   </div>
-                  <div className="flex gap-2">
-                    <span className="font-semibold text-[#697586] w-16 shrink-0">Subject:</span>
-                    <span className="text-[#111312] font-semibold">
-                      Hearty Congratulations on Your Performance Appraisal &amp; Increment ({mailPreviewRev.cycleName})
-                    </span>
+                  <div className="flex items-center gap-2">
+                    <label className="font-semibold text-[#697586] w-16 shrink-0">Subject:</label>
+                    <input
+                      type="text"
+                      value={mailSubject}
+                      onChange={(e) => setMailSubject(e.target.value)}
+                      className="w-full rounded-lg border border-[#DDE3EA] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#111312] focus:outline-none focus:ring-2 focus:ring-sky-200"
+                    />
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#DDE3EA] p-4 space-y-3 text-[#1f2937] leading-relaxed font-sans">
-                  <h4 className="text-base font-bold text-[#032d42]">
-                    Congratulations, {empName}!
-                  </h4>
-                  <p>
-                    We would like to convey our hearty congratulations for your hard work,
-                    dedication, and valuable contributions towards Gryphon Academy&apos;s objectives.
-                  </p>
-                  <p>
-                    It is our pleasure to announce an increment of{" "}
-                    <strong>{mailPreviewRev.incrementPercent}%</strong> on your current CTC,
-                    effective from <strong>{mailPreviewRev.effectiveDate}</strong>. Your revised
-                    Annual CTC is{" "}
-                    <strong>₹{Math.round(mailPreviewRev.newAnnualCtc).toLocaleString("en-IN")}/-</strong>.
-                  </p>
-                  <p>
-                    Please find your official <strong>Performance Appraisal &amp; Increment Letter</strong>{" "}
-                    attached with this email.
-                  </p>
+                <div>
+                  <label className="block font-semibold text-[#697586] mb-1">Message Body</label>
+                  <textarea
+                    rows={8}
+                    value={mailBody}
+                    onChange={(e) => setMailBody(e.target.value)}
+                    className="w-full rounded-xl border border-[#DDE3EA] bg-white p-3 text-xs text-[#1f2937] leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-200 resize-y"
+                  />
                 </div>
 
                 <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB]">
@@ -681,7 +695,10 @@ export function CtcIncrementTab() {
                   disabled={sendingMailId === mailPreviewRev.id}
                   onClick={async () => {
                     const target = mailPreviewRev;
-                    await handleSendMail(target);
+                    await handleSendMail(target, {
+                      subject: mailSubject,
+                      body: mailBody,
+                    });
                     setMailPreviewRev(null);
                   }}
                   className="gap-1.5"
