@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Award, CheckCircle2, Clock, Users } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -10,7 +11,18 @@ export function PerformancePage() {
   const { employeeAppraisals, appraisalCycles, employees } = useHrms();
   const { user } = useAuth();
   const isAdminOrHr = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
-  const [perfTab, setPerfTab] = useState<"APPRAISALS" | "INCREMENTS">("APPRAISALS");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const perfTab: "APPRAISALS" | "INCREMENTS" =
+    searchParams.get("tab") === "increment" ? "INCREMENTS" : "APPRAISALS";
+  const setPerfTab = (tab: "APPRAISALS" | "INCREMENTS") => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "INCREMENTS") {
+      next.set("tab", "increment");
+    } else {
+      next.delete("tab");
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const role = user?.role || "EMPLOYEE";
   const isAdmin = role === "SUPER_ADMIN" || role === "HR_ADMIN";
