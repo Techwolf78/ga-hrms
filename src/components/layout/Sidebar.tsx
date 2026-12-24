@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { Avatar } from "../ui/Avatar";
 import {
   LayoutDashboard,
   Users,
@@ -667,10 +668,10 @@ export function Sidebar({
       <div className="p-2.5 border-t border-[#DDE3EA] bg-white shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="relative">
-            <img
-              src={user?.avatar || "/avatars/superman.jpg"}
-              alt={user?.name || "User"}
-              className="w-8 h-8 rounded-full object-cover border border-[#DDE3EA]"
+            <Avatar
+              src={user?.avatar}
+              name={user?.name || "User"}
+              size="sm"
             />
             <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[#62D84E] ring-2 ring-white" />
           </div>

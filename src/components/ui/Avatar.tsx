@@ -1,4 +1,5 @@
 import React from "react";
+import { User } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 export interface AvatarProps {
@@ -9,15 +10,21 @@ export interface AvatarProps {
   status?: "online" | "offline" | "busy" | "away";
 }
 
-export function Avatar({ src, name = "", size = "md", className, status }: AvatarProps) {
-  const [imageError, setImageError] = React.useState(false);
-
+export function Avatar({ name = "", size = "md", className, status }: AvatarProps) {
   const sizeMap = {
     xs: "w-6 h-6 text-[10px]",
     sm: "w-8 h-8 text-xs",
     md: "w-10 h-10 text-sm font-semibold",
     lg: "w-14 h-14 text-lg font-semibold",
     xl: "w-20 h-20 text-2xl font-bold",
+  };
+
+  const iconSizeMap = {
+    xs: "w-3.5 h-3.5",
+    sm: "w-4 h-4",
+    md: "w-5 h-5",
+    lg: "w-7 h-7",
+    xl: "w-10 h-10",
   };
 
   const statusSizeMap = {
@@ -69,24 +76,16 @@ export function Avatar({ src, name = "", size = "md", className, status }: Avata
           "rounded-full flex items-center justify-center overflow-hidden border border-white/50 shadow-sm",
           sizeMap[size]
         )}
+        title={name || undefined}
       >
-        {src && !imageError ? (
-          <img
-            src={src}
-            alt={name}
-            className="w-full h-full object-cover"
-            onError={() => setImageError(true)}
-          />
-        ) : (
-          <div
-            className={cn(
-              "w-full h-full flex items-center justify-center bg-gradient-to-tr text-white tracking-wider",
-              getGradient(name)
-            )}
-          >
-            {getInitials(name)}
-          </div>
-        )}
+        <div
+          className={cn(
+            "w-full h-full flex items-center justify-center bg-gradient-to-tr text-white",
+            getGradient(name)
+          )}
+        >
+          <User className={iconSizeMap[size]} strokeWidth={2} />
+        </div>
       </div>
 
       {status && (

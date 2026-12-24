@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { Avatar } from "../ui/Avatar";
 import {
   Menu,
   Search,
@@ -401,10 +402,10 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
             onClick={() => setShowUserMenu(!showUserMenu)}
             className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-[#1F8476]/20 transition-all"
           >
-            <img
-              src={user?.avatar || "/avatars/superman.jpg"}
-              alt=""
-              className="w-8 h-8 rounded-full object-cover border border-[#DDE3EA]"
+            <Avatar
+              src={user?.avatar}
+              name={user?.name || "User"}
+              size="sm"
             />
           </button>
 
