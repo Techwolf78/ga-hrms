@@ -174,6 +174,7 @@ export function EmployeeProfilePage() {
   );
   const [isCtcCalculatorOpen, setIsCtcCalculatorOpen] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
   const [editDeptId, setEditDeptId] = useState(employee?.departmentId || "");
   const [editDesigId, setEditDesigId] = useState(employee?.designationId || "");
   const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
@@ -556,57 +557,14 @@ export function EmployeeProfilePage() {
               )}
               {canEdit && (
                 <>
-                  <label
+                  <button
+                    type="button"
+                    onClick={() => setIsAvatarPickerOpen(true)}
                     className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#111312] hover:bg-[#1F8476] text-white border-2 border-white shadow-sm flex items-center justify-center cursor-pointer transition-colors"
                     title="Change profile photo"
                   >
                     <Camera className="w-3.5 h-3.5" />
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (!file) return;
-                        if (file.size > 2 * 1024 * 1024) {
-                          toastError("Please choose an image under 2 MB.");
-                          return;
-                        }
-                        const reader = new FileReader();
-                        setIsUploadingAvatar(true);
-                        reader.onload = async () => {
-                          try {
-                            const dataUrl = String(reader.result || "");
-                            const res = await apiRequest<{ id: string; url: string }>(
-                              `/employees/${employee.id}/avatar/upload`,
-                              {
-                                method: "POST",
-                                body: JSON.stringify({
-                                  fileName: file.name,
-                                  mimeType: file.type,
-                                  dataUrl,
-                                }),
-                              }
-                            );
-                            if (res?.url) {
-                              updateEmployee(employee.id, { avatar: res.url });
-                              toastSuccess("Profile photo updated!");
-                            }
-                          } catch (err: any) {
-                            toastError(err?.message || "Failed to upload photo.");
-                          } finally {
-                            setIsUploadingAvatar(false);
-                          }
-                        };
-                        reader.onerror = () => {
-                          setIsUploadingAvatar(false);
-                          toastError("Could not read selected image.");
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-                  </label>
+                  </button>
                   {employee.avatar && (
                     <button
                       type="button"
@@ -2676,6 +2634,139 @@ export function EmployeeProfilePage() {
             </div>
           </div>
         </div>,
+          document.body
+        )}
+      {isAvatarPickerOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-[1px]"
+            onClick={() => setIsAvatarPickerOpen(false)}
+          >
+            <div
+              className="bg-white rounded-2xl border border-[#DDE3EA] shadow-2xl w-full max-w-md p-5 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#111312]">Choose Profile Avatar</h3>
+                  <p className="text-xs text-[#697586]">Pick a FLOU avatar or upload your own photo.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAvatarPickerOpen(false)}
+                  className="text-xs font-semibold text-[#697586] hover:text-[#111312] px-2 py-1 rounded-lg hover:bg-gray-100"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-3">
+                {[
+                  { url: "/avatars/flou-avatar-man-1.png", label: "Boy 1" },
+                  { url: "/avatars/flou-avatar-man-2.png", label: "Boy 2" },
+                  { url: "/avatars/flou-avatar-woman-1.png", label: "Girl 1" },
+                  { url: "/avatars/flou-avatar-woman-2.png", label: "Girl 2" },
+                ].map((preset) => (
+                  <button
+                    key={preset.url}
+                    type="button"
+                    onClick={() => {
+                      updateEmployee(employee.id, { avatar: preset.url });
+                      toastSuccess("Profile avatar updated!");
+                      setIsAvatarPickerOpen(false);
+                    }}
+                    className={`rounded-xl p-1 border-2 transition-all hover:scale-105 ${
+                      employee.avatar === preset.url
+                        ? "border-[#1F8476] ring-2 ring-[#1F8476]/20"
+                        : "border-[#DDE3EA] hover:border-[#111312]"
+                    }`}
+                  >
+                    <img
+                      src={preset.url}
+                      alt={preset.label}
+                      className="w-full aspect-square object-cover rounded-lg"
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <div className="pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
+                <label className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#111312] hover:bg-[#1F8476] text-white text-xs font-semibold cursor-pointer transition-colors">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isUploadingAvatar ? "Uploading..." : "Upload from Computer"}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    disabled={isUploadingAvatar}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      if (file.size > 2 * 1024 * 1024) {
+                        toastError("Please choose an image under 2 MB.");
+                        return;
+                      }
+                      const reader = new FileReader();
+                      setIsUploadingAvatar(true);
+                      reader.onload = async () => {
+                        try {
+                          const dataUrl = String(reader.result || "");
+                          const res = await apiRequest<{ id: string; url: string }>(
+                            `/employees/${employee.id}/avatar/upload`,
+                            {
+                              method: "POST",
+                              body: JSON.stringify({
+                                fileName: file.name,
+                                mimeType: file.type,
+                                dataUrl,
+                              }),
+                            }
+                          );
+                          if (res?.url) {
+                            updateEmployee(employee.id, { avatar: res.url });
+                            toastSuccess("Profile photo updated!");
+                            setIsAvatarPickerOpen(false);
+                          }
+                        } catch (err: any) {
+                          toastError(err?.message || "Failed to upload photo.");
+                        } finally {
+                          setIsUploadingAvatar(false);
+                        }
+                      };
+                      reader.onerror = () => {
+                        setIsUploadingAvatar(false);
+                        toastError("Could not read selected image.");
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+                {employee.avatar && (
+                  <button
+                    type="button"
+                    disabled={isUploadingAvatar}
+                    onClick={async () => {
+                      setIsUploadingAvatar(true);
+                      try {
+                        await apiRequest(`/employees/${employee.id}/avatar`, { method: "DELETE" });
+                        updateEmployee(employee.id, { avatar: "" });
+                        toastSuccess("Profile photo removed.");
+                        setIsAvatarPickerOpen(false);
+                      } catch (err: any) {
+                        toastError(err?.message || "Failed to remove photo.");
+                      } finally {
+                        setIsUploadingAvatar(false);
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
           document.body
         )}
     </div>
