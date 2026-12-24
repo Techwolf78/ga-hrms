@@ -618,7 +618,13 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                   ? Math.max(0, aelType.annualQuota - aelUsed)
                   : 0;
 
-                return leaveTypes.map((type) => {
+                return leaveTypes
+                  .filter(
+                    (t) =>
+                      t.code !== "AEL" &&
+                      !t.name.toLowerCase().includes("accumulated"),
+                  )
+                  .map((type) => {
                   const isSelected = type.id === selectedPolicy?.id;
                   const used = leaveRequests
                     .filter(
