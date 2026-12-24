@@ -137,6 +137,21 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
 
   const projectedBalance = availableQuota - requestedDays;
 
+  const isOhType = selectedPolicy?.code?.toUpperCase() === "OH";
+  const matchingOptionalHoliday = useMemo(
+    () =>
+      isOhType && (duration !== "FULL_DAY" || fromDate === toDate)
+        ? holidays.find(
+            (h) =>
+              h.date === fromDate &&
+              h.isOptional &&
+              (h.status ?? "PUBLISHED") === "PUBLISHED"
+          )
+        : null,
+    [isOhType, duration, fromDate, toDate, holidays]
+  );
+  const isInvalidOhDate = isOhType && !matchingOptionalHoliday;
+
   const dateAvailability = useMemo(() => {
     const effectiveTo = duration === "FULL_DAY" ? toDate : fromDate;
     const overlapping = leaveRequests.filter(
@@ -339,6 +354,13 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       return;
     }
 
+    if (isInvalidOhDate) {
+      setErrorMessage(
+        "Optional Holiday (OH) can only be applied for a single published Optional Holiday date."
+      );
+      return;
+    }
+
     if (isZeroWorkingDays) {
       setErrorMessage("Selected dates fall only on weekends or public holidays (0 working days).");
       return;
@@ -442,6 +464,11 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         description="Submit a leave request for manager review and approval."
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {isInvalidOhDate && (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
+              Optional Holiday (OH) can only be applied on a single published Optional Holiday date. Check the Holiday Calendar for available dates.
+            </div>
+          )}
           {excludedHolidays.length > 0 && (
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -890,7 +917,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 isElInstanceLimitReached ||
                 isElMaxDaysExceeded ||
                 isInsufficientBalance ||
-                isSlMedicalCertMissing
+                isSlMedicalCertMissing ||
+                isInvalidOhDate
               }
               className="text-xs bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl shadow-xs"
             >
