@@ -114,6 +114,14 @@ export function useRealtimeSync(enabled = true) {
                   void callbacksRef.current.refreshLeaves();
                   void callbacksRef.current.refreshNotifications();
                   void queryClient.invalidateQueries({ queryKey: LEAVES_QUERY_KEY });
+                } else if (parsed.type === "EMPLOYEES_UPDATED") {
+                  void callbacksRef.current.refreshCoreData();
+                  void callbacksRef.current.refreshNotifications();
+                } else if (parsed.type === "PAYROLL_UPDATED") {
+                  void callbacksRef.current.refreshCoreData();
+                  void callbacksRef.current.refreshNotifications();
+                } else if (parsed.type === "NOTIFICATIONS_UPDATED") {
+                  void callbacksRef.current.refreshNotifications();
                 }
               } catch {
                 // Ignore keepalive or non-JSON frames
