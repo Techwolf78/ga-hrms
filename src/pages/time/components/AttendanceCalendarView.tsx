@@ -398,7 +398,17 @@ export function AttendanceCalendarView({
               } else if (status === "WEEK_OFF") {
                 cellBg = "bg-surface-subtle/35";
                 statusLabel = "Week Off";
-                statusBadgeClass = "text-text-muted font-normal";
+                statusBadgeClass = "text-text-secondary bg-surface-subtle border border-surface-border";
+              } else if (
+                cell.isCurrentMonth &&
+                cell.dateStr < currentDate &&
+                !status &&
+                !approvedLeave &&
+                new Date(`${cell.dateStr}T00:00:00`).getDay() !== 0
+              ) {
+                cellBg = "bg-rose-50/20";
+                statusLabel = "Absent";
+                statusBadgeClass = "text-rose-700 bg-rose-50 border border-rose-200";
               }
 
               return (

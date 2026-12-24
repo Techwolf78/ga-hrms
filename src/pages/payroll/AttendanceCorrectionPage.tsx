@@ -157,7 +157,8 @@ export function AttendanceCorrectionPage() {
     const typeCodeById: Record<string, UiCode> = {};
     for (const lt of leaveTypes ?? []) {
       const code = String(lt.code || lt.name || "").toUpperCase();
-      if (code.includes("LWP") || code.includes("LOP") || code.includes("LOSS OF PAY")) typeCodeById[lt.id] = "LWP";
+      if (code.includes("TOUR")) typeCodeById[lt.id] = "P";
+      else if (code.includes("LWP") || code.includes("LOP") || code.includes("LOSS OF PAY")) typeCodeById[lt.id] = "LWP";
       else if (code.includes("SL") || code.includes("SICK")) typeCodeById[lt.id] = "SL";
       else if (code.includes("EL") || code.includes("EARNED")) typeCodeById[lt.id] = "EL";
       else typeCodeById[lt.id] = "CL";
@@ -165,7 +166,8 @@ export function AttendanceCorrectionPage() {
     const map: Record<string, UiCode> = {};
     for (const lr of leaveRequests ?? []) {
       if (lr.status !== "APPROVED" || !lr.fromDate || !lr.toDate) continue;
-      const code: UiCode = typeCodeById[lr.leaveTypeId] ?? "CL";
+      const baseCode: UiCode = typeCodeById[lr.leaveTypeId] ?? "CL";
+      const code: UiCode = baseCode === "P" && lr.isHalfDay ? "HD" : baseCode;
       const start = new Date(`${String(lr.fromDate).slice(0, 10)}T00:00:00Z`);
       const end = new Date(`${String(lr.toDate).slice(0, 10)}T00:00:00Z`);
       for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
