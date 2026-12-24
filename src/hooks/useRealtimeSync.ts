@@ -90,6 +90,18 @@ export function useRealtimeSync(enabled = true) {
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+        const pendingTimers = new Map<string, number>();
+        const schedule = (key: string, fn: () => void) => {
+          const prev = pendingTimers.get(key);
+          if (prev) window.clearTimeout(prev);
+          pendingTimers.set(
+            key,
+            window.setTimeout(() => {
+              pendingTimers.delete(key);
+              fn();
+            }, 300)
+          );
+        };
 
         while (!controller.signal.aborted) {
           const { done, value } = await reader.read();
@@ -107,21 +119,31 @@ export function useRealtimeSync(enabled = true) {
               try {
                 const parsed = JSON.parse(raw) as { type?: string };
                 if (parsed.type === "ATTENDANCE_UPDATED") {
-                  void callbacksRef.current.refreshAttendance();
-                  void callbacksRef.current.refreshNotifications();
-                  void queryClient.invalidateQueries({ queryKey: ATTENDANCE_QUERY_KEY });
+                  schedule("ATTENDANCE", () => {
+                    void callbacksRef.current.refreshAttendance();
+                    void callbacksRef.current.refreshNotifications();
+                    void queryClient.invalidateQueries({ queryKey: ATTENDANCE_QUERY_KEY });
+                  });
                 } else if (parsed.type === "LEAVES_UPDATED") {
-                  void callbacksRef.current.refreshLeaves();
-                  void callbacksRef.current.refreshNotifications();
-                  void queryClient.invalidateQueries({ queryKey: LEAVES_QUERY_KEY });
+                  schedule("LEAVES", () => {
+                    void callbacksRef.current.refreshLeaves();
+                    void callbacksRef.current.refreshNotifications();
+                    void queryClient.invalidateQueries({ queryKey: LEAVES_QUERY_KEY });
+                  });
                 } else if (parsed.type === "EMPLOYEES_UPDATED") {
-                  void callbacksRef.current.refreshCoreData();
-                  void callbacksRef.current.refreshNotifications();
+                  schedule("EMPLOYEES", () => {
+                    void callbacksRef.current.refreshCoreData();
+                    void callbacksRef.current.refreshNotifications();
+                  });
                 } else if (parsed.type === "PAYROLL_UPDATED") {
-                  void callbacksRef.current.refreshCoreData();
-                  void callbacksRef.current.refreshNotifications();
+                  schedule("PAYROLL", () => {
+                    void callbacksRef.current.refreshCoreData();
+                    void callbacksRef.current.refreshNotifications();
+                  });
                 } else if (parsed.type === "NOTIFICATIONS_UPDATED") {
-                  void callbacksRef.current.refreshNotifications();
+                  schedule("NOTIFICATIONS", () => {
+                    void callbacksRef.current.refreshNotifications();
+                  });
                 }
               } catch {
                 // Ignore keepalive or non-JSON frames

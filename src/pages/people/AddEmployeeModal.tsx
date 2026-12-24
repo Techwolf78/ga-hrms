@@ -123,6 +123,8 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const [directMonthlyGross, setDirectMonthlyGross] = useState<number | null>(null);
   const [performanceBonusAmount, setPerformanceBonusAmount] = useState<number>(0);
   const [performanceBonusFrequency, setPerformanceBonusFrequency] = useState<BonusFrequency>("YEARLY");
+  const [joiningBonusAmount, setJoiningBonusAmount] = useState<number>(0);
+  const [joiningBonusFrequency, setJoiningBonusFrequency] = useState<BonusFrequency>("YEARLY");
 
   // Optional Statutory, Bank & Address fields
   const [pan, setPan] = useState("");
@@ -208,6 +210,8 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
     setDirectMonthlyGross(null);
     setPerformanceBonusAmount(0);
     setPerformanceBonusFrequency("YEARLY");
+    setJoiningBonusAmount(0);
+    setJoiningBonusFrequency("YEARLY");
     setPan("");
     setAadhaar("");
     setUan("");
@@ -277,6 +281,8 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         annualCtc: annual,
         performanceBonusAmount: performanceBonusAmount > 0 ? performanceBonusAmount : undefined,
         performanceBonusFrequency: performanceBonusAmount > 0 ? performanceBonusFrequency : undefined,
+        joiningBonusAmount: joiningBonusAmount > 0 ? joiningBonusAmount : undefined,
+        joiningBonusFrequency: joiningBonusAmount > 0 ? joiningBonusFrequency : undefined,
         offerLetterAccepted: false,
         policiesAccepted: false,
         sendInviteEmail: false,
@@ -339,6 +345,8 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         annualCtc: annual,
         performanceBonusAmount: performanceBonusAmount > 0 ? performanceBonusAmount : undefined,
         performanceBonusFrequency: performanceBonusAmount > 0 ? performanceBonusFrequency : undefined,
+        joiningBonusAmount: joiningBonusAmount > 0 ? joiningBonusAmount : undefined,
+        joiningBonusFrequency: joiningBonusAmount > 0 ? joiningBonusFrequency : undefined,
         pan: pan.trim(),
         aadhaar: aadhaar.trim(),
         uan: uan.trim(),
@@ -1163,6 +1171,8 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
           }
           setPerformanceBonusAmount(data.bonusAmount);
           setPerformanceBonusFrequency(data.bonusFrequency);
+          setJoiningBonusAmount(data.joiningBonusAmount ?? 0);
+          setJoiningBonusFrequency(data.joiningBonusFrequency ?? "YEARLY");
         }}
       />
     </>
