@@ -492,7 +492,7 @@ export function CtcIncrementTab() {
       <div className="bg-white rounded-2xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#EDF1F6] flex items-center justify-between">
           <h3 className="text-sm font-bold text-[#111312]">CTC Revision History</h3>
-          <span className="text-xs text-[#697586]">{latestByEmployee.length} employee(s)</span>
+          <span className="text-xs text-[#697586]">{revisions.length} record(s)</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -513,15 +513,16 @@ export function CtcIncrementTab() {
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-[#697586]">Loading revisions...</td>
                 </tr>
-              ) : latestByEmployee.length === 0 ? (
+              ) : revisions.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-[#697586]">
                     No CTC revisions recorded yet.
                   </td>
                 </tr>
               ) : (
-                latestByEmployee.map((r) => {
+                revisions.map((r) => {
                   const emp = employees.find((e: any) => e.id === r.employeeId);
+                  const isLatest = latestByEmployee.some((l) => l.id === r.id);
                   return (
                     <tr key={r.id} className="hover:bg-[#F7F9FB]">
                       <td className="py-3 px-4 font-semibold text-[#111312]">
@@ -584,9 +585,18 @@ export function CtcIncrementTab() {
                           </button>
                           <button
                             type="button"
+                            disabled={!isLatest}
                             onClick={() => handleUndo(r)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700"
-                            title="Undo Increment"
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${
+                              isLatest
+                                ? "border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700"
+                                : "border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed"
+                            }`}
+                            title={
+                              isLatest
+                                ? "Undo Increment"
+                                : "Undo the latest revision for this employee first"
+                            }
                           >
                             <RotateCcw className="w-3 h-3" />
                             Undo

@@ -62,6 +62,7 @@ export interface CtcCalculatorModalProps {
     pfMonthly: number;
     esiMonthly: number;
     ptMonthly: number;
+    tdsMonthly?: number;
     netInHand: number;
     bonusAmount: number;
     bonusFrequency: BonusFrequency;
@@ -202,6 +203,7 @@ export function CtcCalculatorModal({
   const [includePli, setIncludePli] = useState<boolean>(false);
   const [pliFrequency, setPliFrequency] = useState<BonusFrequency>("YEARLY");
   const [pliAmount, setPliAmount] = useState<number>(0);
+  const [customTdsMonthly, setCustomTdsMonthly] = useState<number | null>(null);
 
   // Accordion open/close state
   const [isEarningsOpen, setIsEarningsOpen] = useState(true);
@@ -523,7 +525,11 @@ export function CtcCalculatorModal({
     // 6. Total Cost to Company (CTC) = Gross + Employer Contributions + Joining Bonus + PLI
     const bonusMonthly = bonusMetrics.monthlyBonusEquivalent + pliMetrics.monthlyPliEquivalent;
     const bonusAnnual = bonusMetrics.annualBonus + pliMetrics.annualPli;
-    const totalCtcMonthly = totalGrossMonthly + totalEmployerMonthly + bonusMonthly;
+    const totalCtcMonthly =
+      totalGrossMonthly +
+      totalEmployerMonthly +
+      (bonusFrequency === "MONTHLY" ? bonusMetrics.monthlyBonusEquivalent : 0) +
+      (pliFrequency === "MONTHLY" ? pliMetrics.monthlyPliEquivalent : 0);
     const totalCtcAnnual = totalGrossAnnual + totalEmployerAnnual + bonusAnnual;
 
     // 7. Employee Deductions (Deducted from Gross)
@@ -546,6 +552,8 @@ export function CtcCalculatorModal({
     const tdsComp = components.find((c) => c.id === "tds");
     const tdsMonthly = tdsComp ? (tdsComp.value > 0 ? tdsComp.value : tdsResult.monthlyTds) : 0;
     const tdsAnnual = tdsMonthly * 12;
+    const effectiveTdsMonthly = customTdsMonthly !== null ? customTdsMonthly : tdsMonthly;
+    const effectiveTdsAnnual = effectiveTdsMonthly * 12;
 
     // Custom other deductions
     const otherDeductionsComps = components.filter(
@@ -611,8 +619,8 @@ export function CtcCalculatorModal({
       employeeEsiAnnual,
       ptMonthly,
       ptAnnual,
-      tdsMonthly,
-      tdsAnnual,
+      tdsMonthly: effectiveTdsMonthly,
+      tdsAnnual: effectiveTdsAnnual,
       tdsNote: tdsResult.note,
       calculatedOtherDeductions,
       totalDeductionsMonthly,
@@ -622,7 +630,7 @@ export function CtcCalculatorModal({
       basicRatio,
       isCodeOnWagesCompliant,
     };
-  }, [monthlyGross, components, isPfChecked, isEsiChecked, bonusMetrics, pliMetrics]);
+  }, [monthlyGross, components, isPfChecked, isEsiChecked, bonusMetrics, pliMetrics, customTdsMonthly]);
 
   const handleApply = () => {
     if (onApply) {
@@ -635,6 +643,7 @@ export function CtcCalculatorModal({
         pfMonthly: calculations.employeePfMonthly,
         esiMonthly: calculations.employeeEsiMonthly,
         ptMonthly: calculations.ptMonthly,
+        tdsMonthly: customTdsMonthly ?? calculations.tdsMonthly,
         netInHand: calculations.netInHandMonthly,
         bonusAmount: includePli ? pliAmount : 0,
         bonusFrequency: pliFrequency,
@@ -1252,7 +1261,7 @@ export function CtcCalculatorModal({
                         </div>
                       </td>
                       <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
-                        +{formatINR(bonusMetrics.monthlyBonusEquivalent)}
+                        {bonusFrequency === "MONTHLY" ? `+${formatINR(bonusMetrics.monthlyBonusEquivalent)}` : "N/A"}
                       </td>
                       <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
                         +{formatINR(bonusMetrics.annualBonus)}
@@ -1309,7 +1318,7 @@ export function CtcCalculatorModal({
                         </div>
                       </td>
                       <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
-                        +{formatINR(pliMetrics.monthlyPliEquivalent)}
+                        {pliFrequency === "MONTHLY" ? `+${formatINR(pliMetrics.monthlyPliEquivalent)}` : "N/A"}
                       </td>
                       <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
                         +{formatINR(pliMetrics.annualPli)}
@@ -1423,24 +1432,55 @@ export function CtcCalculatorModal({
                   </tr>
 
                   {/* TDS / Income Tax */}
+                  {components.some((c) => c.id === "tds" || c.name.toLowerCase().includes("tds")) && (
                   <tr className="border-b border-gray-100 hover:bg-gray-50/60 transition-colors">
                     <td className="py-1.5 px-3 border-b border-gray-100">
                       <div className="font-semibold text-gray-950 text-xs">TDS</div>
                       <p className="text-[10px] text-gray-400 mt-0.5">{calculations.tdsNote}</p>
                     </td>
                     <td className="py-1.5 px-3 border-b border-gray-100">
-                      <span className="text-[11px] font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded-md border border-gray-200/70 inline-block font-mono">
-                        Auto (u/s 87A)
-                      </span>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-2 text-[11px] font-bold text-gray-500">₹</span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={customTdsMonthly !== null ? String(customTdsMonthly) : ""}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+                            setCustomTdsMonthly(raw === "" ? null : Number(raw));
+                          }}
+                          placeholder={String(calculations.tdsMonthly || 0)}
+                          className="w-24 pl-5 pr-2 py-0.5 text-[11px] font-semibold text-gray-900 bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-950 font-mono"
+                          title="Leave blank for Auto (u/s 87A), or enter custom monthly TDS"
+                        />
+                      </div>
                     </td>
                     <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
-                      {calculations.tdsMonthly > 0 ? `-${formatINR(calculations.tdsMonthly)}` : "₹0"}
+                      {(customTdsMonthly ?? calculations.tdsMonthly) > 0
+                        ? `-${formatINR(customTdsMonthly ?? calculations.tdsMonthly)}`
+                        : "₹0"}
                     </td>
                     <td className="py-1.5 px-3 text-right font-medium text-gray-500 font-mono whitespace-nowrap text-xs border-b border-gray-100">
-                      {calculations.tdsAnnual > 0 ? `-${formatINR(calculations.tdsAnnual)}` : "₹0"}
+                      {(customTdsMonthly ?? calculations.tdsMonthly) > 0
+                        ? `-${formatINR((customTdsMonthly ?? calculations.tdsMonthly) * 12)}`
+                        : "₹0"}
                     </td>
-                    <td className="border-b border-gray-100"></td>
+                    <td className="py-1.5 px-2 text-center border-b border-gray-100">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setComponents((prev) =>
+                            prev.filter((c) => c.id !== "tds" && !c.name.toLowerCase().includes("tds"))
+                          )
+                        }
+                        className="text-gray-400 hover:text-gray-950 p-1 rounded-md hover:bg-gray-100 transition-colors"
+                        title="Remove TDS"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
                   </tr>
+                  )}
 
                   {/* Other custom deductions */}
                   {calculations.calculatedOtherDeductions.map((item) => (
@@ -1584,7 +1624,7 @@ export function CtcCalculatorModal({
             <div className="h-4 w-px bg-gray-300" />
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-bold text-gray-500 uppercase font-sans">Monthly CTC:</span>
-              <span className="font-extrabold text-gray-950 text-sm">{formatINR(Math.round(calculations.totalCtcAnnual / 12))}</span>
+              <span className="font-extrabold text-gray-950 text-sm">{formatINR(calculations.totalCtcMonthly)}</span>
               <span className="text-[10px] text-gray-400 font-sans">/mo</span>
             </div>
           </div>

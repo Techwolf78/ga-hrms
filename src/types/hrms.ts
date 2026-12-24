@@ -120,6 +120,8 @@ export interface Employee {
   annualCtc: number;
   performanceBonusAmount?: number;
   performanceBonusFrequency?: "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
+  joiningBonusAmount?: number;
+  joiningBonusFrequency?: "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
 
   // Extended Onboarding & Profile details (from Onboarding Wizard)
   middleName?: string;

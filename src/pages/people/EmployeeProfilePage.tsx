@@ -2286,10 +2286,35 @@ export function EmployeeProfilePage() {
           initialGross={
             editMonthlyGross || estimateMonthlyGrossFromAnnualCtc(editAnnualCtc)
           }
-          onApply={(data) => {
+          onApply={async (data) => {
             setEditAnnualCtc(data.annualCtc);
             setEditMonthlyGross(data.monthlyGross);
             setEditCtc(data.monthlyGross);
+            try {
+              await apiRequest(`/payroll/salary-structures/${employee.id}`, {
+                method: "PUT",
+                body: JSON.stringify({
+                  monthlyCtc: data.monthlyGross,
+                  annualCtc: data.annualCtc,
+                  basic: data.basicMonthly,
+                  hra: data.hraMonthly,
+                  specialAllowance: data.specialMonthly,
+                  conveyance: 0,
+                  medicalAllowance: 0,
+                  bonus: data.bonusAnnual ?? 0,
+                  pfEmployee: data.pfMonthly,
+                  pfEmployer: data.employerPfMonthly ?? 0,
+                  esicEmployee: data.esiMonthly,
+                  esicEmployer: data.employerEsiMonthly ?? 0,
+                  professionalTax: data.ptMonthly,
+                  tdsMonthly: data.tdsMonthly ?? 0,
+                  otherDeductions: 0,
+                }),
+              });
+              toastSuccess("Salary structure & TDS saved to database!");
+            } catch (err: any) {
+              toastError(err?.message || "Failed to save salary structure.");
+            }
           }}
         />
       )}
