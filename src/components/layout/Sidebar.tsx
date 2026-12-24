@@ -669,7 +669,13 @@ export function Sidebar({
         <div className="flex items-center gap-2.5">
           <div className="relative">
             <Avatar
-              src={user?.avatar}
+              src={
+                employees.find(
+                  (e) =>
+                    (user?.employeeId && (e.id === user.employeeId || e.employeeCode === user.employeeId)) ||
+                    (user?.email && e.email?.toLowerCase() === user.email.toLowerCase())
+                )?.avatar ?? user?.avatar
+              }
               name={user?.name || "User"}
               size="sm"
             />

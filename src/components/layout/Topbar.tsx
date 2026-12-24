@@ -45,6 +45,7 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
     refreshCoreData,
     settings,
     updateSettings,
+    employees,
   } = useHrms();
   const navigate = useNavigate();
 
@@ -403,7 +404,13 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
             className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-[#1F8476]/20 transition-all"
           >
             <Avatar
-              src={user?.avatar}
+              src={
+                employees.find(
+                  (e) =>
+                    (user?.employeeId && (e.id === user.employeeId || e.employeeCode === user.employeeId)) ||
+                    (user?.email && e.email?.toLowerCase() === user.email.toLowerCase())
+                )?.avatar ?? user?.avatar
+              }
               name={user?.name || "User"}
               size="sm"
             />
