@@ -241,7 +241,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     selectedPolicyCode === "SL" && requestedDays > 2 && !attachment;
   const isZeroWorkingDays = requestedDays <= 0;
   const isInsufficientBalance = Boolean(
-    selectedPolicy?.isPaid && requestedDays > 0 && projectedBalance < 0,
+    selectedPolicy?.isPaid && selectedPolicyCode !== "TOUR" && requestedDays > 0 && projectedBalance < 0,
   );
   const isDurationConflict =
     dateAvailability.isFullyBlocked ||
@@ -491,7 +491,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             </div>
           )}
 
-          {isInProbation && selectedPolicy?.code !== "LWP" && (
+          {isInProbation && selectedPolicy?.code !== "LWP" && selectedPolicy?.code !== "TOUR" && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
