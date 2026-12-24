@@ -337,7 +337,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                 return `${startYear}–${String(startYear + 1).slice(-2)}`;
               })()})
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
               {myBalances
                 .filter((policy) => policy.code.toUpperCase() !== "TOUR")
                 .map((policy) => {

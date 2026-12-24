@@ -454,7 +454,7 @@ export class ClientSearchService implements ISearchService {
           subtitle: "People > Visual Hierarchy & Reporting Lines",
           keywords: "org hierarchy chart tree reporting structure",
           path: "/people/org-chart",
-          roles: ["SUPER_ADMIN", "HR_ADMIN", "MANAGER"],
+          roles: ["SUPER_ADMIN", "HR_ADMIN"],
           icon: Layers,
         },
         {
