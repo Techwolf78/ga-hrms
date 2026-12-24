@@ -338,7 +338,9 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               })()})
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {myBalances.map((policy) => {
+              {myBalances
+                .filter((policy) => policy.code.toUpperCase() !== "TOUR")
+                .map((policy) => {
                 const percentAvailable =
                   policy.allocated > 0
                     ? Math.round((policy.available / policy.allocated) * 100)
