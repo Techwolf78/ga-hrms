@@ -337,8 +337,8 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                 return `${startYear}–${String(startYear + 1).slice(-2)}`;
               })()})
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {myBalances.slice(0, 4).map((policy) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {myBalances.map((policy) => {
                 const percentAvailable =
                   policy.allocated > 0
                     ? Math.round((policy.available / policy.allocated) * 100)
@@ -346,40 +346,34 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                 return (
                   <div
                     key={policy.id}
-                    className="p-4 rounded-2xl border border-[#DDE3EA] bg-white shadow-xs hover:border-[#80B6A1] transition-all flex flex-col justify-between"
+                    className="p-3.5 rounded-2xl border border-[#DDE3EA] bg-white hover:border-[#1B2430]/30 transition-colors flex flex-col justify-between"
                   >
                     <div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full"
-                            style={{ backgroundColor: policy.color }}
-                          />
-                          <span className="font-bold text-xs text-[#1B2430]">{policy.code}</span>
-                        </div>
-                        <Badge variant="cyan" size="sm">
-                          {policy.isPaid ? "Paid" : "Unpaid"}
-                        </Badge>
-                      </div>
-
-                      <p className="text-xs font-semibold text-[#1B2430] mt-2 truncate">
-                        {policy.name}
-                      </p>
-
-                      <div className="mt-3 flex items-baseline justify-between">
-                        <div>
-                          <span className="text-2xl font-bold text-[#1B2430] font-mono">
-                            {policy.available}
-                          </span>
-                          <span className="text-xs text-[#697586] ml-1">days left</span>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[#111312]">
-                          {percentAvailable}% available
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide text-white"
+                          style={{ backgroundColor: policy.color || "#111312" }}
+                        >
+                          {policy.code}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#697586] font-mono">
+                          {percentAvailable}%
                         </span>
                       </div>
 
-                      {/* Visual progress bar */}
-                      <div className="w-full h-1.5 rounded-full bg-[#F0F4F8] mt-2 overflow-hidden">
+                      <p className="text-xs font-medium text-[#4B5D6B] mt-2 truncate">
+                        {policy.name}
+                      </p>
+
+                      <div className="mt-2 flex items-baseline gap-1">
+                        <span className="text-2xl font-bold text-[#1B2430] font-mono leading-none">
+                          {policy.available}
+                        </span>
+                        <span className="text-[11px] text-[#697586]">left</span>
+                      </div>
+
+                      {/* Minimal progress bar */}
+                      <div className="w-full h-1 rounded-full bg-[#F0F4F8] mt-2.5 overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-300"
                           style={{
@@ -390,8 +384,8 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                       </div>
                     </div>
 
-                    <div className="pt-3 mt-3 border-t border-[#DDE3EA] flex items-center justify-between text-[11px] text-[#697586]">
-                      <span>Used: <strong className="text-[#1B2430]">{policy.used}d</strong></span>
+                    <div className="pt-2.5 mt-2.5 border-t border-[#EDF1F6] flex items-center justify-between text-[11px] text-[#697586]">
+                      <span>Used <strong className="text-[#1B2430] font-mono">{policy.used}d</strong></span>
                       {policy.pending > 0 && (
                         <span className="text-[#E69F00] font-semibold">
                           Pending: {policy.pending}d
