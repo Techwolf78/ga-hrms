@@ -244,11 +244,6 @@ export function AttendancePage() {
             badgeVariant: "neutral" as const,
           },
           {
-            id: "LIVE_CHECKIN",
-            label: "Geo Selfie Punch",
-            icon: <Camera className="w-3.5 h-3.5" />,
-          },
-          {
             id: "MANAGER_TEAM",
             label: "My Team Attendance",
             icon: <Users className="w-3.5 h-3.5" />,
@@ -259,6 +254,11 @@ export function AttendancePage() {
             icon: <ClockAlert className="w-3.5 h-3.5" />,
             badge: teamPendingCount > 0 ? teamPendingCount : undefined,
             badgeVariant: "warning" as const,
+          },
+          {
+            id: "LIVE_CHECKIN",
+            label: "Geo Selfie Punch",
+            icon: <Camera className="w-3.5 h-3.5" />,
           },
         ];
 
@@ -271,16 +271,16 @@ export function AttendancePage() {
             icon: <UserCheck className="w-3.5 h-3.5" />,
           },
           {
-            id: "LIVE_CHECKIN",
-            label: "Geo Selfie Punch",
-            icon: <Camera className="w-3.5 h-3.5" />,
-          },
-          {
             id: "EMPLOYEE_REQUESTS",
             label: "My Requests",
             icon: <ClockAlert className="w-3.5 h-3.5" />,
             badge: myPendingCount > 0 ? myPendingCount : undefined,
             badgeVariant: "neutral" as const,
+          },
+          {
+            id: "LIVE_CHECKIN",
+            label: "Geo Selfie Punch",
+            icon: <Camera className="w-3.5 h-3.5" />,
           },
         ];
     }

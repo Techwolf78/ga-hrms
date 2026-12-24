@@ -547,17 +547,12 @@ export function GeoSelfieAttendanceView({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-bold text-[#111312]">
-                  Live Geo-Location & Selfie Attendance
+                <h2 className="text-base sm:text-lg font-bold text-[#111312]">
+                  Selfie Attendance
                 </h2>
-                <Badge variant="neutral" size="sm">
-                  UI Preview Mode
-                </Badge>
               </div>
-              <p className="text-xs text-[#4B5D6B] mt-0.5">
-                Click your live picture with verified GPS location to record today's attendance (
-                {formatDate(todayStr)} · {assignedShift?.name || "General Shift"}{" "}
-                {assignedShift?.startTime || "09:30"}–{assignedShift?.endTime || "18:30"}).
+              <p className="text-xs sm:text-sm text-[#4B5D6B] mt-0.5">
+                Take a selfie to mark your attendance for today.
               </p>
             </div>
           </div>
@@ -783,23 +778,25 @@ export function GeoSelfieAttendanceView({
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
                     <Button
                       variant="secondary"
-                      size="md"
+                      size="lg"
+                      className="w-full min-h-[48px] text-sm font-bold"
                       disabled={cameraState !== "active"}
                       onClick={handleCaptureFromCamera}
-                      leftIcon={<Camera className="w-4 h-4 text-[#A3E635]" />}
+                      leftIcon={<Camera className="w-5 h-5 text-[#A3E635]" />}
                     >
-                      Click Selfie Photo
+                      Take Selfie
                     </Button>
                     <Button
                       variant="outline"
-                      size="md"
+                      size="lg"
+                      className="w-full min-h-[48px] text-sm font-bold"
                       onClick={() => fileInputRef.current?.click()}
-                      leftIcon={<Upload className="w-3.5 h-3.5" />}
+                      leftIcon={<Upload className="w-4 h-4" />}
                     >
-                      Upload / Mobile Camera
+                      Open Phone Camera
                     </Button>
                   </div>
                 )}
@@ -1045,23 +1042,21 @@ export function GeoSelfieAttendanceView({
                 <Button
                   variant="primary"
                   size="lg"
-                  className="w-full font-bold"
+                  className="w-full min-h-[54px] text-base font-bold"
                   disabled={!canSubmit}
                   isLoading={submitting}
                   onClick={handleSubmitGeoPunch}
-                  leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                  leftIcon={<CheckCircle2 className="w-5 h-5" />}
                 >
-                  {punchType === "IN"
-                    ? "Mark Punch IN & Record Attendance"
-                    : "Mark Punch OUT & Update Hours"}
+                  {punchType === "IN" ? "Mark IN" : "Mark OUT"}
                 </Button>
 
                 {!canSubmit && (
-                  <p className="text-[11px] text-center text-text-muted">
+                  <p className="text-xs text-center font-medium text-text-muted">
                     {!capturedPhoto
-                      ? "Click or upload your selfie photo to enable submission."
+                      ? "Step 1: Take your selfie above first"
                       : locationState.status !== "ready"
-                      ? "Waiting for live GPS coordinates to enable submission."
+                      ? "Step 2: Waiting for GPS location..."
                       : ""}
                   </p>
                 )}
