@@ -10,7 +10,13 @@ export interface AvatarProps {
   status?: "online" | "offline" | "busy" | "away";
 }
 
-export function Avatar({ name = "", size = "md", className, status }: AvatarProps) {
+export function Avatar({ src, name = "", size = "md", className, status }: AvatarProps) {
+  const [imageError, setImageError] = React.useState(false);
+
+  React.useEffect(() => {
+    setImageError(false);
+  }, [src]);
+
   const sizeMap = {
     xs: "w-6 h-6 text-[10px]",
     sm: "w-8 h-8 text-xs",
@@ -78,14 +84,23 @@ export function Avatar({ name = "", size = "md", className, status }: AvatarProp
         )}
         title={name || undefined}
       >
-        <div
-          className={cn(
-            "w-full h-full flex items-center justify-center bg-gradient-to-tr text-white",
-            getGradient(name)
-          )}
-        >
-          <User className={iconSizeMap[size]} strokeWidth={2} />
-        </div>
+        {src && !imageError ? (
+          <img
+            src={src}
+            alt={name || "User"}
+            className="w-full h-full object-cover"
+            onError={() => setImageError(true)}
+          />
+        ) : (
+          <div
+            className={cn(
+              "w-full h-full flex items-center justify-center bg-gradient-to-tr text-white",
+              getGradient(name)
+            )}
+          >
+            <User className={iconSizeMap[size]} strokeWidth={2} />
+          </div>
+        )}
       </div>
 
       {status && (

@@ -797,8 +797,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                         setQuickAnnualCtc(digits ? Number(digits) : 0);
                         setQuickMonthlyGross(null);
                       }}
-                      placeholder="600000"
-                      required
+                      placeholder="Optional (0 if TBD)"
                     />
                     <div className="text-[11px] text-gray-500 flex justify-between pt-0.5">
                       <span>Gross Monthly Estimate:</span>
@@ -862,22 +861,20 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                     placeholder="Optional"
                   />
                   <Input
-                    label="Last Name"
+                    label="Last Name (Optional)"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Last name"
-                    required
+                    placeholder="Optional"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <Input
-                    label="Official Work Email"
+                    label="Official Work Email (Optional)"
                     type="email"
                     value={workEmail}
                     onChange={(e) => setWorkEmail(e.target.value)}
-                    placeholder="name@gryphonacademy.co.in"
-                    required
+                    placeholder="Optional (e.g. name@gryphonacademy.co.in)"
                   />
                   <Input
                     label="Personal Email"
@@ -1060,8 +1057,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                         setDirectAnnualCtc(digits ? Number(digits) : 0);
                         setDirectMonthlyGross(null);
                       }}
-                      placeholder="600000"
-                      required
+                      placeholder="Optional (0 if TBD)"
                     />
                   </div>
                   <div className="space-y-1 text-xs bg-white p-3 rounded-lg border border-gray-200">

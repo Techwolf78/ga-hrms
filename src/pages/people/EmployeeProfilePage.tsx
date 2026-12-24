@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -31,6 +32,9 @@ import {
   RefreshCw,
   Copy,
   Calculator,
+  Camera,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 import {
   CtcCalculatorModal,
@@ -114,6 +118,7 @@ export function EmployeeProfilePage() {
   const { user } = useAuth();
   const toast = useToast();
   const toastSuccess = toast.success;
+  const toastError = toast.error;
 
   const {
     employees,
@@ -168,6 +173,7 @@ export function EmployeeProfilePage() {
     employee?.monthlyCtc || null
   );
   const [isCtcCalculatorOpen, setIsCtcCalculatorOpen] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [editDeptId, setEditDeptId] = useState(employee?.departmentId || "");
   const [editDesigId, setEditDesigId] = useState(employee?.designationId || "");
   const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
@@ -531,7 +537,7 @@ export function EmployeeProfilePage() {
       <div className="bg-white rounded-3xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] p-6 sm:p-7">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
-            <div className="relative">
+            <div className="relative group">
               {employee.avatar ? (
                 <img
                   src={employee.avatar}
@@ -543,11 +549,94 @@ export function EmployeeProfilePage() {
                   {employee.firstName?.[0]}
                 </div>
               )}
-              <span
-                className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${
-                  employee.status === "ACTIVE" ? "bg-[#62D84E]" : "bg-amber-400"
-                }`}
-              />
+              {isUploadingAvatar && (
+                <div className="absolute inset-0 rounded-2xl bg-black/45 flex items-center justify-center">
+                  <Loader2 className="w-6 h-6 text-white animate-spin" />
+                </div>
+              )}
+              {canEdit && (
+                <>
+                  <label
+                    className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#111312] hover:bg-[#1F8476] text-white border-2 border-white shadow-sm flex items-center justify-center cursor-pointer transition-colors"
+                    title="Change profile photo"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        if (file.size > 2 * 1024 * 1024) {
+                          toastError("Please choose an image under 2 MB.");
+                          return;
+                        }
+                        const reader = new FileReader();
+                        setIsUploadingAvatar(true);
+                        reader.onload = async () => {
+                          try {
+                            const dataUrl = String(reader.result || "");
+                            const res = await apiRequest<{ id: string; url: string }>(
+                              `/employees/${employee.id}/avatar/upload`,
+                              {
+                                method: "POST",
+                                body: JSON.stringify({
+                                  fileName: file.name,
+                                  mimeType: file.type,
+                                  dataUrl,
+                                }),
+                              }
+                            );
+                            if (res?.url) {
+                              updateEmployee(employee.id, { avatar: res.url });
+                              toastSuccess("Profile photo updated!");
+                            }
+                          } catch (err: any) {
+                            toastError(err?.message || "Failed to upload photo.");
+                          } finally {
+                            setIsUploadingAvatar(false);
+                          }
+                        };
+                        reader.onerror = () => {
+                          setIsUploadingAvatar(false);
+                          toastError("Could not read selected image.");
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  {employee.avatar && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setIsUploadingAvatar(true);
+                        try {
+                          await apiRequest(`/employees/${employee.id}/avatar`, { method: "DELETE" });
+                          updateEmployee(employee.id, { avatar: "" });
+                          toastSuccess("Profile photo removed.");
+                        } catch (err: any) {
+                          toastError(err?.message || "Failed to remove photo.");
+                        } finally {
+                          setIsUploadingAvatar(false);
+                        }
+                      }}
+                      className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-white hover:bg-rose-50 text-rose-600 border border-gray-200 shadow-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      title="Remove profile photo"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </>
+              )}
+              {!canEdit && (
+                <span
+                  className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${
+                    employee.status === "ACTIVE" ? "bg-[#62D84E]" : "bg-amber-400"
+                  }`}
+                />
+              )}
             </div>
 
             <div className="space-y-1">
@@ -2540,11 +2629,12 @@ export function EmployeeProfilePage() {
           </div>
         </Modal>
       )}
-      {previewDoc && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => setPreviewDoc(null)}
-        >
+      {previewDoc &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+            onClick={() => setPreviewDoc(null)}
+          >
           <div
             className="bg-white rounded-2xl border border-[#DDE3EA] shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -2585,8 +2675,9 @@ export function EmployeeProfilePage() {
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }
