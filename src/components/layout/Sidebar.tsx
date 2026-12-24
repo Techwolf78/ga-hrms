@@ -209,16 +209,20 @@ export function Sidebar({
           items: [
             { label: "My Goals & Reviews", path: "/performance", icon: Target },
             { label: "My Allocated Assets", path: "/assets", icon: Laptop },
-            { label: "Careers & Referrals", path: "/recruitment", icon: Briefcase },
             { label: "Document Vault", path: "/people/documents", icon: FileText },
-            { label: "Self Onboarding", path: "/onboarding", icon: UserCheck },
+            ...(!employees.find(
+              (e) =>
+                (user?.employeeId && (e.id === user.employeeId || e.employeeCode === user.employeeId)) ||
+                (user?.email && e.email?.toLowerCase() === user.email.toLowerCase())
+            )?.onboardingCompleted
+              ? [{ label: "Self Onboarding", path: "/onboarding", icon: UserCheck }]
+              : []),
           ],
         },
         {
           group: "Company",
           collapsible: true,
           items: [
-            { label: "Organization Tree", path: "/people/organization", icon: Network },
             {
               label: "Notifications",
               path: "/admin/notifications",
@@ -278,7 +282,6 @@ export function Sidebar({
           collapsible: true,
           items: [
             { label: "My Leave Balances", path: "/leave/overview", icon: CalendarRange },
-            { label: "Organization Tree", path: "/people/organization", icon: Network },
             { label: "Document Vault", path: "/people/documents", icon: FileText },
             { label: "Holiday Calendar", path: "/time/holidays", icon: CalendarCheck2 },
             {

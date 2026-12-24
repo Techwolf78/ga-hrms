@@ -78,6 +78,29 @@ export function PerformancePage() {
     [cycleRecords]
   );
 
+  if (role === "EMPLOYEE" || role === "MANAGER") {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center p-6">
+        <div className="w-full max-w-lg bg-white rounded-3xl border border-[#DDE3EA] shadow-[0_4px_24px_rgba(3,45,66,0.05)] p-8 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#E9F5F3] text-[#1F8476] flex items-center justify-center">
+            <Award className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#FEF7E0] text-[#9A6700] border border-[#FEEFC3]">
+              Coming Soon
+            </span>
+            <h1 className="text-xl font-bold text-[#1B2430]">
+              My Goals &amp; Reviews
+            </h1>
+            <p className="text-xs text-[#697586] leading-relaxed max-w-sm mx-auto">
+              Under development. Goals, KRAs, and reviews will be available here soon.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const pendingActionCount = useMemo(
     () =>
       cycleRecords.filter(
