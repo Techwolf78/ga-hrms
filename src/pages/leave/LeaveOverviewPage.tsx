@@ -573,60 +573,74 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               <Card>
                 <CardHeader>
                   <div>
-                    <CardTitle>Team Upcoming Leaves &amp; Coverage</CardTitle>
+                    <CardTitle>Team Leave Balances</CardTitle>
                     <p className="text-xs text-[#697586] mt-0.5">
-                      Direct reports scheduled on approved leave over the next 14 days.
+                      Live leave balances for your direct reports.
                     </p>
                   </div>
                   <Badge variant="cyan" size="sm">
-                    {teamUpcomingLeaves.length} Team Members
+                    {directReports.length} Members
                   </Badge>
                 </CardHeader>
-                <CardContent>
-                  {teamUpcomingLeaves.length === 0 ? (
+                <CardContent className="p-0">
+                  {directReports.length === 0 ? (
                     <div className="text-center py-12 text-[#697586]">
                       <Users className="w-8 h-8 mx-auto text-[#111312] mb-2" />
-                      <p className="font-semibold text-xs text-[#1B2430]">Full Team Coverage Active</p>
-                      <p className="text-[11px] text-[#697586] mt-0.5">
-                        None of your direct reports have scheduled absences in the next two weeks.
-                      </p>
+                      <p className="font-semibold text-xs text-[#1B2430]">No Direct Reports</p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      {teamUpcomingLeaves.map((l) => {
-                        const emp = employees.find((e) => e.id === l.employeeId);
-                        const lt = leaveTypes.find((t) => t.id === l.leaveTypeId);
-                        return (
-                          <div
-                            key={l.id}
-                            className="p-3 bg-white rounded-xl border border-[#DDE3EA] flex items-center justify-between text-xs"
-                          >
-                            <div className="flex items-center gap-3">
-                              <Avatar
-                                src={emp?.avatar}
-                                name={`${emp?.firstName} ${emp?.lastName}`}
-                                size="sm"
-                              />
-                              <div>
-                                <span className="font-semibold text-[#1B2430] block">
-                                  {emp?.firstName} {emp?.lastName}
-                                </span>
-                                <span className="text-[11px] text-[#697586]">
-                                  {formatDate(l.fromDate)} → {formatDate(l.toDate)} ({l.days} days)
-                                </span>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <Badge variant="success" size="sm">
-                                {lt?.code || "Approved"}
-                              </Badge>
-                              <span className="text-[10px] text-[#697586] block mt-1 italic max-w-xs truncate">
-                                "{l.reason}"
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#F7F9FB] border-b border-[#EDF1F6] text-[10px] uppercase tracking-wider text-[#697586] font-semibold">
+                            <th className="py-2.5 px-4">Employee</th>
+                            {leaveTypes
+                              .filter((lt) => lt.code.toUpperCase() !== "LWP")
+                              .map((lt) => (
+                                <th key={lt.id} className="py-2.5 px-3 text-center">
+                                  {lt.code}
+                                </th>
+                              ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#EDF1F6]">
+                          {directReports.map((emp) => (
+                            <tr key={emp.id} className="hover:bg-[#F7F9FB]/60">
+                              <td className="py-2.5 px-4">
+                                <div className="flex items-center gap-2.5">
+                                  <Avatar
+                                    src={emp.avatar}
+                                    name={`${emp.firstName} ${emp.lastName}`}
+                                    size="xs"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-[#1B2430] truncate">
+                                      {emp.firstName} {emp.lastName}
+                                    </p>
+                                    <p className="text-[10px] text-[#697586] font-mono">
+                                      {emp.employeeCode}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              {leaveTypes
+                                .filter((lt) => lt.code.toUpperCase() !== "LWP")
+                                .map((lt) => {
+                                  const bal = leaveBalances.find(
+                                    (b) => b.employeeId === emp.id && b.leaveTypeId === lt.id
+                                  );
+                                  return (
+                                    <td key={lt.id} className="py-2.5 px-3 text-center font-mono">
+                                      <span className="font-semibold text-[#1B2430]">
+                                        {bal?.available ?? 0}
+                                      </span>
+                                    </td>
+                                  );
+                                })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </CardContent>
