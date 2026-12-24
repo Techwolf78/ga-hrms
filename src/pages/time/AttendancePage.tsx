@@ -118,7 +118,16 @@ export function AttendancePage() {
     }
   };
 
+  const [syncCooldown, setSyncCooldown] = useState(0);
+
+  React.useEffect(() => {
+    if (syncCooldown <= 0) return;
+    const t = window.setTimeout(() => setSyncCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [syncCooldown]);
+
   const handleSelfRecalculate = async () => {
+    if (isRecalculating || syncCooldown > 0) return;
     setIsRecalculating(true);
     try {
       await apiRequest("/attendance/recalculate-self", {
@@ -126,8 +135,9 @@ export function AttendancePage() {
         body: JSON.stringify({ month: currentDate.slice(0, 7) }),
       });
       await loadAttendanceMonth(currentDate.slice(0, 7));
+      setSyncCooldown(30);
     } catch {
-      // Cooldown or finalized payroll
+      setSyncCooldown(30);
     } finally {
       setIsRecalculating(false);
     }
@@ -415,11 +425,15 @@ export function AttendancePage() {
           {isPersonalView && (
             <Button
               onClick={handleSelfRecalculate}
-              disabled={isRecalculating}
+              disabled={isRecalculating || syncCooldown > 0}
               variant="outline"
               size="md"
             >
-              {isRecalculating ? "Syncing..." : "Sync Status"}
+              {isRecalculating
+                ? "Syncing..."
+                : syncCooldown > 0
+                  ? `Synced (${syncCooldown}s)`
+                  : "Sync Status"}
             </Button>
           )}
           <Button
