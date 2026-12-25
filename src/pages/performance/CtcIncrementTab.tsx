@@ -585,6 +585,27 @@ export function CtcIncrementTab() {
                           </button>
                           <button
                             type="button"
+                            disabled={sendingMailId === r.id}
+                            onClick={() => {
+                              const empObj = employees.find((e: any) => e.id === r.employeeId);
+                              const name = empObj ? `${empObj.firstName} ${empObj.lastName}`.trim() : "Employee";
+                              setMailSubject(`Revised Appraisal & Increment Letter (${r.cycleName}) — Updated Structure`);
+                              setMailBody(
+                                `Dear ${name},\n\n` +
+                                `Please find attached the revised version of your official Appraisal & Increment Letter (${r.cycleName}), effective from ${r.effectiveDate}.\n\n` +
+                                `We have updated the compensation annexure to a clearer, standardized breakup format. Your revised Annual CTC (₹${Math.round(r.newAnnualCtc).toLocaleString("en-IN")}/-) and increment percentage (${r.incrementPercent}%) remain completely unchanged.\n\n` +
+                                `Kindly disregard the earlier copy and keep this revised letter for your records.`
+                              );
+                              setMailPreviewRev(r);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-800 disabled:opacity-50"
+                            title="Send Revised Appraisal Letter (Temporary)"
+                          >
+                            <Mail className="w-3 h-3" />
+                            REV
+                          </button>
+                          <button
+                            type="button"
                             disabled={!isLatest}
                             onClick={() => handleUndo(r)}
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${
