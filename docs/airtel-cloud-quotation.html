@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Airtel Cloud Cost Quotation — GA-HRMS</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #111827;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 24px 16px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .print-bar {
+      max-width: 760px;
+      margin: 0 auto 12px;
+      text-align: right;
+    }
+    .print-bar button {
+      background: #111827;
+      color: #ffffff;
+      border: none;
+      padding: 7px 14px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .page {
+      max-width: 760px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      padding: 36px 40px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 14px;
+      border-bottom: 2px solid #111827;
+      margin-bottom: 20px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: #111827;
+    }
+    .header .subtitle {
+      margin: 3px 0 0;
+      font-size: 11px;
+      color: #4b5563;
+    }
+    .header .meta-right {
+      text-align: right;
+      font-size: 11px;
+      color: #374151;
+    }
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      font-size: 11.5px;
+    }
+    .meta-table td {
+      border: 1px solid #d1d5db;
+      padding: 7px 10px;
+      vertical-align: top;
+      width: 50%;
+    }
+    .meta-table .label {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: #6b7280;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 2px;
+    }
+    h2 {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #111827;
+      margin: 20px 0 8px;
+    }
+    table.cost {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      margin-bottom: 18px;
+    }
+    table.cost th,
+    table.cost td {
+      border: 1px solid #d1d5db;
+      padding: 8px 10px;
+    }
+    table.cost thead th {
+      background: #f3f4f6;
+      color: #111827;
+      font-weight: 700;
+      text-align: left;
+    }
+    table.cost th.num,
+    table.cost td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    table.cost tr.total-row td {
+      font-weight: 700;
+      background: #f9fafb;
+      border-top: 1.5px solid #111827;
+    }
+    table.cost tr.grand-row td {
+      font-weight: 700;
+      font-size: 12px;
+      border-top: 1.5px solid #111827;
+      border-bottom: 2px solid #111827;
+      background: #f3f4f6;
+    }
+    .notes {
+      margin: 6px 0 0;
+      padding-left: 18px;
+      font-size: 11px;
+      color: #374151;
+      line-height: 1.6;
+    }
+    .signatures {
+      display: table;
+      width: 100%;
+      margin-top: 42px;
+      font-size: 11px;
+    }
+    .sig-col {
+      display: table-cell;
+      width: 48%;
+      vertical-align: bottom;
+    }
+    .sig-gap {
+      display: table-cell;
+      width: 4%;
+    }
+    .sig-line {
+      border-top: 1px solid #111827;
+      padding-top: 6px;
+    }
+    .footer {
+      margin-top: 28px;
+      padding-top: 10px;
+      border-top: 1px solid #d1d5db;
+      font-size: 10px;
+      color: #6b7280;
+      display: flex;
+      justify-content: space-between;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .print-bar { display: none; }
+      .page { border: none; padding: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <div class="page">
+    <div class="header">
+      <div>
+        <h1>CLOUD INFRASTRUCTURE COST QUOTATION</h1>
+        <div class="subtitle">Airtel Cloud &mdash; GA-HRMS Production Server (Purchase Order Annexure)</div>
+      </div>
+      <div class="meta-right">
+        <div><strong>Ref:</strong> GA/IT/PO-AIRTEL/2026-13</div>
+        <div><strong>Date:</strong> 25 Dec 2026</div>
+      </div>
+    </div>
+
+    <table class="meta-table">
+      <tr>
+        <td>
+          <div class="label">Customer</div>
+          <strong>Gryphon Academy Pvt. Ltd.</strong><br />
+          9th Floor, Olympia Business House (Achalare),<br />
+          Baner, Pune, Maharashtra &ndash; 411045
+        </td>
+        <td>
+          <div class="label">Vendor / Estimate Details</div>
+          <strong>Airtel Cloud (Public Cloud)</strong><br />
+          Price List: VA Fixed<br />
+          Term: 1 Year Commit &mdash; Monthly Arrear (12 Months)
+        </td>
+      </tr>
+    </table>
+
+    <h2>1. Cost Summary (INR)</h2>
+    <table class="cost">
+      <thead>
+        <tr>
+          <th style="width: 6%; text-align: center;">Sr.</th>
+          <th style="width: 40%;">Description</th>
+          <th style="width: 22%;">Specification</th>
+          <th class="num" style="width: 16%;">Monthly (INR)</th>
+          <th class="num" style="width: 16%;">Annual (INR)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="text-align: center;">1</td>
+          <td>Compute VM (<code>hrms-server</code>)</td>
+          <td>2 vCPU, 8 GiB RAM</td>
+          <td class="num">2,059</td>
+          <td class="num">24,708</td>
+        </tr>
+        <tr>
+          <td style="text-align: center;">2</td>
+          <td>Block Storage</td>
+          <td>100 GiB SSD</td>
+          <td class="num">660</td>
+          <td class="num">7,920</td>
+        </tr>
+        <tr>
+          <td style="text-align: center;">3</td>
+          <td>Object Storage (<code>hrms-store</code>)</td>
+          <td>S3-compatible + Backups</td>
+          <td class="num">99</td>
+          <td class="num">1,188</td>
+        </tr>
+        <tr>
+          <td style="text-align: center;">4</td>
+          <td>Public IP &amp; NAT Gateway</td>
+          <td>1 &times; Static IP (Bundled)</td>
+          <td class="num">290</td>
+          <td class="num">3,480</td>
+        </tr>
+        <tr>
+          <td style="text-align: center;">5</td>
+          <td>Ingress / Egress Bandwidth</td>
+          <td>Data transfer</td>
+          <td class="num">0</td>
+          <td class="num">0</td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="3" style="text-align: right;">Total (Net, Excl. GST)</td>
+          <td class="num">3,108</td>
+          <td class="num">37,298*</td>
+        </tr>
+        <tr>
+          <td colspan="3" style="text-align: right;">GST @ 18% (if applicable extra)</td>
+          <td class="num">559</td>
+          <td class="num">6,714</td>
+        </tr>
+        <tr class="grand-row">
+          <td colspan="3" style="text-align: right;">Grand Total (Incl. 18% GST)</td>
+          <td class="num">3,667</td>
+          <td class="num">44,012</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Commercial Terms &amp; Notes</h2>
+    <ul class="notes">
+      <li><strong>NAT Gateway:</strong> Bundled with Public IP (INR 290/month); no separate NAT Gateway charge.</li>
+      <li><strong>Backups:</strong> Handled via object storage; no separate VM snapshot add-on required.</li>
+      <li><strong>Bandwidth:</strong> Ingress and egress data transfer are free (INR 0/month).</li>
+      <li><strong>Rounding Note (*):</strong> Airtel base annual estimate is INR 33,818 (INR 2,818/month &times; 12 + INR 2 rounding) plus Public IP INR 3,480 = INR 37,298/year net.</li>
+    </ul>
+
+    <div class="signatures">
+      <div class="sig-col">
+        <div class="sig-line">
+          <strong>Prepared By</strong><br />
+          IT / Engineering, Gryphon Academy Pvt. Ltd.
+        </div>
+      </div>
+      <div class="sig-gap"></div>
+      <div class="sig-col">
+        <div class="sig-line">
+          <strong>Approved By</strong><br />
+          Finance / Management &nbsp;|&nbsp; PO No.: _______________
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>Gryphon Academy Pvt. Ltd. &mdash; Internal PO Supporting Document</span>
+      <span>Page 1 of 1</span>
+    </div>
+  </div>
+</body>
+</html>

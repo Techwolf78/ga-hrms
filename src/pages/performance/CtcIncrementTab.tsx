@@ -645,7 +645,7 @@ export function CtcIncrementTab() {
                             onClick={() => {
                               const empObj = employees.find((e: any) => e.id === r.employeeId);
                               const name = empObj ? `${empObj.firstName} ${empObj.lastName}`.trim() : "Employee";
-                              setMailSubject(`Revised Appraisal & Increment Letter (${r.cycleName}) — Updated Structure`);
+                              setMailSubject(`Appraisal & Increment Letter (${r.cycleName}) — Updated Structure`);
                               setMailBody(
                                 `Dear ${name},\n\n` +
                                 `Please find attached the revised version of your official Appraisal & Increment Letter (${r.cycleName}), effective from ${r.effectiveDate}.\n\n` +
