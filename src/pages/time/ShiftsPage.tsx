@@ -89,6 +89,21 @@ export function ShiftsPage() {
   const [graceMinutes, setGraceMinutes] = useState(15);
   const [halfDayThresholdHours, setHalfDayThresholdHours] = useState(4.5);
 
+  const DAY_ORDER = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
+
+  const deriveWorkDays = (schedules: Record<string, { enabled: boolean; startTime: string; endTime: string }>) => {
+    const enabled = DAY_ORDER.filter((d) => schedules[d]?.enabled);
+    return enabled.length > 0 ? enabled : ["MON", "TUE", "WED", "THU", "FRI"];
+  };
+
+  const formatLateTillLabel = (hhmm?: string | null) => {
+    if (!hhmm || !/^\d{1,2}:\d{2}/.test(hhmm)) return "No upper cutoff";
+    const [h, m] = hhmm.split(":").map(Number);
+    const period = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${period}`;
+  };
+
   const handleCreate = () => {
     if (!name.trim() || !code.trim()) return;
     const normalizedCode = code.trim().toUpperCase();
@@ -103,7 +118,9 @@ export function ShiftsPage() {
       endTime,
       graceMinutes: Number(graceMinutes),
       halfDayThresholdHours: Number(halfDayThresholdHours),
-      workDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      workDays: deriveWorkDays(daySchedules),
+      lateMarkAllowedTill: lateMarkAllowedTill || null,
+      daySchedules,
     });
     toastSuccess(`New shift policy "${name}" created.`);
     setName("");
@@ -120,6 +137,9 @@ export function ShiftsPage() {
       endTime,
       graceMinutes: Number(graceMinutes),
       halfDayThresholdHours: Number(halfDayThresholdHours),
+      workDays: deriveWorkDays(daySchedules),
+      lateMarkAllowedTill: lateMarkAllowedTill || null,
+      daySchedules,
     });
     toastSuccess(`Shift policy "${name}" updated.`);
     setEditingShift(null);
@@ -162,6 +182,12 @@ export function ShiftsPage() {
             onClick={() => {
               setName("");
               setCode("");
+              setStartTime("10:00");
+              setEndTime("19:00");
+              setGraceMinutes(settings?.gracePeriodMinutes ?? 5);
+              setHalfDayThresholdHours(4.5);
+              setLateMarkAllowedTill(existingPolicy?.lateMarkAllowedTill ?? "");
+              setDaySchedules(existingPolicy?.daySchedules ?? ZERO_DAY_SCHEDULES);
               setIsAddOpen(true);
             }}
             variant="primary"
@@ -357,6 +383,12 @@ export function ShiftsPage() {
                             setEndTime(shift.endTime);
                             setGraceMinutes(shift.graceMinutes);
                             setHalfDayThresholdHours(shift.halfDayThresholdHours);
+                            setLateMarkAllowedTill(
+                              shift.lateMarkAllowedTill ?? existingPolicy?.lateMarkAllowedTill ?? ""
+                            );
+                            setDaySchedules(
+                              shift.daySchedules ?? existingPolicy?.daySchedules ?? ZERO_DAY_SCHEDULES
+                            );
                           }}
                           className="p-1.5 text-[#697586] hover:text-[#1B2430] hover:bg-[#F7F9FB] rounded-lg transition-colors border border-[#DDE3EA]"
                           title="Edit Shift Policy"
@@ -390,6 +422,12 @@ export function ShiftsPage() {
                       <span className="text-[#697586]">Grace Buffer:</span>
                       <span className="font-semibold text-emerald-700">
                         {shift.graceMinutes} Minutes
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#697586]">Late Mark Till:</span>
+                      <span className="font-semibold text-[#1B2430] font-mono">
+                        {formatLateTillLabel(shift.lateMarkAllowedTill ?? existingPolicy?.lateMarkAllowedTill)}
                       </span>
                     </div>
                     <div className="flex justify-between">
@@ -630,10 +668,6 @@ export function ShiftsPage() {
                 size="sm"
                 className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
                 onClick={() => {
-                  updateSettings({
-                    gracePeriodMinutes: Number(graceMinutes),
-                    attendancePolicy: { lateMarkAllowedTill, daySchedules },
-                  } as Partial<typeof settings>);
                   if (editingShift) handleUpdate();
                   else handleCreate();
                 }}

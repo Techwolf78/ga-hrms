@@ -279,6 +279,12 @@ export interface AttendanceRegularization {
   originalStatus?: AttendanceStatus;
 }
 
+export interface DayScheduleEntry {
+  enabled: boolean;
+  startTime: string;
+  endTime: string;
+}
+
 export interface Shift {
   id: string;
   name: string;
@@ -288,6 +294,8 @@ export interface Shift {
   graceMinutes: number; // e.g. 15
   halfDayThresholdHours: number; // e.g. 4.5
   workDays: string[]; // ["Monday", "Tuesday", ...]
+  lateMarkAllowedTill?: string | null;
+  daySchedules?: Record<string, DayScheduleEntry> | null;
 }
 
 export interface LeaveType {
@@ -434,6 +442,18 @@ export interface AuditLog {
   status: 'SUCCESS' | 'WARNING' | 'FAILED';
 }
 
+export interface LateArrivalEmailSettings {
+  enabled: boolean;
+  ccSelf: boolean;
+  ccEmails: string[];
+}
+
+export interface AttendancePolicyConfig {
+  lateMarkAllowedTill?: string;
+  daySchedules?: Record<string, { enabled: boolean; startTime: string; endTime: string }>;
+  lateArrivalEmail?: LateArrivalEmailSettings;
+}
+
 export interface CompanySettings {
   companyName: string;
   legalEntityName: string;
@@ -447,6 +467,7 @@ export interface CompanySettings {
   workingDaysPerWeek: number;
   dailyStandardHours: number;
   gracePeriodMinutes: number;
+  attendancePolicy?: AttendancePolicyConfig;
   payrollCycleDay: number;
   epfEnabled: boolean;
   esicEnabled: boolean;

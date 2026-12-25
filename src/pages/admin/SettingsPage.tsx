@@ -9,10 +9,8 @@ import {
   RotateCcw,
   Monitor,
   ShieldCheck,
-  Mail,
-  Unlink,
-  Send,
 } from "lucide-react";
+import { OutlookIntegrationCard } from "../../components/admin/OutlookIntegrationCard";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
@@ -340,6 +338,9 @@ export function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Outlook / Microsoft 365 Mailer */}
+          <OutlookIntegrationCard />
 
           {/* Reset Demo Data Card */}
           <div className="p-4 rounded-xl border border-amber-200/80 bg-amber-50/40 space-y-3">
