@@ -140,7 +140,7 @@ export function SalaryStructurePage() {
                 <th className="py-3 px-4">HRA (30%)</th>
                 <th className="py-3 px-4">Special Allowance</th>
                 <th className="py-3 px-4 text-rose-700">Deductions</th>
-                <th className="py-3 px-4 text-right font-bold text-gray-950">Net Salary</th>
+                <th className="py-3 px-4 text-right font-bold text-gray-950">In-Hand Salary</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -199,7 +199,7 @@ export function SalaryStructurePage() {
 
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
-                          <span className="text-rose-600 font-semibold font-mono">-{formatINR(totalDeduction)}</span>
+                          <span className="text-rose-600 font-semibold font-mono">-{formatINR(totalDeduction + employerPf + employerEsic)}</span>
                           <button
                             type="button"
                             onClick={() =>
