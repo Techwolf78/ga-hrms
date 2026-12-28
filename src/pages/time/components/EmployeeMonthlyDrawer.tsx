@@ -168,7 +168,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
     let hoursCount = 0;
 
     for (const item of dayEntries) {
-      if (employee.autoPresent && !item.holiday && !item.isWeekend) {
+      if (employee?.autoPresent && !item.holiday && !item.isWeekend) {
         present++;
       } else {
         const st = item.record?.status;
@@ -230,7 +230,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
             ? "HOLIDAY"
             : d.isWeekend
               ? "WEEK_OFF"
-              : employee.autoPresent
+              : employee?.autoPresent
                 ? "PRESENT"
                 : d.isLeave
                   ? "LEAVE"
@@ -252,7 +252,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
   };
 
   const getCellStyle = (item: (typeof dayEntries)[number]) => {
-    if (employee.autoPresent && !item.holiday && !item.isWeekend) {
+    if (employee?.autoPresent && !item.holiday && !item.isWeekend) {
       return "bg-emerald-50 border-emerald-200 text-emerald-900";
     }
     const st = item.record?.status;
