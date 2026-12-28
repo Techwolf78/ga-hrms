@@ -485,7 +485,15 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                         <td className="px-3 py-2 font-mono">{item.dateStr}</td>
                         <td className="px-3 py-2">
                           {item.record?.status ||
-                            (item.holiday ? "HOLIDAY" : item.isLeave ? "LEAVE" : item.isWeekend ? "OFF" : "—")}
+                            (item.holiday
+                              ? "HOLIDAY"
+                              : item.isWeekend
+                              ? "OFF"
+                              : employee?.autoPresent
+                              ? "PRESENT"
+                              : item.isLeave
+                              ? "LEAVE"
+                              : "—")}
                         </td>
                         <td className="px-3 py-2 font-mono">
                           {item.record?.firstIn ? formatTime(item.record.firstIn) : "--:--"}
