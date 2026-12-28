@@ -2,13 +2,15 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { Coins, Search, ShieldCheck, Info, FileSpreadsheet, RotateCcw, Eye, X } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { Avatar } from "../../components/ui/Avatar";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { formatINR } from "../../lib/utils";
 
 export function SalaryStructurePage() {
-  const { employees, salaryStructures, departments } = useHrms();
+  const { employees: allEmployees, salaryStructures, departments } = useHrms();
+  const employees = filterVisibleEmployees(allEmployees);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDept, setSelectedDept] = useState("ALL");
 

@@ -28,6 +28,7 @@ import {
   LifeBuoy,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { KpiCard } from "../../components/ui/KpiCard";
@@ -50,7 +51,8 @@ const CATEGORIES: { key: AssetCategory | "ALL"; label: string; icon: any }[] = [
 ];
 
 export function AssetsPage() {
-  const { assets, employees, branches, addAsset, allocateAsset, returnAsset } = useHrms();
+  const { assets, employees: allEmployees, branches, addAsset, allocateAsset, returnAsset } = useHrms();
+  const employees = useMemo(() => filterVisibleEmployees(allEmployees), [allEmployees]);
   const { user } = useAuth();
   const { success: toastSuccess, info: toastInfo } = useToast();
 

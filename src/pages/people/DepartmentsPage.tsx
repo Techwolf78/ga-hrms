@@ -12,11 +12,14 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees } from "../../lib/employeeStatus";
+import { useToast } from "../../lib/toastContext";
 import { Department } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
 import { Modal } from "../../components/ui/Modal";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Drawer } from "../../components/ui/Drawer";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
@@ -25,11 +28,14 @@ import { formatCompactINR, formatINR } from "../../lib/utils";
 
 export function DepartmentsPage() {
   const navigate = useNavigate();
-  const { departments, employees, addDepartment, updateDepartment, deleteDepartment } = useHrms();
+  const { departments, employees: allEmployees, addDepartment, updateDepartment, deleteDepartment } = useHrms();
+  const employees = filterVisibleEmployees(allEmployees);
+  const toast = useToast();
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingDept, setEditingDept] = useState<Department | null>(null);
   const [viewingDept, setViewingDept] = useState<Department | null>(null);
+  const [deletingDept, setDeletingDept] = useState<Department | null>(null);
 
   // Form state
   const [name, setName] = useState("");
@@ -140,10 +146,12 @@ export function DepartmentsPage() {
                   <button
                     onClick={() => {
                       if (deptEmployees.length > 0) {
-                        alert(`Cannot delete department with ${deptEmployees.length} active employees.`);
+                        toast.error(
+                          `Cannot delete "${dept.name}" with ${deptEmployees.length} active employee${deptEmployees.length === 1 ? "" : "s"}. Reassign them first.`
+                        );
                         return;
                       }
-                      deleteDepartment(dept.id);
+                      setDeletingDept(dept);
                     }}
                     className="p-1.5 text-text-muted hover:text-rose-600 hover:bg-rose-50 rounded-lg"
                     title="Delete Department"
@@ -320,6 +328,22 @@ export function DepartmentsPage() {
           </div>
         )}
       </Drawer>
+
+      <ConfirmDialog
+        isOpen={!!deletingDept}
+        onClose={() => setDeletingDept(null)}
+        onConfirm={() => {
+          if (deletingDept) deleteDepartment(deletingDept.id);
+        }}
+        title="Delete Department"
+        description={
+          deletingDept
+            ? `Are you sure you want to permanently delete "${deletingDept.name}" (${deletingDept.code})? This action cannot be undone.`
+            : ""
+        }
+        confirmText="Delete Department"
+        variant="danger"
+      />
     </div>
   );
 }

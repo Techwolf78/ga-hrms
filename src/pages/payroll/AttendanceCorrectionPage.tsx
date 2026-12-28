@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, CalendarCheck2, Search } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 
@@ -92,7 +93,8 @@ const CODE_COLORS: Record<UiCode, string> = {
 
 export function AttendanceCorrectionPage() {
   const navigate = useNavigate();
-  const { employees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, refreshData } = useHrms() as any;
+  const { employees: allEmployees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, refreshData } = useHrms() as any;
+  const employees = useMemo(() => filterVisibleEmployees(allEmployees ?? []), [allEmployees]);
   const toastCtx = useToast() as any;
   const notify = (msg: string, type: "success" | "error") => {
     if (typeof toastCtx?.showToast === "function") toastCtx.showToast(msg, type);

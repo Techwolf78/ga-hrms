@@ -1,10 +1,9 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FileText,
   Upload,
   Download,
   Search,
-  Filter,
   CheckCircle2,
   Trash2,
   ShieldCheck,
@@ -14,198 +13,333 @@ import {
   FileCheck,
   UserCheck,
   Users,
-  AlertCircle,
+  AlertTriangle,
   Clock,
-  Sparkles,
-  Info,
+  LayoutGrid,
+  List,
+  RefreshCw,
+  XCircle,
+  ClipboardCheck,
+  RotateCcw,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
+import { filterVisibleEmployees } from "../../lib/employeeStatus";
+import {
+  DOCUMENT_CATEGORIES,
+  MANDATORY_CHECKLIST,
+  getCategoryMeta,
+  getDownloadUrl,
+  getExpiryState,
+  getSubtypeLabel,
+  hasRealFile,
+  shortFileFormat,
+} from "../../lib/documentCatalog";
+import { apiRequest } from "../../lib/apiClient";
+import { Employee, EmployeeDocument } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
-import { Modal } from "../../components/ui/Modal";
-import { Input } from "../../components/ui/Input";
-import { Select } from "../../components/ui/Select";
 import { Badge } from "../../components/ui/Badge";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
+import { Drawer } from "../../components/ui/Drawer";
+import { DocumentUploadModal } from "../../components/documents/DocumentUploadModal";
+import { DocumentPreviewModal } from "../../components/documents/DocumentPreviewModal";
 import { formatDate } from "../../lib/utils";
 import { useToast } from "../../lib/toastContext";
 
 export function DocumentsPage() {
-  const { documents, employees, departments, uploadDocument } = useHrms();
+  const { documents: contextDocs, employees: allEmployees, departments } = useHrms();
+  const employees = useMemo(() => filterVisibleEmployees(allEmployees), [allEmployees]);
   const { user } = useAuth();
-  const { success: toastSuccess } = useToast();
+  const toast = useToast();
 
   const role = user?.role || "EMPLOYEE";
   const isAdmin = role === "SUPER_ADMIN" || role === "HR_ADMIN";
   const isManager = role === "MANAGER";
   const isEmployee = role === "EMPLOYEE";
 
-  // Current employee and direct reports
-  const currentEmployee =
-    employees.find(
-      (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId
-    ) ||
-    employees.find((e) => e.email === user?.email) ||
-    employees[0];
+  // Keep local state hydrated straight from /employees/documents so both Vault & Profile stay exact
+  const [docs, setDocs] = useState<EmployeeDocument[]>(contextDocs || []);
+  const [loading, setLoading] = useState(false);
 
-  const directReports = employees.filter(
-    (e) =>
-      e.managerId === currentEmployee?.id ||
-      e.managerId === user?.employeeId ||
-      (currentEmployee &&
-        e.departmentId === currentEmployee.departmentId &&
-        e.id !== currentEmployee.id)
+  const fetchDocuments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const fresh = await apiRequest<EmployeeDocument[]>("/employees/documents");
+      if (Array.isArray(fresh)) {
+        setDocs(fresh);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load documents.");
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    void fetchDocuments();
+  }, [fetchDocuments]);
+
+  // Current employee and real direct reports
+  const currentEmployee = useMemo(
+    () =>
+      allEmployees.find(
+        (e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId
+      ) ||
+      allEmployees.find((e) => e.email === user?.email) ||
+      null,
+    [allEmployees, user]
   );
 
-  // Manager tab state
-  const [managerTab, setManagerTab] = useState<"TEAM" | "MY" | "POLICY">("TEAM");
+  const directReports = useMemo(
+    () =>
+      employees.filter(
+        (e) =>
+          (currentEmployee && e.managerId === currentEmployee.id) ||
+          (user?.employeeId && e.managerId === user.employeeId)
+      ),
+    [employees, currentEmployee, user?.employeeId]
+  );
 
-  // Search & Filter state
+  // Manager defaults to MY Personal Vault so personal uploaded docs appear immediately
+  const [managerTab, setManagerTab] = useState<"MY" | "TEAM" | "POLICY">("MY");
+  const [adminView, setAdminView] = useState<"ALL" | "GLOBAL">("ALL");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
+  const [selectedStatus, setSelectedStatus] = useState("ALL");
   const [selectedDepartment, setSelectedDepartment] = useState("ALL");
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState("ALL");
+  const [viewMode, setViewMode] = useState<"GRID" | "TABLE">("GRID");
+
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [uploadDefaultGlobal, setUploadDefaultGlobal] = useState(false);
+  const [uploadLockedEmp, setUploadLockedEmp] = useState<Pick<
+    Employee,
+    "id" | "firstName" | "lastName" | "employeeCode"
+  > | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<EmployeeDocument | null>(null);
+  const [deletingDoc, setDeletingDoc] = useState<EmployeeDocument | null>(null);
+  const [isChecklistOpen, setIsChecklistOpen] = useState(false);
 
-  // Upload Form state
-  const [targetEmployeeId, setTargetEmployeeId] = useState(
-    isAdmin
-      ? employees[0]?.id || "EMP-1001"
-      : currentEmployee?.id || user?.employeeId || "EMP-1004"
+  const isGlobalDoc = (doc: EmployeeDocument) =>
+    Boolean(doc.isGlobal || !doc.employeeId || doc.employeeId === "ALL");
+
+  const isOwnDoc = useCallback(
+    (doc: EmployeeDocument) =>
+      Boolean(
+        (currentEmployee &&
+          (doc.employeeId === currentEmployee.id ||
+            doc.employeeId === currentEmployee.employeeCode)) ||
+          (user?.employeeId && doc.employeeId === user.employeeId)
+      ),
+    [currentEmployee, user?.employeeId]
   );
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<any>("IDENTITY");
-  const [fileType, setFileType] = useState("PDF");
-  const [fileSizeStr, setFileSizeStr] = useState("1.4 MB");
 
-  const categories = [
-    { id: "ALL", label: "All Categories" },
-    { id: "IDENTITY", label: "Identity & KYC" },
-    { id: "ACADEMIC", label: "Academic Records" },
-    { id: "EXPERIENCE", label: "Prior Experience" },
-    { id: "COMPANY_POLICY", label: "Policies & Contracts" },
-    { id: "OTHER", label: "Other Records" },
-  ];
+  const isTeamDoc = useCallback(
+    (doc: EmployeeDocument) =>
+      directReports.some(
+        (dr) => dr.id === doc.employeeId || dr.employeeCode === doc.employeeId
+      ),
+    [directReports]
+  );
 
-  // Base scoping by role
-  const scopedDocs = (documents || []).filter((doc) => {
-    // Company policy circulars are globally visible
-    const isGlobalPolicy = doc.category === "COMPANY_POLICY" || doc.employeeId === "ALL";
+  // Tab counts
+  const myDocsCount = useMemo(() => docs.filter(isOwnDoc).length, [docs, isOwnDoc]);
+  const teamDocsCount = useMemo(() => docs.filter(isTeamDoc).length, [docs, isTeamDoc]);
+  const policyDocsCount = useMemo(() => docs.filter(isGlobalDoc).length, [docs]);
 
-    if (isAdmin) return true;
-
-    if (isManager) {
-      if (managerTab === "TEAM") {
-        return directReports.some(
-          (dr) => dr.id === doc.employeeId || dr.employeeCode === doc.employeeId
-        );
-      }
-      if (managerTab === "MY") {
-        return (
-          doc.employeeId === currentEmployee?.id ||
-          doc.employeeId === currentEmployee?.employeeCode ||
-          doc.employeeId === user?.employeeId
-        );
-      }
-      // POLICY tab
-      return isGlobalPolicy;
+  // Base scope by role & active tab
+  const scopedDocs = useMemo(() => {
+    if (isAdmin) {
+      return adminView === "GLOBAL" ? docs.filter(isGlobalDoc) : docs;
     }
+    if (isManager) {
+      if (managerTab === "TEAM") return docs.filter(isTeamDoc);
+      if (managerTab === "POLICY") return docs.filter(isGlobalDoc);
+      return docs.filter(isOwnDoc);
+    }
+    return docs.filter((doc) => isOwnDoc(doc) || isGlobalDoc(doc));
+  }, [docs, isAdmin, adminView, isManager, managerTab, isOwnDoc, isTeamDoc]);
 
-    // Employee: Only own documents or general company policies
+  const filteredDocs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return scopedDocs.filter((doc) => {
+      if (selectedCategory !== "ALL" && doc.category !== selectedCategory) return false;
+
+      if (selectedStatus === "MISSING_FILE" && hasRealFile(doc)) return false;
+      if (selectedStatus === "EXPIRING") {
+        const st = getExpiryState(doc.expiryDate);
+        if (st !== "EXPIRING_SOON" && st !== "EXPIRED") return false;
+      }
+      if (
+        (selectedStatus === "PENDING" ||
+          selectedStatus === "VERIFIED" ||
+          selectedStatus === "REJECTED") &&
+        (doc.status || "PENDING") !== selectedStatus
+      ) {
+        return false;
+      }
+
+      const emp = allEmployees.find(
+        (e) => e.id === doc.employeeId || e.employeeCode === doc.employeeId
+      );
+
+      if (isAdmin && adminView === "ALL") {
+        if (selectedDepartment !== "ALL" && emp?.departmentId !== selectedDepartment)
+          return false;
+        if (selectedEmployeeFilter !== "ALL" && doc.employeeId !== selectedEmployeeFilter)
+          return false;
+      }
+
+      if (!q) return true;
+      const ownerName = emp ? `${emp.firstName} ${emp.lastName} ${emp.employeeCode}`.toLowerCase() : "";
+      const subtype = (getSubtypeLabel(doc.category, doc.documentType) || "").toLowerCase();
+      return (
+        (doc.title || "").toLowerCase().includes(q) ||
+        (doc.originalFileName || "").toLowerCase().includes(q) ||
+        subtype.includes(q) ||
+        ownerName.includes(q)
+      );
+    });
+  }, [
+    scopedDocs,
+    selectedCategory,
+    selectedStatus,
+    selectedDepartment,
+    selectedEmployeeFilter,
+    searchQuery,
+    allEmployees,
+    isAdmin,
+    adminView,
+  ]);
+
+  const kpi = useMemo(() => {
+    const total = scopedDocs.length;
+    const verified = scopedDocs.filter((d) => hasRealFile(d) && d.status === "VERIFIED").length;
+    const pending = scopedDocs.filter((d) => hasRealFile(d) && (d.status || "PENDING") === "PENDING").length;
+    const issues = scopedDocs.filter(
+      (d) =>
+        !hasRealFile(d) ||
+        d.status === "REJECTED" ||
+        getExpiryState(d.expiryDate) === "EXPIRED" ||
+        getExpiryState(d.expiryDate) === "EXPIRING_SOON"
+    ).length;
+    return { total, verified, pending, issues };
+  }, [scopedDocs]);
+
+  const canDeleteDoc = (doc: EmployeeDocument) => {
+    if (isAdmin) return true;
+    if (isGlobalDoc(doc)) return false;
+    return isOwnDoc(doc) && doc.status !== "VERIFIED";
+  };
+
+  const handleVerify = async (
+    doc: EmployeeDocument,
+    status: "VERIFIED" | "REJECTED",
+    rejectionReason?: string
+  ) => {
+    try {
+      const targetPath = doc.employeeId || "global";
+      const updated = await apiRequest<EmployeeDocument>(
+        `/employees/${targetPath}/documents/${doc.id}/verify`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status, rejectionReason }),
+        }
+      );
+      setDocs((prev) => prev.map((d) => (d.id === doc.id ? updated : d)));
+      setPreviewDoc(updated);
+      toast.success(`Document marked as ${status}.`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update verification status.");
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingDoc) return;
+    try {
+      const targetPath = deletingDoc.isGlobal || !deletingDoc.employeeId ? "global" : deletingDoc.employeeId;
+      await apiRequest(`/employees/${targetPath}/documents/${deletingDoc.id}`, {
+        method: "DELETE",
+      });
+      setDocs((prev) => prev.filter((d) => d.id !== deletingDoc.id));
+      if (previewDoc?.id === deletingDoc.id) setPreviewDoc(null);
+      toast.info(`Deleted "${deletingDoc.title}".`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete document.");
+    } finally {
+      setDeletingDoc(null);
+    }
+  };
+
+  const renderStatusBadge = (doc: EmployeeDocument) => {
+    if (!hasRealFile(doc)) {
+      return (
+        <Badge variant="warning" size="sm" dot>
+          No File Attached
+        </Badge>
+      );
+    }
+    const status = doc.status || "PENDING";
+    if (status === "VERIFIED") {
+      return (
+        <Badge variant="success" size="sm" dot>
+          Verified
+        </Badge>
+      );
+    }
+    if (status === "REJECTED") {
+      return (
+        <Badge variant="danger" size="sm" dot>
+          Rejected
+        </Badge>
+      );
+    }
     return (
-      doc.employeeId === currentEmployee?.id ||
-      doc.employeeId === currentEmployee?.employeeCode ||
-      doc.employeeId === user?.employeeId ||
-      isGlobalPolicy
+      <Badge variant="warning" size="sm" dot>
+        Pending Review
+      </Badge>
     );
-  });
+  };
 
-  // Filtered by search, category, department
-  const filteredDocs = scopedDocs.filter((doc) => {
-    const matchesSearch =
-      searchQuery === "" ||
-      (doc?.title || "").toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCat =
-      selectedCategory === "ALL" || doc.category === selectedCategory;
-
-    const emp = employees.find(
+  const getOwnerLabel = (doc: EmployeeDocument) => {
+    if (isGlobalDoc(doc)) return "Company-Wide Policy";
+    const emp = allEmployees.find(
       (e) => e.id === doc.employeeId || e.employeeCode === doc.employeeId
     );
+    return emp ? `${emp.firstName} ${emp.lastName} (${emp.employeeCode})` : doc.employeeId || "—";
+  };
 
-    if (isAdmin) {
-      if (
-        selectedDepartment !== "ALL" &&
-        emp?.departmentId !== selectedDepartment
-      )
-        return false;
-      if (
-        selectedEmployeeFilter !== "ALL" &&
-        doc.employeeId !== selectedEmployeeFilter
-      )
-        return false;
-    }
+  const openUploadForSelfOrAdmin = (globalMode = false) => {
+    setUploadDefaultGlobal(globalMode);
+    setUploadLockedEmp(isAdmin ? null : currentEmployee);
+    setIsUploadOpen(true);
+  };
 
-    return matchesSearch && matchesCat;
-  });
-
-  // Metric counts
-  const totalDocsCount = scopedDocs.length;
-  const identityCount = scopedDocs.filter((d) => d.category === "IDENTITY").length;
-  const academicCount = scopedDocs.filter((d) => d.category === "ACADEMIC").length;
-  const policyCount = scopedDocs.filter((d) => d.category === "COMPANY_POLICY").length;
-
-  const handleUpload = () => {
-    if (!title.trim()) return;
-
-    uploadDocument({
-      employeeId: isAdmin ? targetEmployeeId : currentEmployee?.id || user?.employeeId || "EMP-1004",
-      title: title.trim(),
-      category,
-      fileSize: fileSizeStr,
-      fileType,
+  const checklistRows = useMemo(() => {
+    return employees.map((emp) => {
+      const empDocs = docs.filter(
+        (d) =>
+          (d.employeeId === emp.id || d.employeeId === emp.employeeCode) &&
+          hasRealFile(d)
+      );
+      const presentCodes = new Set(empDocs.map((d) => d.documentType).filter(Boolean));
+      const missing = MANDATORY_CHECKLIST.filter((m) => !presentCodes.has(m.code));
+      return {
+        emp,
+        uploaded: MANDATORY_CHECKLIST.length - missing.length,
+        total: MANDATORY_CHECKLIST.length,
+        missing,
+      };
     });
+  }, [employees, docs]);
 
-    toastSuccess(`Document "${title}" uploaded to secure vault successfully.`);
-    setTitle("");
-    setIsUploadOpen(false);
-  };
-
-  const handleDownload = (docTitle: string, docSize: string) => {
-    toastSuccess(`Downloaded: ${docTitle} (${docSize})`);
-  };
-
-  const getCategoryBadge = (cat: string) => {
-    switch (cat) {
-      case "IDENTITY":
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-            KYC Identity
-          </span>
-        );
-      case "ACADEMIC":
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-            Academic
-          </span>
-        );
-      case "EXPERIENCE":
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-            Experience
-          </span>
-        );
-      case "COMPANY_POLICY":
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#111312]/10 text-[#111312] border border-[#111312]/30">
-            Corporate Policy
-          </span>
-        );
-      default:
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-[#4B5D6B] border border-gray-200">
-            General
-          </span>
-        );
-    }
+  const resetFilters = () => {
+    setSelectedCategory("ALL");
+    setSelectedStatus("ALL");
+    setSelectedDepartment("ALL");
+    setSelectedEmployeeFilter("ALL");
+    setSearchQuery("");
   };
 
   return (
@@ -219,285 +353,380 @@ export function DocumentsPage() {
             {isEmployee && "My Document Vault"}
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
-            {isAdmin &&
-              "Centrally manage, verify, and audit statutory KYC proofs, employee agreements, and corporate policies."}
-            {isManager &&
-              "Review onboarding documents and statutory proofs for direct reports and maintain your personal credentials."}
-            {isEmployee &&
-              "Securely store and access your statutory KYC proofs, academic records, and signed company agreements."}
+            {isAdmin
+              ? "Manage, verify, and audit real employee documents (KYC, contracts, tax, compliance) and company-wide policies."
+              : isManager
+              ? "Access your personal documents, review direct reports' files (read-only), and read company policies."
+              : "Upload and access your KYC proofs, degrees, experience letters, tax forms, and company policies."}
           </p>
         </div>
 
-        <Button
-          onClick={() => setIsUploadOpen(true)}
-          variant="primary"
-          size="sm"
-          leftIcon={<Upload className="w-3.5 h-3.5" />}
-        >
-          {isEmployee ? "Upload My Document" : "Upload Document"}
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void fetchDocuments()}
+            isLoading={loading}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Refresh
+          </Button>
+          {isAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsChecklistOpen(true)}
+              leftIcon={<ClipboardCheck className="w-3.5 h-3.5" />}
+            >
+              Compliance Checklist
+            </Button>
+          )}
+          <Button
+            onClick={() => openUploadForSelfOrAdmin(isAdmin && adminView === "GLOBAL")}
+            variant="primary"
+            size="sm"
+            leftIcon={<Upload className="w-3.5 h-3.5" />}
+          >
+            {isAdmin
+              ? adminView === "GLOBAL"
+                ? "Publish Policy"
+                : "Upload Document"
+              : "Upload My Document"}
+          </Button>
+        </div>
       </div>
 
-      {/* Security & Privacy Banner */}
-      <div className="p-3 sm:p-3.5 rounded-2xl border border-[#DDE3EA] bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-[0_2px_16px_rgba(3,45,66,0.03)]">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0">
+      {/* Role Notice */}
+      <div className="p-3 rounded-2xl border border-[#DDE3EA] bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 shadow-2xs">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
-          <div>
-            <div className="text-xs font-bold text-[#111312] flex items-center gap-2">
-              <span>SOC-2 & DPDP Act Compliant Storage</span>
-              <span className="text-[10px] font-semibold text-[#188038] bg-[#E6F4EA] px-2 py-0.5 rounded-full">
-                AES-256 Encrypted
-              </span>
-            </div>
-            <p className="text-[11px] text-[#697586] mt-0.5">
-              {isEmployee
-                ? "Your statutory proofs and certificates are encrypted at rest and accessible only by you and certified People Operations officers."
-                : isManager
-                ? "Manager view scopes documents strictly to verified members in your reporting line and company policies."
-                : "Corporate custodian view enforces access auditing on all statutory identity proofs and employee files."}
-            </p>
-          </div>
+          <p className="text-[11px] text-[#4B5D6B]">
+            Real file storage (PDF, images, Word, Excel — max 5 MB) with server-computed SHA-256
+            checksums, expiring signed access URLs, and full audit logging. Synced directly with
+            each employee&apos;s Profile → Documents tab.
+          </p>
         </div>
-
-        <div className="flex items-center gap-2 text-xs text-[#697586] shrink-0">
+        <div className="flex items-center gap-1.5 text-[11px] text-[#697586] shrink-0">
           <Lock className="w-3.5 h-3.5 text-[#111312]" />
-          <span>Role Isolation Active</span>
+          <span>Role-Scoped Access</span>
         </div>
       </div>
 
-      {/* Manager Tab Bar */}
-      {isManager && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white rounded-xl border border-[#DDE3EA]">
-          <div className="inline-flex p-1 bg-[#F7F9FB] rounded-lg border border-[#DDE3EA] gap-1">
-            <button
-              onClick={() => setManagerTab("TEAM")}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
-                managerTab === "TEAM"
-                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
-                  : "text-[#697586] hover:text-[#1B2430]"
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Direct Reports Records</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[#111312]/10 text-[#111312]">
-                {directReports.length} Members
-              </span>
-            </button>
-            <button
-              onClick={() => setManagerTab("MY")}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
-                managerTab === "MY"
-                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
-                  : "text-[#697586] hover:text-[#1B2430]"
-              }`}
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>My Personal Vault</span>
-            </button>
-            <button
-              onClick={() => setManagerTab("POLICY")}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-2 ${
-                managerTab === "POLICY"
-                  ? "bg-white text-[#111312] shadow-sm font-bold border border-[#DDE3EA]"
-                  : "text-[#697586] hover:text-[#1B2430]"
-              }`}
-            >
-              <FileCheck className="w-3.5 h-3.5" />
-              <span>Company Policies & Handbooks</span>
-            </button>
-          </div>
-
-          <div className="text-xs text-[#697586] flex items-center gap-1.5">
-            <Info className="w-4 h-4 text-[#111312] shrink-0" />
-            <span>
-              {managerTab === "TEAM"
-                ? `Showing statutory proofs for your ${directReports.length} direct report(s).`
-                : managerTab === "MY"
-                ? "Your personal credentials and appointment letters."
-                : "Corporate handbooks and regulatory policies."}
-            </span>
-          </div>
+      {/* Scope Tabs */}
+      {isAdmin && (
+        <div className="inline-flex p-1 bg-white rounded-xl border border-[#DDE3EA] gap-1 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setAdminView("ALL")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              adminView === "ALL"
+                ? "bg-[#111312] text-white"
+                : "text-[#697586] hover:text-[#1B2430]"
+            }`}
+          >
+            All Documents ({docs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminView("GLOBAL")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              adminView === "GLOBAL"
+                ? "bg-[#111312] text-white"
+                : "text-[#697586] hover:text-[#1B2430]"
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>Company-Wide Policies ({policyDocsCount})</span>
+          </button>
         </div>
       )}
 
-      {/* KPI Stats Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div
-          onClick={() => setSelectedCategory("ALL")}
-          className={`p-4 rounded-xl border bg-white cursor-pointer transition-all ${
-            selectedCategory === "ALL"
-              ? "border-[#111312] ring-2 ring-[#111312]/10 shadow-xs"
+      {isManager && (
+        <div className="inline-flex flex-wrap p-1 bg-white rounded-xl border border-[#DDE3EA] gap-1 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setManagerTab("MY")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              managerTab === "MY"
+                ? "bg-[#111312] text-white"
+                : "text-[#697586] hover:text-[#1B2430]"
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            <span>My Personal Vault ({myDocsCount})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setManagerTab("TEAM")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              managerTab === "TEAM"
+                ? "bg-[#111312] text-white"
+                : "text-[#697586] hover:text-[#1B2430]"
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>Direct Reports ({teamDocsCount})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setManagerTab("POLICY")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              managerTab === "POLICY"
+                ? "bg-[#111312] text-white"
+                : "text-[#697586] hover:text-[#1B2430]"
+            }`}
+          >
+            <FileCheck className="w-3.5 h-3.5" />
+            <span>Company Policies ({policyDocsCount})</span>
+          </button>
+        </div>
+      )}
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => setSelectedStatus("ALL")}
+          className={`text-left p-3.5 rounded-xl border bg-white transition-all ${
+            selectedStatus === "ALL"
+              ? "border-[#111312] ring-2 ring-[#111312]/10"
               : "border-[#DDE3EA] hover:border-[#b8c2cc]"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#697586]">
-              {isAdmin ? "Total Records Vault" : isManager && managerTab === "TEAM" ? "Team Documents" : "Vault Documents"}
-            </span>
+            <span className="text-xs font-semibold text-[#697586]">Documents in View</span>
             <FileText className="w-4 h-4 text-[#111312]" />
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#1B2430]">{totalDocsCount}</span>
-            <span className="text-[11px] text-[#697586]">files</span>
-          </div>
-        </div>
+          <p className="text-2xl font-bold text-[#1B2430] mt-2 tabular-nums">{kpi.total}</p>
+        </button>
 
-        <div
-          onClick={() => setSelectedCategory("IDENTITY")}
-          className={`p-4 rounded-xl border bg-white cursor-pointer transition-all ${
-            selectedCategory === "IDENTITY"
-              ? "border-blue-400 ring-2 ring-blue-500/10 shadow-xs"
+        <button
+          type="button"
+          onClick={() => setSelectedStatus("VERIFIED")}
+          className={`text-left p-3.5 rounded-xl border bg-white transition-all ${
+            selectedStatus === "VERIFIED"
+              ? "border-emerald-400 ring-2 ring-emerald-500/10"
               : "border-[#DDE3EA] hover:border-[#b8c2cc]"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#697586]">Identity & KYC</span>
-            <ShieldCheck className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-semibold text-[#697586]">Verified</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#1B2430]">{identityCount}</span>
-            <span className="text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded">
-              Verified
-            </span>
-          </div>
-        </div>
+          <p className="text-2xl font-bold text-emerald-700 mt-2 tabular-nums">{kpi.verified}</p>
+        </button>
 
-        <div
-          onClick={() => setSelectedCategory("ACADEMIC")}
-          className={`p-4 rounded-xl border bg-white cursor-pointer transition-all ${
-            selectedCategory === "ACADEMIC"
-              ? "border-purple-400 ring-2 ring-purple-500/10 shadow-xs"
+        <button
+          type="button"
+          onClick={() => setSelectedStatus("PENDING")}
+          className={`text-left p-3.5 rounded-xl border bg-white transition-all ${
+            selectedStatus === "PENDING"
+              ? "border-amber-400 ring-2 ring-amber-500/10"
               : "border-[#DDE3EA] hover:border-[#b8c2cc]"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#697586]">Academic Credentials</span>
-            <FileCheck className="w-4 h-4 text-purple-600" />
+            <span className="text-xs font-semibold text-[#697586]">Pending Review</span>
+            <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="mt-2">
-            <span className="text-2xl font-bold text-[#1B2430]">{academicCount}</span>
-          </div>
-        </div>
+          <p className="text-2xl font-bold text-amber-700 mt-2 tabular-nums">{kpi.pending}</p>
+        </button>
 
-        <div
-          onClick={() => setSelectedCategory("COMPANY_POLICY")}
-          className={`p-4 rounded-xl border bg-white cursor-pointer transition-all ${
-            selectedCategory === "COMPANY_POLICY"
-              ? "border-[#111312] ring-2 ring-[#111312]/10 shadow-xs"
+        <button
+          type="button"
+          onClick={() => setSelectedStatus("MISSING_FILE")}
+          className={`text-left p-3.5 rounded-xl border bg-white transition-all ${
+            selectedStatus === "MISSING_FILE"
+              ? "border-rose-400 ring-2 ring-rose-500/10"
               : "border-[#DDE3EA] hover:border-[#b8c2cc]"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#697586]">Policies & Contracts</span>
-            <Building2 className="w-4 h-4 text-[#111312]" />
+            <span className="text-xs font-semibold text-[#697586]">Action Needed</span>
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
           </div>
-          <div className="mt-2">
-            <span className="text-2xl font-bold text-[#1B2430]">{policyCount}</span>
-          </div>
-        </div>
+          <p className="text-2xl font-bold text-rose-700 mt-2 tabular-nums">{kpi.issues}</p>
+          <p className="text-[10px] text-[#697586]">Missing file / rejected / expiring</p>
+        </button>
       </div>
 
-      {/* Filter and Search Ribbon */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-[#DDE3EA] shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Category Tabs */}
-          <div className="inline-flex items-center p-1 bg-[#F7F9FB] rounded-lg border border-[#DDE3EA] gap-1 overflow-x-auto shrink-0">
-            {categories.map((cat) => {
-              const isActive = selectedCategory === cat.id;
-              const count =
-                cat.id === "ALL"
-                  ? scopedDocs.length
-                  : scopedDocs.filter((d) => d.category === cat.id).length;
-
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                    isActive
-                      ? "bg-white text-[#1B2430] shadow-xs font-bold border border-[#DDE3EA]"
-                      : "text-[#697586] hover:text-[#1B2430]"
-                  }`}
-                >
-                  <span>{cat.label}</span>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-                      isActive
-                        ? "bg-[#A3E635] text-[#111312]"
-                        : "bg-[#DDE3EA] text-[#4B5D6B]"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search & Dropdowns */}
-          <div className="flex flex-col sm:flex-row items-center gap-2.5 flex-1 lg:max-w-md">
-            {isAdmin && (
-              <select
-                value={selectedDepartment}
-                onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="w-full sm:w-40 h-9 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] focus:outline-none focus:border-[#111312]"
+      {/* Filters Toolbar */}
+      <div className="bg-white p-3.5 rounded-xl border border-[#DDE3EA] shadow-2xs space-y-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory("ALL")}
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors ${
+              selectedCategory === "ALL"
+                ? "bg-[#111312] text-white border-[#111312]"
+                : "bg-[#F7F9FB] text-[#4B5D6B] border-[#DDE3EA] hover:border-[#111312]"
+            }`}
+          >
+            All ({scopedDocs.length})
+          </button>
+          {DOCUMENT_CATEGORIES.map((cat) => {
+            const count = scopedDocs.filter((d) => d.category === cat.id).length;
+            const active = selectedCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors ${
+                  active
+                    ? "bg-[#111312] text-white border-[#111312]"
+                    : "bg-[#F7F9FB] text-[#4B5D6B] border-[#DDE3EA] hover:border-[#111312]"
+                }`}
               >
-                <option value="ALL">All Depts</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            )}
+                {cat.shortLabel} ({count})
+              </button>
+            );
+          })}
+        </div>
 
-            <div className="relative w-full">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 flex-1">
+            <div className="relative min-w-[200px] flex-1 max-w-sm">
               <Search className="w-3.5 h-3.5 text-[#697586] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search document title..."
-                className="w-full h-9 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
+                placeholder="Search title, type, filename, employee..."
+                className="w-full h-8.5 pl-9 pr-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] placeholder-[#697586] focus:bg-white focus:outline-none focus:border-[#111312]"
               />
             </div>
+
+            <select
+              aria-label="Filter by status"
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430]"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING">Pending Review</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="EXPIRING">Expiring / Expired</option>
+              <option value="MISSING_FILE">No File Attached</option>
+            </select>
+
+            {isAdmin && adminView === "ALL" && (
+              <>
+                <select
+                  aria-label="Filter by department"
+                  value={selectedDepartment}
+                  onChange={(e) => {
+                    setSelectedDepartment(e.target.value);
+                    setSelectedEmployeeFilter("ALL");
+                  }}
+                  className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430]"
+                >
+                  <option value="ALL">All Depts</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by employee"
+                  value={selectedEmployeeFilter}
+                  onChange={(e) => setSelectedEmployeeFilter(e.target.value)}
+                  className="h-8.5 px-2.5 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg text-[#1B2430] max-w-[190px]"
+                >
+                  <option value="ALL">All Employees</option>
+                  {employees
+                    .filter((e) => selectedDepartment === "ALL" || e.departmentId === selectedDepartment)
+                    .map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.firstName} {e.lastName} ({e.employeeCode})
+                      </option>
+                    ))}
+                </select>
+              </>
+            )}
+
+            {(selectedCategory !== "ALL" ||
+              selectedStatus !== "ALL" ||
+              selectedDepartment !== "ALL" ||
+              selectedEmployeeFilter !== "ALL" ||
+              searchQuery) && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="h-8.5 px-2 text-xs text-[#697586] hover:text-[#1B2430] flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+
+          <div className="inline-flex p-0.5 bg-[#F7F9FB] border border-[#DDE3EA] rounded-lg">
+            <button
+              type="button"
+              onClick={() => setViewMode("GRID")}
+              aria-label="Grid view"
+              className={`p-1.5 rounded-md ${
+                viewMode === "GRID" ? "bg-white text-[#111312] shadow-2xs" : "text-[#697586]"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("TABLE")}
+              aria-label="Table view"
+              className={`p-1.5 rounded-md ${
+                viewMode === "TABLE" ? "bg-white text-[#111312] shadow-2xs" : "text-[#697586]"
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Document Grid */}
+      {/* Document Content */}
       {filteredDocs.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-xl border border-[#DDE3EA] space-y-2">
           <FileText className="w-10 h-10 text-[#697586]/40 mx-auto" />
           <h3 className="text-sm font-bold text-[#1B2430]">No Documents Found</h3>
           <p className="text-xs text-[#697586]">
-            No files match the selected filter criteria or search query in this vault.
+            {isManager && managerTab === "TEAM" && directReports.length === 0
+              ? "You currently have no direct reports assigned."
+              : "Upload a real PDF, image, or Office document to populate this vault."}
           </p>
         </div>
-      ) : (
+      ) : viewMode === "GRID" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredDocs.map((doc) => {
-            const emp = employees.find(
-              (e) => e.id === doc.employeeId || e.employeeCode === doc.employeeId
-            );
-            const isPolicy = doc.category === "COMPANY_POLICY" || doc.employeeId === "ALL";
+            const catMeta = getCategoryMeta(doc.category);
+            const subtype = getSubtypeLabel(doc.category, doc.documentType);
+            const real = hasRealFile(doc);
+            const expiryState = getExpiryState(doc.expiryDate);
 
             return (
               <div
                 key={doc.id}
-                className="bg-white p-4 sm:p-5 rounded-xl border border-[#DDE3EA] shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:border-[#111312]/50 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                className="bg-white p-4 rounded-xl border border-[#DDE3EA] hover:border-[#111312]/40 hover:shadow-sm transition-all flex flex-col justify-between gap-3"
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="w-10 h-10 rounded-lg bg-[#111312]/10 text-[#111312] flex items-center justify-center shrink-0">
-                      <FileText className="w-5 h-5 text-[#111312]" />
+                    <div className="w-9 h-9 rounded-lg bg-[#111312]/10 text-[#111312] flex items-center justify-center shrink-0">
+                      <FileText className="w-4 h-4" />
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      {getCategoryBadge(doc.category)}
+                    <div className="flex items-center gap-1 flex-wrap justify-end">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${catMeta.badgeClass}`}
+                      >
+                        {catMeta.shortLabel}
+                      </span>
                       <Badge variant="neutral" size="sm" className="font-mono text-[10px]">
-                        {doc.fileType}
+                        {shortFileFormat(doc.fileType || doc.originalFileName)}
                       </Badge>
                     </div>
                   </div>
@@ -506,167 +735,244 @@ export function DocumentsPage() {
                     <h4 className="text-sm font-bold text-[#1B2430] line-clamp-2 leading-snug">
                       {doc.title}
                     </h4>
-
-                    {/* Owner Info */}
-                    <div className="mt-2 flex items-center gap-2">
-                      {isPolicy ? (
-                        <div className="flex items-center gap-1.5 text-xs text-[#111312] font-semibold">
-                          <Building2 className="w-3.5 h-3.5" />
-                          <span>Enterprise-Wide Circular</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 text-xs text-[#4B5D6B]">
-                          {emp?.avatar ? (
-                            <img
-                              src={emp.avatar}
-                              alt={emp.firstName}
-                              className="w-4 h-4 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-4 h-4 rounded-full bg-[#111312]/10 text-[#111312] text-[9px] font-bold flex items-center justify-center">
-                              {emp?.firstName?.[0] || "E"}
-                            </div>
-                          )}
-                          <span className="font-medium text-[#1B2430]">
-                            {emp ? `${emp.firstName} ${emp.lastName}` : doc.employeeId}
-                          </span>
-                          <span className="text-[11px] text-[#697586]">
-                            ({emp?.employeeCode})
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-2 text-[11px] text-[#697586] flex items-center justify-between">
-                      <span>Size: {doc.fileSize}</span>
-                      <span>Uploaded {formatDate(doc.uploadDate)}</span>
-                    </div>
+                    {subtype && subtype !== doc.title && (
+                      <p className="text-[11px] text-[#4B5D6B] mt-0.5">{subtype}</p>
+                    )}
+                    <p className="text-[11px] text-[#697586] mt-1">{getOwnerLabel(doc)}</p>
                   </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-[#697586]">
+                    <span>{doc.fileSize}</span>
+                    <span>{formatDate(doc.uploadDate)}</span>
+                  </div>
+
+                  {doc.expiryDate && (
+                    <p
+                      className={`text-[11px] font-semibold flex items-center gap-1 ${
+                        expiryState === "EXPIRED"
+                          ? "text-[#C62828]"
+                          : expiryState === "EXPIRING_SOON"
+                          ? "text-amber-700"
+                          : "text-[#4B5D6B]"
+                      }`}
+                    >
+                      <Clock className="w-3 h-3" />
+                      Expires {formatDate(doc.expiryDate)}
+                      {expiryState === "EXPIRED"
+                        ? " (Expired)"
+                        : expiryState === "EXPIRING_SOON"
+                        ? " (Soon)"
+                        : ""}
+                    </p>
+                  )}
                 </div>
 
-                <div className="pt-3 border-t border-[#DDE3EA] flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Verified Proof
-                  </span>
-
-                  <Button
-                    onClick={() => handleDownload(doc.title, doc.fileSize)}
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs px-2.5 text-[#111312] hover:bg-[#111312]/5 border-[#111312]/30 font-semibold"
-                    leftIcon={<Download className="w-3.5 h-3.5" />}
-                  >
-                    Download
-                  </Button>
+                <div className="pt-3 border-t border-[#EDF1F6] flex items-center justify-between gap-2">
+                  {renderStatusBadge(doc)}
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title={real ? "Preview" : "Details"}
+                      onClick={() => setPreviewDoc(doc)}
+                      className="h-7 w-7 p-0 text-[#111312] hover:bg-[#111312]/10"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </Button>
+                    {real && (
+                      <a
+                        href={getDownloadUrl(doc.r2Key!)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Download"
+                        className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#111312] hover:bg-[#111312]/10"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    {canDeleteDoc(doc) && (
+                      <button
+                        type="button"
+                        title="Delete"
+                        onClick={() => setDeletingDoc(doc)}
+                        className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#697586] hover:text-[#C62828] hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
+      ) : (
+        <div className="bg-white rounded-xl border border-[#DDE3EA] overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-[#F7F9FB] border-b border-[#DDE3EA] text-[11px] uppercase tracking-wider text-[#697586] font-semibold">
+                <th className="py-3 px-4">Document</th>
+                <th className="py-3 px-4">Owner</th>
+                <th className="py-3 px-4">Category</th>
+                <th className="py-3 px-4">Format / Size</th>
+                <th className="py-3 px-4">Uploaded</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EDF1F6]">
+              {filteredDocs.map((doc) => {
+                const catMeta = getCategoryMeta(doc.category);
+                const real = hasRealFile(doc);
+                return (
+                  <tr key={doc.id} className="hover:bg-[#F7F9FB]/70">
+                    <td className="py-3 px-4">
+                      <p className="font-semibold text-[#1B2430]">{doc.title}</p>
+                      <p className="text-[11px] text-[#697586]">
+                        {getSubtypeLabel(doc.category, doc.documentType) || doc.originalFileName || "—"}
+                      </p>
+                    </td>
+                    <td className="py-3 px-4 text-[#4B5D6B]">{getOwnerLabel(doc)}</td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${catMeta.badgeClass}`}
+                      >
+                        {catMeta.shortLabel}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-[#4B5D6B] whitespace-nowrap">
+                      {shortFileFormat(doc.fileType || doc.originalFileName)} &bull; {doc.fileSize}
+                    </td>
+                    <td className="py-3 px-4 text-[#697586] whitespace-nowrap">
+                      {formatDate(doc.uploadDate)}
+                    </td>
+                    <td className="py-3 px-4">{renderStatusBadge(doc)}</td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc(doc)}
+                          className="p-1.5 rounded-md hover:bg-[#111312]/10 text-[#111312]"
+                          title="Preview"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        {real && (
+                          <a
+                            href={getDownloadUrl(doc.r2Key!)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 rounded-md hover:bg-[#111312]/10 text-[#111312]"
+                            title="Download"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                        {canDeleteDoc(doc) && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingDoc(doc)}
+                            className="p-1.5 rounded-md hover:bg-rose-50 text-[#697586] hover:text-[#C62828]"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
-      {/* Upload Modal */}
-      <Modal
+      {/* Upload Modal (shared) */}
+      <DocumentUploadModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
-        title={isEmployee ? "Upload Document to Personal Vault" : "Upload Employee Document"}
+        lockedEmployee={uploadLockedEmp}
+        employees={employees}
+        canUploadGlobal={isAdmin}
+        defaultGlobal={uploadDefaultGlobal}
+        onUploaded={(saved) => {
+          setDocs((prev) => [saved, ...prev.filter((d) => d.id !== saved.id)]);
+          void fetchDocuments();
+        }}
+      />
+
+      {/* Preview / Verify Modal (shared) */}
+      <DocumentPreviewModal
+        doc={previewDoc}
+        ownerLabel={previewDoc ? getOwnerLabel(previewDoc) : undefined}
+        canVerify={isAdmin}
+        canDelete={previewDoc ? canDeleteDoc(previewDoc) : false}
+        onClose={() => setPreviewDoc(null)}
+        onVerify={handleVerify}
+        onDelete={(doc) => setDeletingDoc(doc)}
+      />
+
+      {/* Delete Confirmation */}
+      <ConfirmDialog
+        isOpen={!!deletingDoc}
+        onClose={() => setDeletingDoc(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        title="Delete Document"
         description={
-          isEmployee
-            ? "Upload your statutory verification proofs (Aadhaar, PAN, Academic Degrees, Experience letters)."
-            : "Deposit statutory proof, contract, or academic certificate to employee record."
+          deletingDoc
+            ? `Permanently delete "${deletingDoc.title}" and its stored file? This action cannot be undone.`
+            : ""
         }
+        confirmText="Delete"
+        variant="danger"
+      />
+
+      {/* Admin Compliance Checklist Drawer */}
+      <Drawer
+        isOpen={isChecklistOpen}
+        onClose={() => setIsChecklistOpen(false)}
+        title="Mandatory Corporate Document Checklist"
+        subtitle={`${MANDATORY_CHECKLIST.length} mandatory document types per employee`}
       >
-        <div className="space-y-4">
-          {isAdmin ? (
-            <Select
-              label="Select Employee Record"
-              value={targetEmployeeId}
-              onChange={(e) => setTargetEmployeeId(e.target.value)}
-              options={employees.map((e) => ({
-                label: `${e.firstName} ${e.lastName} (${e.employeeCode})`,
-                value: e.id,
-              }))}
-            />
-          ) : (
-            <div className="p-3 bg-[#F7F9FB] rounded-lg border border-[#DDE3EA] text-xs">
-              <span className="text-[#697586]">Uploading for: </span>
-              <span className="font-bold text-[#1B2430]">
-                {currentEmployee?.firstName} {currentEmployee?.lastName} ({currentEmployee?.employeeCode})
-              </span>
+        <div className="space-y-3">
+          {checklistRows.map(({ emp, uploaded, total, missing }) => (
+            <div
+              key={emp.id}
+              className="p-3 rounded-xl border border-[#DDE3EA] bg-[#F7F9FB] space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-[#1B2430]">
+                    {emp.firstName} {emp.lastName}
+                  </p>
+                  <p className="text-[11px] font-mono text-[#697586]">{emp.employeeCode}</p>
+                </div>
+                <Badge variant={missing.length === 0 ? "success" : "warning"} size="sm">
+                  {uploaded} / {total}
+                </Badge>
+              </div>
+              {missing.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {missing.map((m) => (
+                    <span
+                      key={m.code}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-rose-50 text-[#C62828] border border-rose-200 inline-flex items-center gap-1"
+                    >
+                      <XCircle className="w-2.5 h-2.5" />
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-emerald-700 font-semibold">
+                  All mandatory corporate documents uploaded
+                </p>
+              )}
             </div>
-          )}
-
-          <Input
-            label="Document Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Master Degree Marksheet or Masked Aadhaar"
-            required
-          />
-
-          <Select
-            label="Document Category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            options={[
-              { label: "Identity Proof (Aadhaar / PAN / Passport)", value: "IDENTITY" },
-              { label: "Academic Record / Degree Marksheet", value: "ACADEMIC" },
-              { label: "Experience & Relieving Certificate", value: "EXPERIENCE" },
-              { label: "Company Policy / Offer Annexure", value: "COMPANY_POLICY" },
-              { label: "Other Statutory Record", value: "OTHER" },
-            ]}
-          />
-
-          <div className="grid grid-cols-2 gap-3">
-            <Select
-              label="File Format"
-              value={fileType}
-              onChange={(e) => setFileType(e.target.value)}
-              options={[
-                { label: "PDF Document (.pdf)", value: "PDF" },
-                { label: "Scanned Image (PNG/JPEG)", value: "IMAGE" },
-                { label: "Word Document (.docx)", value: "DOCX" },
-              ]}
-            />
-
-            <Select
-              label="File Size"
-              value={fileSizeStr}
-              onChange={(e) => setFileSizeStr(e.target.value)}
-              options={[
-                { label: "1.4 MB", value: "1.4 MB" },
-                { label: "2.8 MB", value: "2.8 MB" },
-                { label: "850 KB", value: "850 KB" },
-                { label: "4.2 MB", value: "4.2 MB" },
-              ]}
-            />
-          </div>
-
-          <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span>Files are encrypted with SHA-256 integrity hash upon upload.</span>
-          </div>
-
-          <div className="pt-3 flex justify-end gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsUploadOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              className="bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] font-bold"
-              onClick={handleUpload}
-            >
-              Save to Vault
-            </Button>
-          </div>
+          ))}
         </div>
-      </Modal>
+      </Drawer>
     </div>
   );
 }

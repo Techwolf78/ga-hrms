@@ -6,6 +6,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useHrms } from "../../../lib/hrmsContext";
+import { filterVisibleEmployees } from "../../../lib/employeeStatus";
 import { useAuth } from "../../../lib/authContext";
 import { AttendanceRecord, AttendanceRegularization, Employee } from "../../../types/hrms";
 import { Button } from "../../../components/ui/Button";
@@ -36,7 +37,7 @@ export function AdminAttendanceView({
   const { user } = useAuth();
   const {
     attendance,
-    employees,
+    employees: allEmployees,
     departments,
     shifts,
     holidays,
@@ -46,6 +47,7 @@ export function AdminAttendanceView({
     rejectRegularization,
     auditLogs,
   } = useHrms();
+  const employees = useMemo(() => filterVisibleEmployees(allEmployees), [allEmployees]);
 
   const [activeTab, setActiveTab] = useState<"REGISTER" | "EXCEPTIONS" | "REGULARIZATIONS" | "POLICY" | "AUDIT">(
     defaultTab || "REGISTER"
@@ -61,10 +63,17 @@ export function AdminAttendanceView({
 
   const adminEmpId = user?.employeeId;
 
-  // Date records
+  const visibleEmpIdSet = useMemo(
+    () => new Set(employees.map((e) => e.id)),
+    [employees]
+  );
+
+  // Date records (exclude permanently EXITED employees)
   const dateRecords = useMemo(() => {
-    return attendance.filter((a) => a.date === currentDate);
-  }, [attendance, currentDate]);
+    return attendance.filter(
+      (a) => a.date === currentDate && visibleEmpIdSet.has(a.employeeId)
+    );
+  }, [attendance, currentDate, visibleEmpIdSet]);
 
   // Operational Exceptions Queue (Missing In, Missing Out, Absent without leave)
   const exceptionsQueue = useMemo(() => {
@@ -77,10 +86,14 @@ export function AdminAttendanceView({
     );
   }, [dateRecords]);
 
-  // Pending Regularization Requests
+  // Pending Regularization Requests (exclude permanently EXITED employees)
+  const visibleRegularizations = useMemo(
+    () => regularizations.filter((r) => visibleEmpIdSet.has(r.employeeId)),
+    [regularizations, visibleEmpIdSet]
+  );
   const pendingRegularizations = useMemo(() => {
-    return regularizations.filter((r) => r.status === "PENDING");
-  }, [regularizations]);
+    return visibleRegularizations.filter((r) => r.status === "PENDING");
+  }, [visibleRegularizations]);
 
   // Overall KPI counts
   const presentCount = dateRecords.filter(
@@ -232,7 +245,7 @@ export function AdminAttendanceView({
         <div className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden">
           <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between">
             <span className="text-xs font-semibold text-text-primary">
-              All Regularization Requests ({regularizations.length})
+              All Regularization Requests ({visibleRegularizations.length})
             </span>
             <span className="text-[11px] text-text-secondary">
               {pendingRegularizations.length} pending review
@@ -240,12 +253,12 @@ export function AdminAttendanceView({
           </div>
 
           <div className="divide-y divide-surface-border">
-            {regularizations.length === 0 ? (
+            {visibleRegularizations.length === 0 ? (
               <div className="py-12 text-center text-text-muted text-xs">
                 No regularization requests filed.
               </div>
             ) : (
-              regularizations.map((reg) => {
+              visibleRegularizations.map((reg) => {
                 const emp = employees.find((e) => e.id === reg.employeeId);
                 const isSelf = reg.employeeId === adminEmpId;
 

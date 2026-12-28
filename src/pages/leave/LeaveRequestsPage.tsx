@@ -18,6 +18,7 @@ import {
   User,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees, isExitedEmployee } from "../../lib/employeeStatus";
 import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { useAuth } from "../../lib/authContext";
 import { Button } from "../../components/ui/Button";
@@ -25,14 +26,25 @@ import { Badge } from "../../components/ui/Badge";
 import { Avatar } from "../../components/ui/Avatar";
 import { Modal } from "../../components/ui/Modal";
 import { Input } from "../../components/ui/Input";
+import { Tabs, TabList, TabTrigger, TabContent } from "../../components/ui/Tabs";
 import { formatDate } from "../../lib/utils";
+import { MonthWiseLeavesTab } from "./MonthWiseLeavesTab";
 
 export interface LeaveRequestsPageProps {
   onOpenApplyLeave?: () => void;
 }
 
 export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) {
-  const { leaveRequests, leaveTypes, employees, departments, branches, approveLeave, rejectLeave, isHydrating } = useHrms();
+  const { leaveRequests: rawLeaveRequests, leaveTypes, employees: allEmployees, departments, branches, approveLeave, rejectLeave, isHydrating } = useHrms();
+  const employees = useMemo(() => filterVisibleEmployees(allEmployees), [allEmployees]);
+  const leaveRequests = useMemo(
+    () =>
+      rawLeaveRequests.filter((r) => {
+        const emp = allEmployees.find((e) => e.id === r.employeeId || e.employeeCode === r.employeeId);
+        return !isExitedEmployee(emp);
+      }),
+    [rawLeaveRequests, allEmployees]
+  );
   const { user } = useAuth();
 
   const role = user?.role || "EMPLOYEE";
@@ -61,6 +73,9 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
         (currentEmployee && e.departmentId === currentEmployee.departmentId && e.id !== currentEmployee.id)
     );
   }, [employees, currentEmployee, user?.employeeId]);
+
+  // Top-level page tab (Requests Register vs Month-Wise Summary)
+  const [pageTab, setPageTab] = useState<"REGISTER" | "MONTH_WISE">("REGISTER");
 
   // Tab State for Manager (Team vs My Leaves)
   const [managerTab, setManagerTab] = useState<"TEAM" | "MY_LEAVES">("TEAM");
@@ -189,6 +204,30 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
         )}
       </div>
 
+      {/* ========================================================================= */}
+      {/* 1.5 PAGE VIEW TABS (Requests Register vs Month-Wise Summary)              */}
+      {/* ========================================================================= */}
+      <Tabs
+        defaultValue="REGISTER"
+        value={pageTab}
+        onValueChange={(val) => setPageTab(val as "REGISTER" | "MONTH_WISE")}
+      >
+        <TabList className="bg-white rounded-2xl border border-[#DDE3EA] px-2 pt-1 shadow-2xs">
+          <TabTrigger value="REGISTER" badge={scopedRequests.length}>
+            <FileText className="w-4 h-4" />
+            <span>Requests Register</span>
+          </TabTrigger>
+          <TabTrigger value="MONTH_WISE">
+            <Calendar className="w-4 h-4" />
+            <span>Month-Wise Summary</span>
+          </TabTrigger>
+        </TabList>
+
+        <TabContent value="MONTH_WISE" className="pt-4">
+          <MonthWiseLeavesTab />
+        </TabContent>
+
+        <TabContent value="REGISTER" className="space-y-4 pt-4">
       {/* ========================================================================= */}
       {/* 2. MANAGER DUAL TAB SWITCHER                                             */}
       {/* ========================================================================= */}
@@ -599,6 +638,8 @@ export function LeaveRequestsPage({ onOpenApplyLeave }: LeaveRequestsPageProps) 
           </div>
         </div>
       </Modal>
+        </TabContent>
+      </Tabs>
     </div>
   );
 }

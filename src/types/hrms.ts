@@ -56,7 +56,7 @@ export interface Designation {
   maxCtc: number;
 }
 
-export type EmploymentStatus = 'ACTIVE' | 'PROBATION' | 'NOTICE_PERIOD' | 'RESIGNED' | 'TERMINATED';
+export type EmploymentStatus = 'ACTIVE' | 'PROBATION' | 'NOTICE_PERIOD' | 'RESIGNED' | 'TERMINATED' | 'EXITED';
 export type EmploymentType = 'FULL_TIME' | 'CONTRACT' | 'INTERN';
 export type SalutationOption =
   | 'Mr.'
@@ -408,15 +408,40 @@ export interface Payslip {
   issueDate: string;
 }
 
+export type DocumentCategory =
+  | 'IDENTITY'
+  | 'EMPLOYMENT'
+  | 'ACADEMIC'
+  | 'EXPERIENCE'
+  | 'PAYROLL'
+  | 'COMPLIANCE'
+  | 'INSURANCE'
+  | 'COMPANY_POLICY'
+  | 'OTHER';
+
+export type DocumentVerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
+
 export interface EmployeeDocument {
   id: string;
-  employeeId: string;
+  employeeId: string | null;
+  isGlobal?: boolean;
   title: string;
-  category: 'IDENTITY' | 'ACADEMIC' | 'EXPERIENCE' | 'PAYROLL' | 'COMPANY_POLICY' | 'OTHER';
+  category: DocumentCategory;
+  documentType?: string | null;
+  originalFileName?: string | null;
   fileSize: string;
   uploadDate: string;
   fileType: string;
   r2Key?: string | null;
+  storedFileId?: string | null;
+  checksumSha256?: string | null;
+  expiryDate?: string | null;
+  notes?: string | null;
+  status?: DocumentVerificationStatus;
+  verifiedBy?: string | null;
+  verifiedAt?: string | null;
+  rejectionReason?: string | null;
+  uploadedBy?: string | null;
 }
 
 export interface NotificationItem {

@@ -883,6 +883,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user, toast]);
 
   const updateEmployee = useCallback((id: string, updates: Partial<Employee>) => {
+    const previousEmp = employees.find((emp) => emp.id === id);
     const updated = employees.map((emp) => (emp.id === id ? { ...emp, ...updates } : emp));
     storage.set(STORAGE_KEYS.EMPLOYEES, updated);
     setEmployees(updated);
@@ -910,25 +911,43 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     recordAuditLog("Employee Record Updated", "EMPLOYEE", `Employee ID ${id} profile details modified.`, user || undefined);
-    toast.success("Employee profile updated successfully.");
     void apiRequest<Employee>(`/employees/${id}`, {
       method: "PATCH",
       body: JSON.stringify(updates),
     })
       .then((saved) => {
-        if (!saved?.employeeCode) return;
-        setEmployees((prev) => {
-          const next = prev.map((emp) =>
-            emp.id === id ? { ...emp, employeeCode: saved.employeeCode } : emp
-          );
-          storage.set(STORAGE_KEYS.EMPLOYEES, next);
-          return next;
-        });
+        if (saved) {
+          setEmployees((prev) => {
+            const next = prev.map((emp) =>
+              emp.id === id
+                ? {
+                    ...emp,
+                    ...(saved.employeeCode ? { employeeCode: saved.employeeCode } : {}),
+                    ...(saved.avatar !== undefined ? { avatar: saved.avatar ?? "" } : {}),
+                  }
+                : emp
+            );
+            storage.set(STORAGE_KEYS.EMPLOYEES, next);
+            return next;
+          });
+        }
+        toast.success("Employee profile updated successfully.");
       })
       .catch((err: any) => {
-        if (err && typeof err.status === "number" && (err.status === 400 || err.status === 403)) {
-          toast.error(err.message || "Update rejected by backend validation.");
+        if (previousEmp) {
+          const rollbackFields: Partial<Employee> = {};
+          for (const key of Object.keys(updates) as Array<keyof Employee>) {
+            (rollbackFields as Record<string, unknown>)[key] = previousEmp[key];
+          }
+          setEmployees((prev) => {
+            const next = prev.map((emp) =>
+              emp.id === id ? { ...emp, ...rollbackFields } : emp
+            );
+            storage.set(STORAGE_KEYS.EMPLOYEES, next);
+            return next;
+          });
         }
+        toast.error(err?.message || "Failed to save employee profile update.");
       });
   }, [employees, salaryStructures, user, toast]);
 
@@ -1031,25 +1050,41 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [departments, user, toast]);
 
   const updateDepartment = useCallback((id: string, updates: Partial<Department>) => {
-    const updated = departments.map((d) => (d.id === id ? { ...d, ...updates } : d));
-    storage.set(STORAGE_KEYS.DEPARTMENTS, updated);
-    setDepartments(updated);
-    toast.success("Department details updated.");
-    void apiRequest(`/organization/departments/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(updates),
-    }).catch(() => {});
-  }, [departments, toast]);
+    void (async () => {
+      try {
+        await apiRequest(`/organization/departments/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(updates),
+        });
+        setDepartments((prev) => {
+          const next = prev.map((d) => (d.id === id ? { ...d, ...updates } : d));
+          storage.set(STORAGE_KEYS.DEPARTMENTS, next);
+          return next;
+        });
+        toast.success("Department details updated.");
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to update department.");
+      }
+    })();
+  }, [toast]);
 
   const deleteDepartment = useCallback((id: string) => {
-    const dept = departments.find((d) => d.id === id);
-    const updated = departments.filter((d) => d.id !== id);
-    storage.set(STORAGE_KEYS.DEPARTMENTS, updated);
-    setDepartments(updated);
-    toast.info(`Department "${dept?.name || id}" removed.`);
-    void apiRequest(`/organization/departments/${id}`, {
-      method: "DELETE",
-    }).catch(() => {});
+    const deptName = departments.find((d) => d.id === id)?.name || id;
+    void (async () => {
+      try {
+        await apiRequest(`/organization/departments/${id}`, {
+          method: "DELETE",
+        });
+        setDepartments((prev) => {
+          const next = prev.filter((d) => d.id !== id);
+          storage.set(STORAGE_KEYS.DEPARTMENTS, next);
+          return next;
+        });
+        toast.info(`Department "${deptName}" removed.`);
+      } catch (err: any) {
+        toast.error(err?.message || `Failed to delete department "${deptName}".`);
+      }
+    })();
   }, [departments, toast]);
 
   // --- COMPANY & BRANCH CRUD ---
@@ -1962,30 +1997,44 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- LEAVE POLICIES ---
   const updateLeavePolicy = useCallback((id: string, updates: Partial<LeaveType>) => {
-    setLeaveTypes((prev) => {
-      const updated = prev.map((lt) => (lt.id === id ? { ...lt, ...updates } : lt));
-      storage.set(STORAGE_KEYS.LEAVE_TYPES, updated);
-      return updated;
-    });
-    toast.success("Leave policy configuration saved.");
-    void apiRequest(`/leaves/types/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(updates),
-    }).catch(() => {});
+    void (async () => {
+      try {
+        await apiRequest(`/leaves/types/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(updates),
+        });
+        setLeaveTypes((prev) => {
+          const updated = prev.map((lt) => (lt.id === id ? { ...lt, ...updates } : lt));
+          storage.set(STORAGE_KEYS.LEAVE_TYPES, updated);
+          return updated;
+        });
+        toast.success("Leave policy configuration saved.");
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to save leave policy configuration.");
+      }
+    })();
   }, [toast]);
 
   // --- SETTINGS ---
   const updateSettings = useCallback((updates: Partial<CompanySettings>) => {
-    const updated = { ...settings, ...updates };
-    storage.set(STORAGE_KEYS.SETTINGS, updated);
-    setSettings(updated);
-    recordAuditLog("Company Settings Modified", "SETTINGS", "Updated organizational parameters.", user || undefined);
-    toast.success("Company settings updated successfully.");
-    void apiRequest("/organization/settings", {
-      method: "PATCH",
-      body: JSON.stringify(updates),
-    }).catch(() => {});
-  }, [settings, user, toast]);
+    void (async () => {
+      try {
+        await apiRequest("/organization/settings", {
+          method: "PATCH",
+          body: JSON.stringify(updates),
+        });
+        setSettings((prev) => {
+          const updated = { ...prev, ...updates };
+          storage.set(STORAGE_KEYS.SETTINGS, updated);
+          return updated;
+        });
+        recordAuditLog("Company Settings Modified", "SETTINGS", "Updated organizational parameters.", user || undefined);
+        toast.success("Company settings updated successfully.");
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to update company settings.");
+      }
+    })();
+  }, [user, toast]);
 
   // --- NOTIFICATIONS ---
   const markNotificationRead = useCallback((id: string) => {
@@ -2015,6 +2064,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       storage.set(STORAGE_KEYS.DOCUMENTS, updated);
       return updated;
     });
+    if (!doc.r2Key) return;
     void apiRequest(`/employees/${doc.employeeId}/documents`, {
       method: "POST",
       body: JSON.stringify({
@@ -2022,6 +2072,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         category: doc.category,
         fileSize: doc.fileSize,
         fileType: doc.fileType,
+        r2Key: doc.r2Key,
       }),
     }).catch(() => {});
     if (!options?.silent) {

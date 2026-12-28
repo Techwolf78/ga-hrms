@@ -35,6 +35,7 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { isExitedEmployee } from "../../lib/employeeStatus";
 import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
@@ -186,25 +187,27 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
     return employees;
   }, [isManager, activeTab, departmentPeers, directReports, employees]);
 
-  // Tab Counts for Admin
+  // Tab Counts for Admin (exclude permanently EXITED employees from active counts)
   const tabCounts = useMemo(() => {
-    const docPending = employees.filter((e) => getEmployeeDocStatus(e).isPending).length;
-    const sendCreds = employees.filter((e) => e.status === "ACTIVE" || e.status === "PROBATION").length;
+    const visible = employees.filter((e) => !isExitedEmployee(e));
+    const docPending = visible.filter((e) => getEmployeeDocStatus(e).isPending).length;
+    const sendCreds = visible.filter((e) => e.status === "ACTIVE" || e.status === "PROBATION").length;
     return {
-      all: employees.length,
+      all: visible.length,
       docPending,
       sendCreds,
-      myTeam: directReports.length,
-      deptPeers: departmentPeers.length,
+      myTeam: directReports.filter((e) => !isExitedEmployee(e)).length,
+      deptPeers: departmentPeers.filter((e) => !isExitedEmployee(e)).length,
     };
-  }, [employees, documents, directReports.length, departmentPeers.length]);
+  }, [employees, documents, directReports, departmentPeers]);
 
-  // Quick Stats
+  // Quick Stats (exclude permanently EXITED employees from active headcount)
   const stats = useMemo(() => {
-    const total = baseRoster.length;
-    const active = baseRoster.filter((e) => e.status === "ACTIVE").length;
-    const probation = baseRoster.filter((e) => e.status === "PROBATION").length;
-    const notice = baseRoster.filter((e) => e.status === "NOTICE_PERIOD").length;
+    const activeRoster = baseRoster.filter((e) => !isExitedEmployee(e));
+    const total = activeRoster.length;
+    const active = activeRoster.filter((e) => e.status === "ACTIVE").length;
+    const probation = activeRoster.filter((e) => e.status === "PROBATION").length;
+    const notice = activeRoster.filter((e) => e.status === "NOTICE_PERIOD").length;
     const deptsCount = departments.length;
     return { total, active, probation, notice, deptsCount };
   }, [baseRoster, departments]);
@@ -231,7 +234,12 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
 
       const matchesDept = selectedDept === "ALL" || emp.departmentId === selectedDept;
       const matchesBranch = selectedBranch === "ALL" || emp.branchId === selectedBranch;
-      const matchesStatus = selectedStatus === "ALL" || emp.status === selectedStatus;
+      const matchesStatus =
+        selectedStatus === "ALL"
+          ? !isExitedEmployee(emp)
+          : selectedStatus === "ALL_WITH_EXITED"
+          ? true
+          : emp.status === selectedStatus;
 
       return matchesSearch && matchesDept && matchesBranch && matchesStatus;
     });
@@ -803,10 +811,14 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
               }}
               className="h-9 px-3.5 text-xs bg-[#F7F8FA] border border-[#E6E8EC] rounded-full text-[#111312] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
             >
-              <option value="ALL">All Statuses</option>
+              <option value="ALL">All Active &amp; F&amp;F</option>
               <option value="ACTIVE">Active</option>
               <option value="PROBATION">Probation</option>
               <option value="NOTICE_PERIOD">Notice Period</option>
+              <option value="RESIGNED">Resigned (F&amp;F)</option>
+              <option value="TERMINATED">Terminated (F&amp;F)</option>
+              <option value="EXITED">Exited (Hidden)</option>
+              <option value="ALL_WITH_EXITED">All (incl. Exited)</option>
             </select>
           )}
 

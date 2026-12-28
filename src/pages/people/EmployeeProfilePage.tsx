@@ -48,7 +48,20 @@ import { Badge } from "../../components/ui/Badge";
 import { Avatar } from "../../components/ui/Avatar";
 import { Tabs, TabList, TabTrigger, TabContent } from "../../components/ui/Tabs";
 import { Modal } from "../../components/ui/Modal";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Input } from "../../components/ui/Input";
+import { DocumentUploadModal } from "../../components/documents/DocumentUploadModal";
+import { DocumentPreviewModal } from "../../components/documents/DocumentPreviewModal";
+import {
+  MANDATORY_CHECKLIST,
+  getCategoryMeta,
+  getDownloadUrl,
+  getExpiryState,
+  getSubtypeLabel,
+  hasRealFile,
+  shortFileFormat,
+} from "../../lib/documentCatalog";
+import { EmployeeDocument } from "../../types/hrms";
 import { formatDate, formatINR, formatTime } from "../../lib/utils";
 import { useToast } from "../../lib/toastContext";
 
@@ -182,7 +195,7 @@ export function EmployeeProfilePage() {
   const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
   const [editManagerId, setEditManagerId] = useState(employee?.managerId || "");
 
-  const [pendingExitStatus, setPendingExitStatus] = useState<"NOTICE_PERIOD" | "RESIGNED" | "TERMINATED" | null>(null);
+  const [pendingExitStatus, setPendingExitStatus] = useState<"NOTICE_PERIOD" | "RESIGNED" | "TERMINATED" | "EXITED" | null>(null);
   const [exitReason, setExitReason] = useState("");
   const [exitLastWorkingDay, setExitLastWorkingDay] = useState("");
 
@@ -233,52 +246,27 @@ export function EmployeeProfilePage() {
   };
 
   const [isUploadDocModalOpen, setIsUploadDocModalOpen] = useState(false);
-  const [uploadDocTitle, setUploadDocTitle] = useState("");
-  const [uploadDocCategory, setUploadDocCategory] = useState<"IDENTITY" | "ACADEMIC" | "EXPERIENCE" | "PAYROLL" | "COMPANY_POLICY" | "OTHER">("IDENTITY");
-  const [uploadDocFile, setUploadDocFile] = useState<File | null>(null);
-  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
-  const [previewDoc, setPreviewDoc] = useState<{
-    title: string;
-    fileType: string;
-    url: string;
-  } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<EmployeeDocument | null>(null);
+  const [deletingDoc, setDeletingDoc] = useState<EmployeeDocument | null>(null);
+  const [profileDocsOverride, setProfileDocsOverride] = useState<EmployeeDocument[] | null>(null);
 
-  const handleRealDocumentUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!employee || !uploadDocFile || !uploadDocTitle.trim()) return;
-    if (uploadDocFile.size > 5 * 1024 * 1024) {
-      toast.error("File size must be 5 MB or smaller.");
-      return;
-    }
-
-    setIsUploadingDoc(true);
-    try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("Failed to read file."));
-        reader.readAsDataURL(uploadDocFile);
+  useEffect(() => {
+    if (!employee) return;
+    let cancelled = false;
+    setProfileDocsOverride(null);
+    apiRequest<EmployeeDocument[]>(`/employees/documents?employeeId=${encodeURIComponent(employee.id)}`)
+      .then((rows) => {
+        if (!cancelled && Array.isArray(rows)) {
+          setProfileDocsOverride(rows);
+        }
+      })
+      .catch(() => {
+        // Keep context fallback silently if manager lacks permission for another employee
       });
-
-      const created = await uploadEmployeeDocumentFile(employee.id, {
-        title: uploadDocTitle.trim(),
-        category: uploadDocCategory,
-        fileName: uploadDocFile.name,
-        mimeType: uploadDocFile.type || "application/octet-stream",
-        dataUrl,
-      });
-
-      if (created) {
-        setIsUploadDocModalOpen(false);
-        setUploadDocTitle("");
-        setUploadDocFile(null);
-      }
-    } catch {
-      toast.error("Could not read selected file.");
-    } finally {
-      setIsUploadingDoc(false);
-    }
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [employee?.id]);
 
   useEffect(() => {
     if (!employee) return;
@@ -452,9 +440,17 @@ export function EmployeeProfilePage() {
   const empPayroll = payroll.filter(
     (p) => p.employeeId === employee.id || p.employeeId === employee.employeeCode
   );
-  const empDocs = documents.filter(
+  const contextEmpDocs = documents.filter(
     (d) => d.employeeId === employee.id || d.employeeId === employee.employeeCode
   );
+  const empDocs = profileDocsOverride ?? contextEmpDocs;
+  const uploadedMandatoryCodes = new Set(
+    empDocs.filter((d) => hasRealFile(d) && d.documentType).map((d) => d.documentType as string)
+  );
+  const mandatoryUploadedCount = MANDATORY_CHECKLIST.filter((m) =>
+    uploadedMandatoryCodes.has(m.code)
+  ).length;
+  const canUploadDocForTarget = isAdmin || isSelf;
   const empLogs = auditLogs.filter(
     (l) =>
       l.details.includes(employee.id) ||
@@ -659,7 +655,11 @@ export function EmployeeProfilePage() {
           isOpen={Boolean(pendingExitStatus)}
           onClose={() => setPendingExitStatus(null)}
           title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
-          description="Provide separation / notice period details for audit compliance."
+          description={
+            pendingExitStatus === "EXITED"
+              ? "Marks exit & F&F complete. Login stays deactivated and this employee is automatically hidden from Attendance, Leave, Performance, Payroll Runs, Departments, and the default Directory. Historical payslips and records are preserved."
+              : "Provide separation / notice period details for audit compliance."
+          }
         >
           <form
             onSubmit={async (e) => {
@@ -809,6 +809,21 @@ export function EmployeeProfilePage() {
                 Reset Password
               </Button>
             )}
+            {isAdmin && (employee.status === "RESIGNED" || employee.status === "TERMINATED") && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setPendingExitStatus("EXITED");
+                  setExitReason("");
+                  setExitLastWorkingDay("");
+                }}
+                className="h-9 text-xs px-3.5 border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold"
+              >
+                Mark as Exited
+              </Button>
+            )}
             {isAdmin && (
               <select
                 aria-label="Employee Lifecycle Status"
@@ -818,7 +833,8 @@ export function EmployeeProfilePage() {
                   if (
                     nextStatus === "NOTICE_PERIOD" ||
                     nextStatus === "RESIGNED" ||
-                    nextStatus === "TERMINATED"
+                    nextStatus === "TERMINATED" ||
+                    nextStatus === "EXITED"
                   ) {
                     setPendingExitStatus(nextStatus);
                     setExitReason("");
@@ -834,6 +850,7 @@ export function EmployeeProfilePage() {
                 <option value="NOTICE_PERIOD">Status: Notice Period</option>
                 <option value="RESIGNED">Status: Resigned</option>
                 <option value="TERMINATED">Status: Terminated</option>
+                <option value="EXITED">Status: Exited (Hidden)</option>
               </select>
             )}
             {isAdmin && (
@@ -841,7 +858,11 @@ export function EmployeeProfilePage() {
           isOpen={Boolean(pendingExitStatus)}
           onClose={() => setPendingExitStatus(null)}
           title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
-          description="Provide separation / notice period details for audit compliance."
+          description={
+            pendingExitStatus === "EXITED"
+              ? "Marks exit & F&F complete. Login stays deactivated and this employee is automatically hidden from Attendance, Leave, Performance, Payroll Runs, Departments, and the default Directory. Historical payslips and records are preserved."
+              : "Provide separation / notice period details for audit compliance."
+          }
         >
           <form
             onSubmit={async (e) => {
@@ -1353,7 +1374,11 @@ export function EmployeeProfilePage() {
           isOpen={Boolean(pendingExitStatus)}
           onClose={() => setPendingExitStatus(null)}
           title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
-          description="Provide separation / notice period details for audit compliance."
+          description={
+            pendingExitStatus === "EXITED"
+              ? "Marks exit & F&F complete. Login stays deactivated and this employee is automatically hidden from Attendance, Leave, Performance, Payroll Runs, Departments, and the default Directory. Historical payslips and records are preserved."
+              : "Provide separation / notice period details for audit compliance."
+          }
         >
           <form
             onSubmit={async (e) => {
@@ -1654,144 +1679,137 @@ export function EmployeeProfilePage() {
           {canViewDocuments && (
             <TabContent value="documents">
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-[#1B2430]">Employee Document Vault</h4>
-                  <Button
-                    onClick={() => setIsUploadDocModalOpen(true)}
-                    variant="outline"
-                    size="sm"
-                    className="border-[#DDE3EA] hover:border-[#111312] text-xs font-semibold"
-                    leftIcon={<Upload className="w-3.5 h-3.5 text-[#111312]" />}
-                  >
-                    Upload Document
-                  </Button>
-                </div>
-
-                {isUploadDocModalOpen && (
-                  <form
-                    onSubmit={handleRealDocumentUpload}
-                    className="p-4 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] space-y-3"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <Input
-                        label="Document Title"
-                        value={uploadDocTitle}
-                        onChange={(e) => setUploadDocTitle(e.target.value)}
-                        placeholder="e.g. PAN Card / Offer Letter"
-                        required
-                      />
-                      <div className="space-y-1">
-                        <label className="block text-xs font-semibold text-[#1B2430]">
-                          Category
-                        </label>
-                        <select
-                          value={uploadDocCategory}
-                          onChange={(e) => setUploadDocCategory(e.target.value as any)}
-                          className="w-full h-9 px-3 rounded-lg border border-[#DDE3EA] bg-white text-xs text-[#1B2430] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
-                        >
-                          <option value="IDENTITY">Identity (PAN / Aadhaar)</option>
-                          <option value="ACADEMIC">Academic</option>
-                          <option value="EXPERIENCE">Experience</option>
-                          <option value="PAYROLL">Payroll / Tax</option>
-                          <option value="COMPANY_POLICY">Company Policy</option>
-                          <option value="OTHER">Other</option>
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="block text-xs font-semibold text-[#1B2430]">
-                          File (Max 5 MB)
-                        </label>
-                        <input
-                          type="file"
-                          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0] || null;
-                            setUploadDocFile(f);
-                            if (f && !uploadDocTitle.trim()) {
-                              setUploadDocTitle(f.name.replace(/\.[^.]+$/, ""));
-                            }
-                          }}
-                          className="block w-full text-xs text-[#4B5D6B] file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#111312] file:text-white hover:file:bg-black"
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setIsUploadDocModalOpen(false);
-                          setUploadDocFile(null);
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        size="sm"
-                        disabled={isUploadingDoc || !uploadDocFile || !uploadDocTitle.trim()}
-                      >
-                        {isUploadingDoc ? "Uploading..." : "Upload to Vault"}
-                      </Button>
-                    </div>
-                  </form>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {empDocs.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="p-3.5 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] flex items-center justify-between"
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-bold text-[#1B2430]">Employee Document Vault</h4>
+                    <p className="text-[11px] text-[#697586]">
+                      {mandatoryUploadedCount} / {MANDATORY_CHECKLIST.length} mandatory corporate
+                      documents uploaded &bull; Synced with Document Vault
+                    </p>
+                  </div>
+                  {canUploadDocForTarget && (
+                    <Button
+                      onClick={() => setIsUploadDocModalOpen(true)}
+                      variant="outline"
+                      size="sm"
+                      className="border-[#DDE3EA] hover:border-[#111312] text-xs font-semibold shrink-0"
+                      leftIcon={<Upload className="w-3.5 h-3.5 text-[#111312]" />}
                     >
-                      <div className="flex items-center gap-3">
-                        <FileText className="w-5 h-5 text-[#111312]" />
-                        <div>
-                          <p className="text-xs font-semibold text-[#1B2430]">{doc.title}</p>
-                          <p className="text-[10px] text-[#697586]">
-                            {doc.category} • {doc.fileSize} • {formatDate(doc.uploadDate)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {doc.r2Key && doc.r2Key.startsWith("http") && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Preview document"
-                            className="h-8 w-8 p-0 text-[#111312] hover:bg-[#111312]/10"
-                            onClick={() =>
-                              setPreviewDoc({
-                                title: doc.title,
-                                fileType: doc.fileType,
-                                url: doc.r2Key!,
-                              })
-                            }
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          title="Download document"
-                          className="h-8 w-8 p-0 text-[#111312] hover:bg-[#111312]/10"
-                          onClick={() => {
-                            if (doc.r2Key && doc.r2Key.startsWith("http")) {
-                              window.open(doc.r2Key, "_blank", "noopener,noreferrer");
-                            } else {
-                              toastSuccess(`Downloaded: ${doc.title}`);
-                            }
-                          }}
-                        >
-                          <Download className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                      Upload Document
+                    </Button>
+                  )}
                 </div>
+
+                {empDocs.length === 0 ? (
+                  <div className="p-8 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] text-center text-xs text-[#697586]">
+                    No documents uploaded for {employee.firstName} yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {empDocs.map((doc) => {
+                      const real = hasRealFile(doc);
+                      const catMeta = getCategoryMeta(doc.category);
+                      const subtype = getSubtypeLabel(doc.category, doc.documentType);
+                      const expiryState = getExpiryState(doc.expiryDate);
+                      const canDel = isAdmin || (isSelf && doc.status !== "VERIFIED");
+
+                      return (
+                        <div
+                          key={doc.id}
+                          className="p-3.5 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] flex items-start justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <FileText className="w-5 h-5 text-[#111312] shrink-0 mt-0.5" />
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-xs font-semibold text-[#1B2430] truncate">
+                                {doc.title}
+                              </p>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${catMeta.badgeClass}`}
+                                >
+                                  {catMeta.shortLabel}
+                                </span>
+                                {subtype && subtype !== doc.title && (
+                                  <span className="text-[10px] text-[#4B5D6B] truncate">
+                                    {subtype}
+                                  </span>
+                                )}
+                                {!real ? (
+                                  <Badge variant="warning" size="sm">
+                                    No File Attached
+                                  </Badge>
+                                ) : doc.status === "VERIFIED" ? (
+                                  <Badge variant="success" size="sm">
+                                    Verified
+                                  </Badge>
+                                ) : doc.status === "REJECTED" ? (
+                                  <Badge variant="danger" size="sm">
+                                    Rejected
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="warning" size="sm">
+                                    Pending
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-[#697586]">
+                                {shortFileFormat(doc.fileType || doc.originalFileName)} &bull;{" "}
+                                {doc.fileSize} &bull; {formatDate(doc.uploadDate)}
+                                {doc.expiryDate && (
+                                  <span
+                                    className={
+                                      expiryState === "EXPIRED"
+                                        ? " text-[#C62828] font-semibold"
+                                        : expiryState === "EXPIRING_SOON"
+                                        ? " text-amber-700 font-semibold"
+                                        : ""
+                                    }
+                                  >
+                                    {" "}
+                                    &bull; Exp {formatDate(doc.expiryDate)}
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title={real ? "Preview document" : "View details"}
+                              className="h-8 w-8 p-0 text-[#111312] hover:bg-[#111312]/10"
+                              onClick={() => setPreviewDoc(doc)}
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                            {real && (
+                              <a
+                                href={getDownloadUrl(doc.r2Key!)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Download document"
+                                className="h-8 w-8 inline-flex items-center justify-center rounded-md text-[#111312] hover:bg-[#111312]/10"
+                              >
+                                <Download className="w-4 h-4" />
+                              </a>
+                            )}
+                            {canDel && (
+                              <button
+                                type="button"
+                                title="Delete document"
+                                onClick={() => setDeletingDoc(doc)}
+                                className="h-8 w-8 inline-flex items-center justify-center rounded-md text-[#697586] hover:text-[#C62828] hover:bg-rose-50"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </TabContent>
           )}
@@ -1833,7 +1851,11 @@ export function EmployeeProfilePage() {
           isOpen={Boolean(pendingExitStatus)}
           onClose={() => setPendingExitStatus(null)}
           title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
-          description="Provide separation / notice period details for audit compliance."
+          description={
+            pendingExitStatus === "EXITED"
+              ? "Marks exit & F&F complete. Login stays deactivated and this employee is automatically hidden from Attendance, Leave, Performance, Payroll Runs, Departments, and the default Directory. Historical payslips and records are preserved."
+              : "Provide separation / notice period details for audit compliance."
+          }
         >
           <form
             onSubmit={async (e) => {
@@ -2299,7 +2321,11 @@ export function EmployeeProfilePage() {
           isOpen={Boolean(pendingExitStatus)}
           onClose={() => setPendingExitStatus(null)}
           title={`Confirm Status Change — ${pendingExitStatus?.replace("_", " ")}`}
-          description="Provide separation / notice period details for audit compliance."
+          description={
+            pendingExitStatus === "EXITED"
+              ? "Marks exit & F&F complete. Login stays deactivated and this employee is automatically hidden from Attendance, Leave, Performance, Payroll Runs, Departments, and the default Directory. Historical payslips and records are preserved."
+              : "Provide separation / notice period details for audit compliance."
+          }
         >
           <form
             onSubmit={async (e) => {
@@ -2587,55 +2613,70 @@ export function EmployeeProfilePage() {
           </div>
         </Modal>
       )}
-      {previewDoc &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-            onClick={() => setPreviewDoc(null)}
-          >
-          <div
-            className="bg-white rounded-2xl border border-[#DDE3EA] shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-3.5 border-b border-[#DDE3EA] flex items-center justify-between bg-[#F7F9FB]">
-              <h3 className="text-sm font-bold text-[#111312] truncate">{previewDoc.title}</h3>
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewDoc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-semibold text-[#1F8476] hover:underline"
-                >
-                  Open in New Tab
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDoc(null)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#4B5D6B] hover:bg-gray-200"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 bg-gray-100 overflow-auto flex items-center justify-center p-4 min-h-[420px]">
-              {previewDoc.fileType.startsWith("image/") ? (
-                <img
-                  src={previewDoc.url}
-                  alt={previewDoc.title}
-                  className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-sm"
-                />
-              ) : (
-                <iframe
-                  src={previewDoc.url}
-                  title={previewDoc.title}
-                  className="w-full h-[75vh] rounded-lg border border-[#DDE3EA] bg-white"
-                />
-              )}
-            </div>
-          </div>
-        </div>,
-          document.body
-        )}
+      <DocumentUploadModal
+        isOpen={isUploadDocModalOpen}
+        onClose={() => setIsUploadDocModalOpen(false)}
+        lockedEmployee={employee}
+        onUploaded={(saved) => {
+          setProfileDocsOverride((prev) => [
+            saved,
+            ...(prev ?? contextEmpDocs).filter((d) => d.id !== saved.id),
+          ]);
+        }}
+      />
+      <DocumentPreviewModal
+        doc={previewDoc}
+        ownerLabel={`${employee.firstName} ${employee.lastName} (${employee.employeeCode})`}
+        canVerify={isAdmin}
+        canDelete={Boolean(previewDoc && (isAdmin || (isSelf && previewDoc.status !== "VERIFIED")))}
+        onClose={() => setPreviewDoc(null)}
+        onVerify={async (doc, status, rejectionReason) => {
+          try {
+            const updated = await apiRequest<EmployeeDocument>(
+              `/employees/${employee.id}/documents/${doc.id}/verify`,
+              {
+                method: "PATCH",
+                body: JSON.stringify({ status, rejectionReason }),
+              }
+            );
+            setProfileDocsOverride((prev) =>
+              (prev ?? contextEmpDocs).map((d) => (d.id === doc.id ? updated : d))
+            );
+            setPreviewDoc(updated);
+            toastSuccess(`Document marked as ${status}.`);
+          } catch (err: any) {
+            toast.error(err?.message || "Failed to update verification status.");
+          }
+        }}
+        onDelete={(doc) => setDeletingDoc(doc)}
+      />
+      <ConfirmDialog
+        isOpen={!!deletingDoc}
+        onClose={() => setDeletingDoc(null)}
+        onConfirm={async () => {
+          if (!deletingDoc) return;
+          try {
+            await apiRequest(`/employees/${employee.id}/documents/${deletingDoc.id}`, {
+              method: "DELETE",
+            });
+            setProfileDocsOverride((prev) =>
+              (prev ?? contextEmpDocs).filter((d) => d.id !== deletingDoc.id)
+            );
+            if (previewDoc?.id === deletingDoc.id) setPreviewDoc(null);
+            toast.info(`Deleted "${deletingDoc.title}".`);
+          } catch (err: any) {
+            toast.error(err?.message || "Failed to delete document.");
+          }
+        }}
+        title="Delete Document"
+        description={
+          deletingDoc
+            ? `Permanently delete "${deletingDoc.title}" and its stored file? This action cannot be undone.`
+            : ""
+        }
+        confirmText="Delete"
+        variant="danger"
+      />
       {isAvatarPickerOpen &&
         createPortal(
           <div
@@ -2672,7 +2713,6 @@ export function EmployeeProfilePage() {
                     type="button"
                     onClick={() => {
                       updateEmployee(employee.id, { avatar: preset.url });
-                      toastSuccess("Profile avatar updated!");
                       setIsAvatarPickerOpen(false);
                     }}
                     className={`rounded-xl p-1 border-2 transition-all hover:scale-105 ${

@@ -33,6 +33,7 @@ import {
 } from "recharts";
 import { useAuth } from "../../lib/authContext";
 import { useHrms } from "../../lib/hrmsContext";
+import { isExitedEmployee } from "../../lib/employeeStatus";
 import {
   getApplicableHolidaysForEmployee,
   getUpcomingHolidays,
@@ -291,8 +292,9 @@ export function DashboardPage({
       myTeamEmployees.some((e) => e.id === r.employeeId),
   );
 
-  // Org scope
-  const totalEmployees = employees.length;
+  // Org scope (exclude permanently EXITED employees)
+  const visibleEmployees = employees.filter((e) => !isExitedEmployee(e));
+  const totalEmployees = visibleEmployees.length;
   const todayAttendance = attendance.filter((a) => a.date === todayStr);
   const presentCount = todayAttendance.filter(
     (a) =>

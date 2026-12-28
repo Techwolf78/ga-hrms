@@ -419,16 +419,19 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             // Non-blocking: local metadata record still saved
           }
         }
-        uploadDocument(
-          {
-            employeeId,
-            title: `Leave Support - ${attachment.name}`,
-            category: "OTHER",
-            fileSize: formatFileSize(attachment.size),
-            fileType: attachment.name.split(".").pop()?.toUpperCase() || "PDF",
-          },
-          { silent: true },
-        );
+        if (uploadedAttachmentUrl) {
+          uploadDocument(
+            {
+              employeeId,
+              title: `Leave Support - ${attachment.name}`,
+              category: "OTHER",
+              fileSize: formatFileSize(attachment.size),
+              fileType: attachment.name.split(".").pop()?.toUpperCase() || "PDF",
+              r2Key: uploadedAttachmentUrl,
+            },
+            { silent: true },
+          );
+        }
       }
 
       await applyLeave({

@@ -26,6 +26,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees, isExitedEmployee } from "../../lib/employeeStatus";
 import { getApplicableHolidaysForEmployee, getUpcomingHolidays } from "../../lib/holidayUtils";
 import { useAuth } from "../../lib/authContext";
 import { KpiCard } from "../../components/ui/KpiCard";
@@ -41,7 +42,16 @@ export interface LeaveOverviewPageProps {
 }
 
 export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) {
-  const { leaveRequests, leaveTypes, leaveBalances, employees, holidays, branches } = useHrms();
+  const { leaveRequests: rawLeaveRequests, leaveTypes, leaveBalances, employees: allEmployees, holidays, branches } = useHrms();
+  const employees = useMemo(() => filterVisibleEmployees(allEmployees), [allEmployees]);
+  const leaveRequests = useMemo(
+    () =>
+      rawLeaveRequests.filter((r) => {
+        const emp = allEmployees.find((e) => e.id === r.employeeId || e.employeeCode === r.employeeId);
+        return !isExitedEmployee(emp);
+      }),
+    [rawLeaveRequests, allEmployees]
+  );
   const { user } = useAuth();
   const navigate = useNavigate();
 

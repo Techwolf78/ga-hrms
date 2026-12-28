@@ -28,6 +28,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { Button } from "../../components/ui/Button";
 import {
@@ -41,7 +42,8 @@ import { KpiCard } from "../../components/ui/KpiCard";
 import { formatCompactINR, formatINR } from "../../lib/utils";
 
 export function PayrollDashboardPage() {
-  const { payroll, departments, employees, isHydrating } = useHrms();
+  const { payroll, departments, employees: allEmployees, isHydrating } = useHrms();
+  const employees = filterVisibleEmployees(allEmployees);
   const navigate = useNavigate();
 
   // Metrics for latest finalized run

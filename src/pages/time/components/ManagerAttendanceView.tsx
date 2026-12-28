@@ -5,6 +5,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { useHrms } from "../../../lib/hrmsContext";
+import { isExitedEmployee } from "../../../lib/employeeStatus";
 import { useAuth } from "../../../lib/authContext";
 import {
   AttendanceRecord,
@@ -61,6 +62,7 @@ export function ManagerAttendanceView({
     );
     return employees.filter(
       (e) =>
+        !isExitedEmployee(e) &&
         e.id !== manager?.id &&
         (e.managerId === managerEmpId ||
           (manager &&
