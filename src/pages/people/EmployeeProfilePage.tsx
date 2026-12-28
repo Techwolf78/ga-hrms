@@ -2120,27 +2120,6 @@ export function EmployeeProfilePage() {
                       ))}
                     </select>
                   </div>
-                  <div className="sm:col-span-2 flex items-center justify-between p-3 rounded-xl border border-[#DDE3EA] bg-[#F8FAFC]">
-                    <div>
-                      <p className="text-xs font-semibold text-[#111312]">
-                        Auto-Mark Attendance Present (Management)
-                      </p>
-                      <p className="text-[11px] text-[#697586]">
-                        When ON, every day of the month is automatically marked Present (P) without biometric punch.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEditAutoPresent((v) => !v)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                        editAutoPresent
-                          ? "bg-emerald-600 text-white"
-                          : "bg-gray-200 text-gray-700"
-                      }`}
-                    >
-                      {editAutoPresent ? "ON" : "OFF"}
-                    </button>
-                  </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#111312] mb-1">
                       Designation
@@ -2156,27 +2135,6 @@ export function EmployeeProfilePage() {
                         </option>
                       ))}
                     </select>
-                  </div>
-                  <div className="sm:col-span-2 flex items-center justify-between p-3 rounded-xl border border-[#DDE3EA] bg-[#F8FAFC]">
-                    <div>
-                      <p className="text-xs font-semibold text-[#111312]">
-                        Auto-Mark Attendance Present (Management)
-                      </p>
-                      <p className="text-[11px] text-[#697586]">
-                        When ON, every day of the month is automatically marked Present (P) without biometric punch.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEditAutoPresent((v) => !v)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                        editAutoPresent
-                          ? "bg-emerald-600 text-white"
-                          : "bg-gray-200 text-gray-700"
-                      }`}
-                    >
-                      {editAutoPresent ? "ON" : "OFF"}
-                    </button>
                   </div>
                 </div>
 
@@ -2196,27 +2154,6 @@ export function EmployeeProfilePage() {
                         </option>
                       ))}
                     </select>
-                  </div>
-                  <div className="sm:col-span-2 flex items-center justify-between p-3 rounded-xl border border-[#DDE3EA] bg-[#F8FAFC]">
-                    <div>
-                      <p className="text-xs font-semibold text-[#111312]">
-                        Auto-Mark Attendance Present (Management)
-                      </p>
-                      <p className="text-[11px] text-[#697586]">
-                        When ON, every day of the month is automatically marked Present (P) without biometric punch.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEditAutoPresent((v) => !v)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                        editAutoPresent
-                          ? "bg-emerald-600 text-white"
-                          : "bg-gray-200 text-gray-700"
-                      }`}
-                    >
-                      {editAutoPresent ? "ON" : "OFF"}
-                    </button>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#111312] mb-1">
