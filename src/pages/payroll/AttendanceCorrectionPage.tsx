@@ -452,19 +452,19 @@ export function AttendanceCorrectionPage() {
                                 onChange={(e) =>
                                   handleStatusChange(emp.id, dateStr, e.target.value as UiCode)
                                 }
-                                className={`w-12 text-[11px] font-semibold rounded-md border px-1 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-gray-950/20 text-center ${CODE_COLORS[code]}`}
+                                className={`w-14 text-[11px] font-semibold rounded-md border px-1 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-gray-950/20 text-center ${CODE_COLORS[code]}`}
                               >
                                 <option value="-" className="bg-white text-gray-900">-</option>
-                                <option value="P" className="bg-white text-gray-900">P (Present)</option>
-                                <option value="A" className="bg-white text-gray-900">A (Absent)</option>
-                                <option value="HD" className="bg-white text-gray-900">HD (Half Day)</option>
-                                <option value="L" className="bg-white text-gray-900">LATE (Late Mark)</option>
-                                <option value="LWP" className="bg-white text-gray-900">LWP (Leave Without Pay)</option>
-                                <option value="CL" className="bg-white text-gray-900">CL (Casual Leave)</option>
-                                <option value="SL" className="bg-white text-gray-900">SL (Sick Leave)</option>
-                                <option value="EL" className="bg-white text-gray-900">EL (Earned Leave)</option>
-                                <option value="WO" className="bg-white text-gray-900">WO (Week Off)</option>
-                                <option value="H" className="bg-white text-gray-900">H (Holiday)</option>
+                                <option value="P" className="bg-white text-gray-900">P|P</option>
+                                <option value="A" className="bg-white text-gray-900">A|A</option>
+                                <option value="HD" className="bg-white text-gray-900">P|A (HD)</option>
+                                <option value="L" className="bg-white text-gray-900">LATE</option>
+                                <option value="LWP" className="bg-white text-gray-900">LWP</option>
+                                <option value="CL" className="bg-white text-gray-900">CL</option>
+                                <option value="SL" className="bg-white text-gray-900">SL</option>
+                                <option value="EL" className="bg-white text-gray-900">EL</option>
+                                <option value="WO" className="bg-white text-gray-900">WO</option>
+                                <option value="H" className="bg-white text-gray-900">H</option>
                               </select>
                             )}
                           </div>
