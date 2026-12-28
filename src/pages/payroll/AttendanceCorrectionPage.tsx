@@ -190,6 +190,7 @@ export function AttendanceCorrectionPage() {
       leaveDateMap[keyByCode] ??
       attendanceMap[keyById] ??
       attendanceMap[keyByCode];
+    if (emp?.autoPresent) return "P";
     if (explicit && explicit !== "-") return explicit;
     if (holidayDates.has(dateStr)) return "H";
     const [y, m, d] = dateStr.split("-").map(Number);
