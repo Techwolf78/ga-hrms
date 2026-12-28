@@ -437,11 +437,11 @@ export function AttendanceCalendarView({
                 if (approvedLeave) {
                   statusLabel = approvedLeave.isHalfDay
                     ? cell.record?.status === "PRESENT" || cell.record?.status === "LATE"
-                      ? `PR | ${approvedLeave.code}`
-                      : `${approvedLeave.code} | AB`
+                      ? `P|${approvedLeave.code}`
+                      : `${approvedLeave.code}|A`
                     : `${approvedLeave.code}|${approvedLeave.code}`;
                 } else {
-                  let corrLabel = "On Leave";
+                  let corrLabel = (cell.record as any)?.correctionCode || "LWP|LWP";
                   try {
                     const raw = localStorage.getItem(`ga_att_corr_${cell.dateStr.slice(0, 7)}`);
                     if (raw) {
