@@ -18,7 +18,6 @@ export function setAuthToken(token: string): void {
     // Ignore storage errors
   }
 }
-
 export function clearAuthToken(): void {
   try {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
