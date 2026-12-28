@@ -277,6 +277,7 @@ export function Sidebar({
             { label: "Team & My Payslips", path: "/payroll/payslips", icon: FileSpreadsheet },
             { label: "Team OKRs & Reviews", path: "/performance", icon: Target },
             { label: "Team Assets", path: "/assets", icon: Laptop },
+            { label: "Helpdesk & Tickets", path: "/tickets", icon: LifeBuoy },
           ],
         },
         {
