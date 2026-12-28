@@ -1,4 +1,4 @@
-# GA-HRMS
+# GA-HRMS - FLOW
 
 A modern, streamlined internal Human Resource Management System (HRMS) platform built as a proprietary in-house tool to replace recurring annual 3rd-party software vendor licenses. Powered by a Serverless Backend-as-a-Service (BaaS) architecture using Google Firebase, a React 18 + Vite frontend, and hosted on GoDaddy Web Hosting.
 
