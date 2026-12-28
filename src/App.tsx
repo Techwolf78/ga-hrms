@@ -42,6 +42,7 @@ const NotificationsPage = lazy(() => import("./pages/admin/NotificationsPage").t
 const AuditLogsPage = lazy(() => import("./pages/admin/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage })));
 const RecruitmentPage = lazy(() => import("./pages/recruitment/RecruitmentPage").then((m) => ({ default: m.RecruitmentPage })));
 const AssetsPage = lazy(() => import("./pages/assets/AssetsPage").then((m) => ({ default: m.AssetsPage })));
+const TicketsPage = lazy(() => import("./pages/operations/TicketsPage").then((m) => ({ default: m.TicketsPage })));
 const PerformancePage = lazy(() => import("./pages/performance/PerformancePage").then((m) => ({ default: m.PerformancePage })));
 const SelfAssessmentPage = lazy(() => import("./pages/performance/SelfAssessmentPage").then((m) => ({ default: m.SelfAssessmentPage })));
 const ManagerReviewPage = lazy(() => import("./pages/performance/ManagerReviewPage").then((m) => ({ default: m.ManagerReviewPage })));
@@ -344,6 +345,14 @@ function MainAppContent() {
             element={
               <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE"]}>
                 <AssetsPage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/tickets"
+            element={
+              <RoleRoute allowedRoles={["SUPER_ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE"]}>
+                <TicketsPage />
               </RoleRoute>
             }
           />
