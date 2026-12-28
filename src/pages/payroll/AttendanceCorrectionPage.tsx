@@ -5,7 +5,30 @@ import { useHrms } from "../../lib/hrmsContext";
 import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 
-type UiCode = "P" | "A" | "HD" | "L" | "LWP" | "CL" | "SL" | "EL" | "WO" | "H" | "-";
+type UiCode =
+  | "P"
+  | "A"
+  | "HD"
+  | "L"
+  | "LWP"
+  | "CL"
+  | "SL"
+  | "EL"
+  | "CL|P"
+  | "P|CL"
+  | "CL|A"
+  | "A|CL"
+  | "SL|P"
+  | "P|SL"
+  | "SL|A"
+  | "A|SL"
+  | "LWP|P"
+  | "P|LWP"
+  | "LWP|A"
+  | "A|LWP"
+  | "WO"
+  | "H"
+  | "-";
 
 const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   P: "PRESENT",
@@ -16,6 +39,18 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   CL: "LEAVE",
   SL: "LEAVE",
   EL: "LEAVE",
+  "CL|P": "HALF_DAY",
+  "P|CL": "HALF_DAY",
+  "CL|A": "HALF_DAY",
+  "A|CL": "HALF_DAY",
+  "SL|P": "HALF_DAY",
+  "P|SL": "HALF_DAY",
+  "SL|A": "HALF_DAY",
+  "A|SL": "HALF_DAY",
+  "LWP|P": "HALF_DAY",
+  "P|LWP": "HALF_DAY",
+  "LWP|A": "HALF_DAY",
+  "A|LWP": "HALF_DAY",
   WO: "WEEK_OFF",
   H: "HOLIDAY",
 };
@@ -38,6 +73,18 @@ const CODE_COLORS: Record<UiCode, string> = {
   CL: "bg-blue-50 text-blue-700 border-blue-200",
   SL: "bg-indigo-50 text-indigo-700 border-indigo-200",
   EL: "bg-cyan-50 text-cyan-700 border-cyan-200",
+  "CL|P": "bg-sky-50 text-sky-700 border-sky-200",
+  "P|CL": "bg-sky-50 text-sky-700 border-sky-200",
+  "CL|A": "bg-amber-50 text-amber-700 border-amber-200",
+  "A|CL": "bg-amber-50 text-amber-700 border-amber-200",
+  "SL|P": "bg-purple-50 text-purple-700 border-purple-200",
+  "P|SL": "bg-purple-50 text-purple-700 border-purple-200",
+  "SL|A": "bg-amber-50 text-amber-700 border-amber-200",
+  "A|SL": "bg-amber-50 text-amber-700 border-amber-200",
+  "LWP|P": "bg-rose-50 text-rose-700 border-rose-200",
+  "P|LWP": "bg-rose-50 text-rose-700 border-rose-200",
+  "LWP|A": "bg-rose-50 text-rose-700 border-rose-200",
+  "A|LWP": "bg-rose-50 text-rose-700 border-rose-200",
   WO: "bg-gray-100 text-gray-600 border-gray-200",
   H: "bg-purple-50 text-purple-700 border-purple-200",
   "-": "bg-white text-gray-400 border-gray-200",
@@ -459,9 +506,21 @@ export function AttendanceCorrectionPage() {
                                 <option value="A" className="bg-white text-gray-900">A|A</option>
                                 <option value="HD" className="bg-white text-gray-900">P|A (HD)</option>
                                 <option value="L" className="bg-white text-gray-900">LATE</option>
-                                <option value="LWP" className="bg-white text-gray-900">LWP</option>
                                 <option value="CL" className="bg-white text-gray-900">CL</option>
+                                <option value="CL|P" className="bg-white text-gray-900">CL|P</option>
+                                <option value="P|CL" className="bg-white text-gray-900">P|CL</option>
+                                <option value="CL|A" className="bg-white text-gray-900">CL|A</option>
+                                <option value="A|CL" className="bg-white text-gray-900">A|CL</option>
                                 <option value="SL" className="bg-white text-gray-900">SL</option>
+                                <option value="SL|P" className="bg-white text-gray-900">SL|P</option>
+                                <option value="P|SL" className="bg-white text-gray-900">P|SL</option>
+                                <option value="SL|A" className="bg-white text-gray-900">SL|A</option>
+                                <option value="A|SL" className="bg-white text-gray-900">A|SL</option>
+                                <option value="LWP" className="bg-white text-gray-900">LWP</option>
+                                <option value="LWP|P" className="bg-white text-gray-900">LWP|P</option>
+                                <option value="P|LWP" className="bg-white text-gray-900">P|LWP</option>
+                                <option value="LWP|A" className="bg-white text-gray-900">LWP|A</option>
+                                <option value="A|LWP" className="bg-white text-gray-900">A|LWP</option>
                                 <option value="EL" className="bg-white text-gray-900">EL</option>
                                 <option value="WO" className="bg-white text-gray-900">WO</option>
                                 <option value="H" className="bg-white text-gray-900">H</option>
