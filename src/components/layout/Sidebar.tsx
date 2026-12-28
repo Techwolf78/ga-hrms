@@ -367,6 +367,7 @@ export function Sidebar({
           collapsible: true,
           items: [
             { label: "Company Assets", path: "/assets", icon: Laptop },
+          { label: "Helpdesk & Tickets", path: "/tickets", icon: LifeBuoy },
             { label: "Helpdesk & Tickets", path: "/tickets", icon: LifeBuoy },
             { label: "Performance & OKRs", path: "/performance", icon: Target },
             { label: "Compliance Reports", path: "/reports", icon: BarChart3 },
@@ -459,6 +460,7 @@ export function Sidebar({
         collapsible: true,
         items: [
           { label: "Company Assets", path: "/assets", icon: Laptop },
+          { label: "Helpdesk & Tickets", path: "/tickets", icon: LifeBuoy },
           { label: "Performance & OKRs", path: "/performance", icon: Target },
           { label: "Compliance Reports", path: "/reports", icon: BarChart3 },
         ],
