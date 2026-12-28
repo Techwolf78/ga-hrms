@@ -145,7 +145,7 @@ export function DocumentsPage() {
   );
 
   // Clean role-appropriate tabs
-  type TabKey = "BY_EMPLOYEE" | "ALL_FILES" | "MY" | "POLICIES";
+  type TabKey = "BY_EMPLOYEE" | "ALL_FILES" | "MY";
   const [activeTab, setActiveTab] = useState<TabKey>(() =>
     isAdmin ? "BY_EMPLOYEE" : "MY"
   );
@@ -164,7 +164,6 @@ export function DocumentsPage() {
 
   // Upload / Preview / Delete state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [uploadDefaultGlobal, setUploadDefaultGlobal] = useState(false);
   const [uploadDefaultCategory, setUploadDefaultCategory] = useState<DocumentCategory>("IDENTITY");
   const [uploadDefaultType, setUploadDefaultType] = useState<string | undefined>(undefined);
   const [uploadDefaultTitle, setUploadDefaultTitle] = useState("");
@@ -176,7 +175,6 @@ export function DocumentsPage() {
   const [deletingDoc, setDeletingDoc] = useState<EmployeeDocument | null>(null);
   const [confirmVerifyAll, setConfirmVerifyAll] = useState<EmployeeDocument[] | null>(null);
 
-  const policyDocs = useMemo(() => docs.filter(isGlobalDoc), [docs]);
   const employeeDocs = useMemo(() => docs.filter((d) => !isGlobalDoc(d)), [docs]);
 
   const docsByEmployeeId = useMemo(() => {
@@ -305,10 +303,9 @@ export function DocumentsPage() {
   );
 
   const flatRows = useMemo(() => {
-    const source = activeTab === "POLICIES" ? policyDocs : employeeDocs;
     const q = tableSearch.trim().toLowerCase();
-    return source.filter((doc) => {
-      if (activeTab !== "POLICIES" && tableCategory !== "ALL" && doc.category !== tableCategory) {
+    return employeeDocs.filter((doc) => {
+      if (tableCategory !== "ALL" && doc.category !== tableCategory) {
         return false;
       }
       if (tableStatus === "MISSING_FILE" && hasRealFile(doc)) return false;
@@ -334,7 +331,7 @@ export function DocumentsPage() {
         owner.includes(q)
       );
     });
-  }, [activeTab, policyDocs, employeeDocs, tableSearch, tableCategory, tableStatus, allEmployees]);
+  }, [employeeDocs, tableSearch, tableCategory, tableStatus, allEmployees]);
 
   const summary = useMemo(() => {
     const total = employeeDocs.length;
@@ -429,14 +426,12 @@ export function DocumentsPage() {
 
   const openUploadModal = (opts?: {
     emp?: Employee | null;
-    global?: boolean;
     category?: DocumentCategory;
     documentType?: string;
     title?: string;
   }) => {
-    setUploadDefaultGlobal(Boolean(opts?.global));
     setUploadLockedEmp(opts?.emp ? opts.emp : isAdmin ? null : currentEmployee);
-    setUploadDefaultCategory(opts?.category || (opts?.global ? "COMPANY_POLICY" : "IDENTITY"));
+    setUploadDefaultCategory(opts?.category || "IDENTITY");
     setUploadDefaultType(opts?.documentType);
     setUploadDefaultTitle(opts?.title || "");
     setIsUploadOpen(true);
@@ -473,7 +468,6 @@ export function DocumentsPage() {
             variant="primary"
             onClick={() =>
               openUploadModal({
-                global: activeTab === "POLICIES" && isAdmin,
                 emp:
                   activeTab === "BY_EMPLOYEE" && isAdmin
                     ? activeFolderEmployee
@@ -485,7 +479,7 @@ export function DocumentsPage() {
             leftIcon={<Upload className="w-3.5 h-3.5" />}
             className="h-8 px-3 rounded-md text-xs font-medium bg-[#111312] text-white hover:bg-black"
           >
-            {activeTab === "POLICIES" && isAdmin ? "Publish policy" : "Upload"}
+            Upload
           </Button>
         </div>
       </div>
@@ -546,17 +540,6 @@ export function DocumentsPage() {
             <span className="text-[#9CA3AF] ml-1">{directReports.length}</span>
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => setActiveTab("POLICIES")}
-          className={`pb-2.5 border-b-2 -mb-px transition-colors tabular-nums ${
-            activeTab === "POLICIES"
-              ? "border-[#111312] text-[#111312]"
-              : "border-transparent text-[#6B7280] hover:text-[#111312]"
-          }`}
-        >
-          Policies <span className="text-[#9CA3AF] ml-1">{policyDocs.length}</span>
-        </button>
       </div>
 
       {/* VIEW 1: MASTER-DETAIL (BY EMPLOYEE) */}
@@ -754,8 +737,8 @@ export function DocumentsPage() {
         </div>
       )}
 
-      {/* VIEW 3: ALL FILES / POLICIES (clean hairline table) */}
-      {(activeTab === "ALL_FILES" || activeTab === "POLICIES") && (
+      {/* VIEW 3: ALL FILES (clean hairline table) */}
+      {activeTab === "ALL_FILES" && (
         <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
           <div className="p-3 border-b border-[#E5E7EB] flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[200px] max-w-xs">
@@ -769,21 +752,19 @@ export function DocumentsPage() {
               />
             </div>
 
-            {activeTab !== "POLICIES" && (
-              <select
-                aria-label="Category"
-                value={tableCategory}
-                onChange={(e) => setTableCategory(e.target.value)}
-                className="h-8 px-2.5 text-xs bg-white border border-[#E5E7EB] rounded-md text-[#374151] focus:outline-none focus:border-[#111312]"
-              >
-                <option value="ALL">All categories</option>
-                {DOCUMENT_CATEGORIES.filter((c) => c.id !== "COMPANY_POLICY").map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            )}
+            <select
+              aria-label="Category"
+              value={tableCategory}
+              onChange={(e) => setTableCategory(e.target.value)}
+              className="h-8 px-2.5 text-xs bg-white border border-[#E5E7EB] rounded-md text-[#374151] focus:outline-none focus:border-[#111312]"
+            >
+              <option value="ALL">All categories</option>
+              {DOCUMENT_CATEGORIES.filter((c) => c.id !== "COMPANY_POLICY").map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
 
             <select
               aria-label="Status"
@@ -805,8 +786,8 @@ export function DocumentsPage() {
               <thead>
                 <tr className="border-b border-[#E5E7EB] text-[11px] font-medium text-[#6B7280] bg-[#F9FAFB]">
                   <th className="py-2.5 px-4">Document</th>
-                  {activeTab !== "POLICIES" && <th className="py-2.5 px-4">Employee</th>}
-                  {activeTab !== "POLICIES" && <th className="py-2.5 px-4">Category</th>}
+                  <th className="py-2.5 px-4">Employee</th>
+                  <th className="py-2.5 px-4">Category</th>
                   <th className="py-2.5 px-4">File</th>
                   <th className="py-2.5 px-4">Uploaded</th>
                   <th className="py-2.5 px-4">Status</th>
@@ -816,13 +797,8 @@ export function DocumentsPage() {
               <tbody className="divide-y divide-[#F3F4F6]">
                 {flatRows.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={activeTab === "POLICIES" ? 5 : 7}
-                      className="py-12 text-center text-[#6B7280]"
-                    >
-                      {activeTab === "POLICIES"
-                        ? "No company policies published yet."
-                        : "No matching documents."}
+                    <td colSpan={7} className="py-12 text-center text-[#6B7280]">
+                      No matching documents.
                     </td>
                   </tr>
                 ) : (
@@ -841,16 +817,12 @@ export function DocumentsPage() {
                             <span>{doc.title}</span>
                           </button>
                         </td>
-                        {activeTab !== "POLICIES" && (
-                          <td className="py-2.5 px-4 text-[#374151] whitespace-nowrap">
-                            {getOwnerLabel(doc)}
-                          </td>
-                        )}
-                        {activeTab !== "POLICIES" && (
-                          <td className="py-2.5 px-4 text-[#6B7280] whitespace-nowrap">
-                            {catMeta.shortLabel}
-                          </td>
-                        )}
+                        <td className="py-2.5 px-4 text-[#374151] whitespace-nowrap">
+                          {getOwnerLabel(doc)}
+                        </td>
+                        <td className="py-2.5 px-4 text-[#6B7280] whitespace-nowrap">
+                          {catMeta.shortLabel}
+                        </td>
                         <td className="py-2.5 px-4 text-[#6B7280] whitespace-nowrap tabular-nums">
                           {shortFileFormat(doc.fileType || doc.originalFileName)} · {doc.fileSize}
                         </td>
@@ -919,8 +891,6 @@ export function DocumentsPage() {
         onClose={() => setIsUploadOpen(false)}
         lockedEmployee={uploadLockedEmp}
         employees={employees}
-        canUploadGlobal={isAdmin}
-        defaultGlobal={uploadDefaultGlobal}
         defaultCategory={uploadDefaultCategory}
         defaultDocumentType={uploadDefaultType}
         defaultTitle={uploadDefaultTitle}

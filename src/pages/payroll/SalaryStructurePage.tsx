@@ -168,9 +168,10 @@ export function SalaryStructurePage() {
                     (s as any)?.pfEmployer ?? Math.round(Math.min(basic + special, 25000) * 0.13);
                   const tds = s?.tdsMonthly ?? 0;
                   const otherDed = s?.otherDeductions ?? 0;
-                  const pt = s?.professionalTax ?? 200;
+                  const pt = ctc > 0 ? (s?.professionalTax ?? 200) : 0;
                   const totalDeduction = pf + pt + esic + tds + otherDed;
-                  const net = gross - totalDeduction;
+                  const totalCtcToNetDeduction = totalDeduction + employerPf + employerEsic;
+                  const inHand = Math.max(0, ctc - totalCtcToNetDeduction);
 
                   return (
                     <tr key={emp.id} className="hover:bg-gray-50/70 transition-colors text-xs">
@@ -192,7 +193,7 @@ export function SalaryStructurePage() {
                       </td>
 
                       <td className="py-3.5 px-4 font-bold text-gray-950 font-mono">
-                        {formatINR(emp.monthlyCtc)}
+                        {formatINR(ctc)}
                       </td>
 
                       <td className="py-3.5 px-4 font-medium text-gray-800 font-mono">{formatINR(basic)}</td>
@@ -201,7 +202,9 @@ export function SalaryStructurePage() {
 
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
-                          <span className="text-rose-600 font-semibold font-mono">-{formatINR(totalDeduction + employerPf + employerEsic)}</span>
+                          <span className="text-rose-600 font-semibold font-mono">
+                            {totalCtcToNetDeduction > 0 ? `-${formatINR(totalCtcToNetDeduction)}` : formatINR(0)}
+                          </span>
                           <button
                             type="button"
                             onClick={() =>
@@ -228,7 +231,7 @@ export function SalaryStructurePage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right font-bold text-gray-950 text-xs font-mono">
-                        {formatINR(net)}
+                        {formatINR(inHand)}
                       </td>
                     </tr>
                   );

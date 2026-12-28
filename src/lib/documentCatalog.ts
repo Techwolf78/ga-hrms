@@ -116,7 +116,7 @@ export const DOCUMENT_CATEGORIES: DocumentCategoryMeta[] = [
     shortLabel: "Compliance",
     badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
     subtypes: [
-      { code: "SIGNED_NDA", label: "Signed NDA (Non-Disclosure Agreement)", mandatory: true },
+      { code: "SIGNED_NDA", label: "Signed NDA (Non-Disclosure Agreement)" },
       { code: "CODE_OF_CONDUCT", label: "Code of Conduct Acknowledgement" },
       { code: "POSH_ACK", label: "POSH Policy Acknowledgement" },
       { code: "IT_ASSET_UNDERTAKING", label: "IT / Asset Usage Undertaking" },
