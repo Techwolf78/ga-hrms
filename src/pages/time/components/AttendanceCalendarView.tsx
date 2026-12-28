@@ -390,9 +390,20 @@ export function AttendanceCalendarView({
                     ? cell.record?.status === "PRESENT" || cell.record?.status === "LATE"
                       ? `PR | ${approvedLeave.code}`
                       : `${approvedLeave.code} | AB`
-                    : `${approvedLeave.code} | ${approvedLeave.code}`;
+                    : `${approvedLeave.code}|${approvedLeave.code}`;
                 } else {
-                  statusLabel = "On Leave";
+                  let corrLabel = "On Leave";
+                  try {
+                    const raw = localStorage.getItem(`ga_att_corr_${cell.dateStr.slice(0, 7)}`);
+                    if (raw) {
+                      const map = JSON.parse(raw) as Record<string, string>;
+                      const empId = cell.record?.employeeId;
+                      if (empId && map[`${empId}_${cell.dateStr}`]) {
+                        corrLabel = map[`${empId}_${cell.dateStr}`];
+                      }
+                    }
+                  } catch {}
+                  statusLabel = corrLabel;
                 }
                 statusBadgeClass = "text-purple-700 bg-purple-50 border border-purple-200 font-medium";
               } else if (status === "WEEK_OFF") {
