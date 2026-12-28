@@ -375,7 +375,17 @@ export function AttendanceCalendarView({
                     const map = JSON.parse(raw) as Record<string, string>;
                     const empId = cell.record?.employeeId;
                     if (empId && map[`${empId}_${cell.dateStr}`]) {
-                      statusLabel = map[`${empId}_${cell.dateStr}`];
+                      const rawCode = map[`${empId}_${cell.dateStr}`];
+                      statusLabel =
+                        rawCode === "LWP"
+                          ? "LWP|LWP"
+                          : rawCode === "CL"
+                            ? "CL|CL"
+                            : rawCode === "SL"
+                              ? "SL|SL"
+                              : rawCode === "EL"
+                                ? "EL|EL"
+                                : rawCode;
                       return true;
                     }
                   } catch {}
