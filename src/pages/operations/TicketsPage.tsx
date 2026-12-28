@@ -106,8 +106,8 @@ export const TicketsPage: React.FC = () => {
   const loadTickets = async () => {
     setLoading(true);
     try {
-      const res = await apiRequest<{ success: boolean; data: TicketItem[] }>("/tickets");
-      setTickets(res.data || []);
+      const res = await apiRequest<TicketItem[] | { data?: TicketItem[] }>("/tickets");
+      setTickets(Array.isArray(res) ? res : res?.data || []);
     } catch (err: any) {
       showError(err?.message || "Failed to load tickets");
     } finally {
