@@ -280,7 +280,6 @@ interface HrmsContextType {
   ) => Promise<(Employee & { emailDelivery?: EmailDeliveryStatus; inviteUrl?: string; inviteExpiresAt?: string }) | null>;
   updateEmployee: (id: string, updates: Partial<Employee>) => void;
   confirmProbation: (id: string, confirmedBy?: string) => Promise<void>;
-  extendProbation: (id: string, extraDays?: number) => Promise<void>;
   updateEmployeeStatus: (id: string, status: Employee["status"], reason?: string) => Promise<boolean>;
   deleteEmployee: (id: string) => void;
 
@@ -952,34 +951,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     toast.success("Employee probation confirmed — status updated to Active.");
   }, [updateEmployee, user?.name, toast]);
-
-  const extendProbation = useCallback(async (id: string, extraDays = 30) => {
-    const emp = employees.find((e) => e.id === id);
-    const baseDate = emp?.probationEndDate
-      ? new Date(`${emp.probationEndDate}T00:00:00`)
-      : emp?.joiningDate
-      ? new Date(`${emp.joiningDate}T00:00:00`)
-      : new Date();
-    baseDate.setDate(baseDate.getDate() + extraDays);
-    const nextEndDate = baseDate.toISOString().slice(0, 10);
-    const nextDays = (emp?.probationDays ?? 90) + extraDays;
-
-    updateEmployee(id, {
-      status: "PROBATION",
-      probationStatus: "EXTENDED",
-      probationDays: nextDays,
-      probationEndDate: nextEndDate,
-    });
-    try {
-      await apiRequest(`/employees/${id}/probation/extend`, {
-        method: "POST",
-        body: JSON.stringify({ extraDays, probationEndDate: nextEndDate }),
-      });
-    } catch {
-      // Backend endpoint optional; optimistic state already applied
-    }
-    toast.success(`Probation extended by ${extraDays} days (until ${nextEndDate}).`);
-  }, [employees, updateEmployee, toast]);
 
   const updateEmployeeStatus = useCallback(async (id: string, status: Employee["status"], reason?: string): Promise<boolean> => {
     try {
@@ -3361,7 +3332,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addEmployee,
       updateEmployee,
       confirmProbation,
-      extendProbation,
       updateEmployeeStatus,
       deleteEmployee,
       updateCompany,
@@ -3470,7 +3440,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addEmployee,
       updateEmployee,
       confirmProbation,
-      extendProbation,
       updateEmployeeStatus,
       deleteEmployee,
       updateCompany,

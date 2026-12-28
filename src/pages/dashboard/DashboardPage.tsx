@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
@@ -147,6 +147,13 @@ function BentoKpi({
   );
 }
 
+function getTimeBasedGreeting(date: Date = new Date()): string {
+  const hour = date.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
 export function DashboardPage({
   onOpenAddEmployee,
   onOpenApplyLeave,
@@ -183,6 +190,13 @@ export function DashboardPage({
   );
 
   const currentEmpId = user?.employeeId || currentUserEmployee?.id;
+  const [greeting, setGreeting] = useState(() => getTimeBasedGreeting());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setGreeting(getTimeBasedGreeting());
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const todayStr = new Date().toLocaleDateString("en-CA");
   const userTodayAttendance = attendance.find(
     (a) => currentEmpId && a.employeeId === currentEmpId && a.date === todayStr,
@@ -507,7 +521,7 @@ export function DashboardPage({
               isCompact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl",
             )}
           >
-            Good morning,{" "}
+            {greeting},{" "}
             <span className="font-semibold">{user?.name.split(" ")[0]}</span>
           </h1>
         </div>

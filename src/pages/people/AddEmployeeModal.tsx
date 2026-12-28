@@ -91,6 +91,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const [quickManagerId, setQuickManagerId] = useState(defaultManagerId);
   const [quickJoiningDate, setQuickJoiningDate] = useState(todayIso);
   const [quickEmpType, setQuickEmpType] = useState<EmploymentType>("FULL_TIME");
+  const [quickStatus, setQuickStatus] = useState<"PROBATION" | "ACTIVE">("PROBATION");
   const [quickShiftId, setQuickShiftId] = useState(defaultShiftId);
   const [quickAnnualCtc, setQuickAnnualCtc] = useState<number>(600000);
   const [quickMonthlyGross, setQuickMonthlyGross] = useState<number | null>(null);
@@ -274,9 +275,9 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         joiningDate: quickJoiningDate,
         employmentType: quickEmpType,
         shiftId: quickShiftId || defaultShiftId,
-        status: "PROBATION",
-        onboardingCompleted: false,
-        onboardingStatus: "INVITED",
+        status: quickStatus,
+        onboardingCompleted: quickStatus === "ACTIVE",
+        onboardingStatus: quickStatus === "ACTIVE" ? "VERIFIED" : "INVITED",
         monthlyCtc: monthly,
         annualCtc: annual,
         performanceBonusAmount: performanceBonusAmount > 0 ? performanceBonusAmount : undefined,
@@ -758,7 +759,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Input
                       label="Joining Date"
                       type="date"
@@ -774,6 +775,15 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                         { value: "FULL_TIME", label: "Full Time" },
                         { value: "CONTRACT", label: "Contract" },
                         { value: "INTERN", label: "Intern" },
+                      ]}
+                    />
+                    <Select
+                      label="Lifecycle Status"
+                      value={quickStatus}
+                      onChange={(e) => setQuickStatus(e.target.value as "PROBATION" | "ACTIVE")}
+                      options={[
+                        { value: "PROBATION", label: "Probation (New Hire)" },
+                        { value: "ACTIVE", label: "Active (Confirmed)" },
                       ]}
                     />
                     <Select

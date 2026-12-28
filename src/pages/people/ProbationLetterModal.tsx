@@ -168,6 +168,11 @@ export function ProbationLetterModal({
               ))}
             </select>
           </div>
+          <div className="sm:col-span-2 rounded-xl border border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E] leading-relaxed">
+            <strong>Confirming employee:</strong> Generating this letter updates the employee&apos;s status from{" "}
+            <strong>Probation</strong> to <strong>Active</strong> and records the completion date. Leave balances are{" "}
+            <strong>not</strong> modified automatically by this modal.
+          </div>
           <label className="sm:col-span-2 flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
             <input
               type="checkbox"
