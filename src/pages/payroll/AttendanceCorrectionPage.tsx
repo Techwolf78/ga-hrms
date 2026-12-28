@@ -35,7 +35,7 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   A: "ABSENT",
   HD: "HALF_DAY",
   L: "LATE",
-  LWP: "ABSENT",
+  LWP: "LEAVE",
   CL: "LEAVE",
   SL: "LEAVE",
   EL: "LEAVE",
