@@ -121,6 +121,7 @@ export interface Employee {
   performanceBonusAmount?: number;
   performanceBonusFrequency?: "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
   joiningBonusAmount?: number;
+  autoPresent?: boolean;
   joiningBonusFrequency?: "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
 
   // Extended Onboarding & Profile details (from Onboarding Wizard)
