@@ -168,16 +168,20 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
     let hoursCount = 0;
 
     for (const item of dayEntries) {
-      const st = item.record?.status;
-      if (st === "PRESENT") {
+      if (employee.autoPresent && !item.holiday && !item.isWeekend) {
         present++;
-        if ((item.record?.lateMinutes ?? 0) > 0) late++;
-      } else if (st === "LATE") {
-        present++;
-        late++;
-      } else if (st === "HALF_DAY") halfDay++;
-      else if (st === "ABSENT") absent++;
-      else if (st === "LEAVE" || item.isLeave) leave++;
+      } else {
+        const st = item.record?.status;
+        if (st === "PRESENT") {
+          present++;
+          if ((item.record?.lateMinutes ?? 0) > 0) late++;
+        } else if (st === "LATE") {
+          present++;
+          late++;
+        } else if (st === "HALF_DAY") halfDay++;
+        else if (st === "ABSENT") absent++;
+        else if (st === "LEAVE" || item.isLeave) leave++;
+      }
 
       if (item.record && item.record.workingHours > 0) {
         totalHours += item.record.workingHours;
@@ -221,7 +225,16 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
       ["Date", "Status", "First In", "Last Out", "Working Hours", "Late Minutes"],
       ...dayEntries.map((d) => [
         d.dateStr,
-        d.record?.status || (d.holiday ? "HOLIDAY" : d.isLeave ? "LEAVE" : d.isWeekend ? "WEEK_OFF" : "NO_RECORD"),
+        d.record?.status ||
+          (d.holiday
+            ? "HOLIDAY"
+            : d.isWeekend
+              ? "WEEK_OFF"
+              : employee.autoPresent
+                ? "PRESENT"
+                : d.isLeave
+                  ? "LEAVE"
+                  : "NO_RECORD"),
         d.record?.firstIn || "--",
         d.record?.lastOut || "--",
         d.record?.workingHours ? String(d.record.workingHours) : "0",
@@ -239,6 +252,9 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
   };
 
   const getCellStyle = (item: (typeof dayEntries)[number]) => {
+    if (employee.autoPresent && !item.holiday && !item.isWeekend) {
+      return "bg-emerald-50 border-emerald-200 text-emerald-900";
+    }
     const st = item.record?.status;
     if (st === "PRESENT") return "bg-emerald-50 border-emerald-200 text-emerald-900";
     if (st === "LATE") return "bg-amber-50 border-amber-200 text-amber-900";
