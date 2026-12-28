@@ -369,6 +369,20 @@ export function AttendanceCalendarView({
                 statusBadgeClass = "text-amber-800 bg-amber-50 border border-amber-300 font-semibold";
               } else if (
                 (() => {
+                  const dbCode = (cell.record as any)?.correctionCode as string | undefined;
+                  if (dbCode) {
+                    statusLabel =
+                      dbCode === "LWP"
+                        ? "LWP|LWP"
+                        : dbCode === "CL"
+                          ? "CL|CL"
+                          : dbCode === "SL"
+                            ? "SL|SL"
+                            : dbCode === "EL"
+                              ? "EL|EL"
+                              : dbCode;
+                    return true;
+                  }
                   try {
                     const raw = localStorage.getItem(`ga_att_corr_${cell.dateStr.slice(0, 7)}`);
                     if (!raw) return false;

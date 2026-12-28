@@ -173,7 +173,7 @@ export function AttendanceCorrectionPage() {
     const source = fetchedRecords.length > 0 ? fetchedRecords : attendanceRecords ?? [];
     for (const rec of source) {
       if (rec.date?.startsWith(selectedMonth)) {
-        map[`${rec.employeeId}_${rec.date}`] = BACKEND_TO_CODE[rec.status] ?? "-";
+        map[`${rec.employeeId}_${rec.date}`] = (rec.correctionCode as UiCode) || BACKEND_TO_CODE[rec.status] || "-";
       }
     }
     return map;
@@ -276,6 +276,7 @@ export function AttendanceCorrectionPage() {
           employeeId,
           date: dateStr,
           status: backendStatus,
+          correctionCode: nextCode,
         }),
       });
       if (typeof refreshData === "function") {
