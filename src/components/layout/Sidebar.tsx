@@ -30,6 +30,7 @@ import {
   PanelLeftOpen,
   ChevronDown,
   Laptop,
+  LifeBuoy,
   Target,
   Wallet,
   FolderOpen,
@@ -209,6 +210,7 @@ export function Sidebar({
           items: [
             { label: "My Goals & Reviews", path: "/performance", icon: Target },
             { label: "My Allocated Assets", path: "/assets", icon: Laptop },
+            { label: "Helpdesk & Tickets", path: "/tickets", icon: LifeBuoy },
             { label: "Document Vault", path: "/people/documents", icon: FileText },
             ...(!employees.find(
               (e) =>
@@ -365,6 +367,7 @@ export function Sidebar({
           collapsible: true,
           items: [
             { label: "Company Assets", path: "/assets", icon: Laptop },
+            { label: "Helpdesk & Tickets", path: "/tickets", icon: LifeBuoy },
             { label: "Performance & OKRs", path: "/performance", icon: Target },
             { label: "Compliance Reports", path: "/reports", icon: BarChart3 },
           ],
