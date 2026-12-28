@@ -369,7 +369,7 @@ export function AttendanceCalendarView({
                 statusBadgeClass = "text-amber-800 bg-amber-50 border border-amber-300 font-semibold";
               } else if (status === "PRESENT") {
                 cellBg = "bg-white";
-                statusLabel = "Present";
+                statusLabel = "P|P";
                 statusBadgeClass = "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
               } else if (status === "LATE") {
                 cellBg = "bg-amber-50/20";
@@ -377,11 +377,11 @@ export function AttendanceCalendarView({
                 statusBadgeClass = "text-amber-800 bg-amber-50 border border-amber-200";
               } else if (status === "HALF_DAY") {
                 cellBg = "bg-amber-50/20";
-                statusLabel = "Half Day";
+                statusLabel = "P|A";
                 statusBadgeClass = "text-amber-700 bg-amber-50 border border-amber-200";
               } else if (status === "ABSENT") {
                 cellBg = "bg-rose-50/20";
-                statusLabel = "Absent";
+                statusLabel = "A|A";
                 statusBadgeClass = "text-rose-700 bg-rose-50 border border-rose-200";
               } else if (status === "LEAVE" || approvedLeave) {
                 cellBg = "bg-purple-50/25";
@@ -418,7 +418,7 @@ export function AttendanceCalendarView({
                 new Date(`${cell.dateStr}T00:00:00`).getDay() !== 0
               ) {
                 cellBg = "bg-rose-50/20";
-                statusLabel = "Absent";
+                statusLabel = "A|A";
                 statusBadgeClass = "text-rose-700 bg-rose-50 border border-rose-200";
               }
 
