@@ -105,7 +105,14 @@ export function AttendanceCorrectionPage() {
   const [selectedMonth, setSelectedMonth] = useState(defaultMonth);
   const [search, setSearch] = useState("");
   const [fetchedRecords, setFetchedRecords] = useState<any[]>([]);
-  const [overrides, setOverrides] = useState<Record<string, UiCode>>({});
+  const [overrides, setOverrides] = useState<Record<string, UiCode>>(() => {
+    try {
+      const raw = localStorage.getItem(`ga_att_corr_${selectedMonth}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [includedIds, setIncludedIds] = useState<string[]>([]);
   const [filterTab, setFilterTab] = useState<"ALL" | "INCLUDED" | "HOLD">("ALL");
@@ -251,7 +258,13 @@ export function AttendanceCorrectionPage() {
     const key = `${employeeId}_${dateStr}`;
     const backendStatus = CODE_TO_BACKEND[nextCode];
 
-    setOverrides((prev) => ({ ...prev, [key]: nextCode }));
+    setOverrides((prev) => {
+      const next = { ...prev, [key]: nextCode };
+      try {
+        localStorage.setItem(`ga_att_corr_${selectedMonth}`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
     setSavingKey(key);
 
     try {
@@ -328,8 +341,14 @@ export function AttendanceCorrectionPage() {
             type="month"
             value={selectedMonth}
             onChange={(e) => {
-              setSelectedMonth(e.target.value);
-              setOverrides({});
+              const nextMonth = e.target.value;
+              setSelectedMonth(nextMonth);
+              try {
+                const raw = localStorage.getItem(`ga_att_corr_${nextMonth}`);
+                setOverrides(raw ? JSON.parse(raw) : {});
+              } catch {
+                setOverrides({});
+              }
             }}
             className="px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-950/10"
           />
