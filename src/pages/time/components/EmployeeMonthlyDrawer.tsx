@@ -449,6 +449,8 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                           ? "Leave"
                           : item.isWeekend
                           ? "Off"
+                          : employee?.autoPresent
+                          ? "Present"
                           : "—"}
                       </div>
                     </button>
