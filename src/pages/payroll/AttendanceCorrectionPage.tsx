@@ -506,22 +506,22 @@ export function AttendanceCorrectionPage() {
                                 <option value="A" className="bg-white text-gray-900">A|A</option>
                                 <option value="HD" className="bg-white text-gray-900">P|A (HD)</option>
                                 <option value="L" className="bg-white text-gray-900">LATE</option>
-                                <option value="CL" className="bg-white text-gray-900">CL</option>
+                                <option value="CL" className="bg-white text-gray-900">CL|CL</option>
                                 <option value="CL|P" className="bg-white text-gray-900">CL|P</option>
                                 <option value="P|CL" className="bg-white text-gray-900">P|CL</option>
                                 <option value="CL|A" className="bg-white text-gray-900">CL|A</option>
                                 <option value="A|CL" className="bg-white text-gray-900">A|CL</option>
-                                <option value="SL" className="bg-white text-gray-900">SL</option>
+                                <option value="SL" className="bg-white text-gray-900">SL|SL</option>
                                 <option value="SL|P" className="bg-white text-gray-900">SL|P</option>
                                 <option value="P|SL" className="bg-white text-gray-900">P|SL</option>
                                 <option value="SL|A" className="bg-white text-gray-900">SL|A</option>
                                 <option value="A|SL" className="bg-white text-gray-900">A|SL</option>
-                                <option value="LWP" className="bg-white text-gray-900">LWP</option>
+                                <option value="LWP" className="bg-white text-gray-900">LWP|LWP</option>
                                 <option value="LWP|P" className="bg-white text-gray-900">LWP|P</option>
                                 <option value="P|LWP" className="bg-white text-gray-900">P|LWP</option>
                                 <option value="LWP|A" className="bg-white text-gray-900">LWP|A</option>
                                 <option value="A|LWP" className="bg-white text-gray-900">A|LWP</option>
-                                <option value="EL" className="bg-white text-gray-900">EL</option>
+                                <option value="EL" className="bg-white text-gray-900">EL|EL</option>
                                 <option value="WO" className="bg-white text-gray-900">WO</option>
                                 <option value="H" className="bg-white text-gray-900">H</option>
                               </select>
