@@ -367,6 +367,31 @@ export function AttendanceCalendarView({
                 cellBg = "bg-amber-50/20";
                 statusLabel = "Reg Pending";
                 statusBadgeClass = "text-amber-800 bg-amber-50 border border-amber-300 font-semibold";
+              } else if (
+                (() => {
+                  try {
+                    const raw = localStorage.getItem(`ga_att_corr_${cell.dateStr.slice(0, 7)}`);
+                    if (!raw) return false;
+                    const map = JSON.parse(raw) as Record<string, string>;
+                    const empId = cell.record?.employeeId;
+                    if (empId && map[`${empId}_${cell.dateStr}`]) {
+                      statusLabel = map[`${empId}_${cell.dateStr}`];
+                      return true;
+                    }
+                  } catch {}
+                  return false;
+                })()
+              ) {
+                cellBg = statusLabel.includes("A|A") || statusLabel.includes("LWP")
+                  ? "bg-rose-50/20"
+                  : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
+                    ? "bg-purple-50/25"
+                    : "bg-amber-50/20";
+                statusBadgeClass = statusLabel.includes("A|A") || statusLabel.includes("LWP")
+                  ? "text-rose-700 bg-rose-50 border border-rose-200 font-medium"
+                  : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
+                    ? "text-purple-700 bg-purple-50 border border-purple-200 font-medium"
+                    : "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
               } else if (status === "PRESENT") {
                 cellBg = "bg-white";
                 statusLabel = "P|P";
