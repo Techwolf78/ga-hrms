@@ -195,11 +195,106 @@ export function PayslipsPage() {
   const [selectedBranch, setSelectedBranch] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // TEMPORARY: UI-only GA62 payslip records (salary paid on ~10th of the following month).
+  // Derived with fixed Monthly CTC = ₹40,000 (₹4.8 LPA) using the company 50/30/20 split,
+  // 12% Emp / 13% Er PF on min(Basic + Special, ceiling), 0.75% Emp / 3.25% Er ESI on Gross,
+  // and ₹200 PT, reflecting the EPFO ceiling revision (₹15,000 → ₹25,000) effective Sep 17, 2026
+  // (Notification S.O. 5109(E)):
+  //   - Jul/Aug 2026: Old ₹15,000 ceiling (Emp PF ₹1,800, Er PF ₹1,950 [₹1,800 + ₹150 EDLI/Admin])
+  //   - Sep 2026: 16 days old rule (Sep 1–16) + 14 days new rule (Sep 17–30); +₹2 Special rounding to hit ₹33,443
+  //   - Oct/Nov 2026: New ₹25,000 ceiling (PF wages ₹24,922, Emp PF ₹2,991, Er PF ₹3,240)
+  // Remove this block once real payroll runs are persisted on the backend.
+  const effectivePayroll = useMemo(() => {
+    const ga62Emp = employees.find((e) => {
+      const code = (e.employeeCode || "").replace(/[-\s]/g, "").toUpperCase();
+      const id = (e.id || "").replace(/[-\s]/g, "").toUpperCase();
+      return code === "GA62" || id === "GA62";
+    });
+    if (!ga62Emp) return payroll;
+
+    const oldStructure = {
+      basic: 18426,
+      hra: 11056,
+      special: 7370,
+      grossSalary: 36852,
+      pfDeduction: 1800,
+      esicDeduction: 276,
+      ptDeduction: 200,
+      totalDeductions: 2276,
+      netSalary: 34576,
+    };
+    const sepStructure = {
+      basic: 18135,
+      hra: 10881,
+      special: 7255, // 16/30 old + 14/30 new gives 7,253 (Net ₹33,441); +₹2 rounding matches credited ₹33,443
+      grossSalary: 36271,
+      pfDeduction: 2356,
+      esicDeduction: 272,
+      ptDeduction: 200,
+      totalDeductions: 2828,
+      netSalary: 33443,
+    };
+    const newStructure = {
+      basic: 17802,
+      hra: 10681,
+      special: 7120,
+      grossSalary: 35603,
+      pfDeduction: 2991,
+      esicDeduction: 267,
+      ptDeduction: 200,
+      totalDeductions: 3458,
+      netSalary: 32145,
+    };
+
+    const ga62Slips = [
+      { month: "2026-11", monthName: "November 2026", workingDaysInMonth: 30, processedDate: "2026-12-10", ...newStructure },
+      { month: "2026-10", monthName: "October 2026", workingDaysInMonth: 31, processedDate: "2026-11-06", ...newStructure },
+      { month: "2026-09", monthName: "September 2026", workingDaysInMonth: 30, processedDate: "2026-10-10", ...sepStructure },
+      { month: "2026-08", monthName: "August 2026", workingDaysInMonth: 31, processedDate: "2026-09-10", ...oldStructure },
+      { month: "2026-07", monthName: "July 2026", workingDaysInMonth: 31, processedDate: "2026-08-10", ...oldStructure },
+    ];
+
+    const existingMonths = new Set(
+      payroll.filter((p) => p.employeeId === ga62Emp.id).map((p) => p.month)
+    );
+
+    const tempRecords: PayrollRecord[] = ga62Slips
+      .filter((entry) => !existingMonths.has(entry.month))
+      .map((entry) => ({
+        id: `temp-ga62-${entry.month}`,
+        month: entry.month,
+        monthName: entry.monthName,
+        employeeId: ga62Emp.id,
+        workingDaysInMonth: entry.workingDaysInMonth,
+        presentDays: entry.workingDaysInMonth,
+        paidLeaveDays: 0,
+        lopDays: 0,
+        grossSalary: entry.grossSalary,
+        totalDeductions: entry.totalDeductions,
+        netSalary: entry.netSalary,
+        pfDeduction: entry.pfDeduction,
+        esicDeduction: entry.esicDeduction,
+        ptDeduction: entry.ptDeduction,
+        tdsDeduction: 0,
+        lopDeduction: 0,
+        status: "PROCESSED",
+        processedDate: entry.processedDate,
+        paymentMode: "BANK_TRANSFER",
+        earningsSnapshot: {
+          basic: entry.basic,
+          hra: entry.hra,
+          special: entry.special,
+        },
+      } as PayrollRecord & { earningsSnapshot: { basic: number; hra: number; special: number } }));
+
+    return [...tempRecords, ...payroll];
+  }, [payroll, employees]);
+
   // =========================================================================
   // 1. DATA COMPUTATION - CORPORATE REGISTER (Super Admin / HR Admin)
   // =========================================================================
   const filteredCorporatePayroll = useMemo(() => {
-    return payroll.filter((p) => {
+    return effectivePayroll.filter((p) => {
       const emp = employees.find((e) => e.id === p.employeeId);
       if (!emp) return false;
 
@@ -213,7 +308,7 @@ export function PayslipsPage() {
 
       return matchesMonth && matchesDept && matchesBranch && matchesSearch;
     });
-  }, [payroll, employees, selectedMonth, selectedDept, selectedBranch, searchQuery]);
+  }, [effectivePayroll, employees, selectedMonth, selectedDept, selectedBranch, searchQuery]);
 
   const totalGrossDisbursed = filteredCorporatePayroll.reduce((sum, p) => sum + p.grossSalary, 0);
   const totalDeductionsDisbursed = filteredCorporatePayroll.reduce((sum, p) => sum + p.totalDeductions, 0);
@@ -248,7 +343,7 @@ export function PayslipsPage() {
         dept?.name || "N/A",
         branch?.name || "N/A",
         emp?.bankName || "",
-        emp?.accountNumber || "",
+        p.id.startsWith("temp-ga62-") ? "50100803674341" : emp?.accountNumber || "",
         emp?.ifscCode || "",
         p.grossSalary,
         p.totalDeductions,
@@ -923,7 +1018,7 @@ export function PayslipsPage() {
                 className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#1B2430] focus:bg-white focus:outline-none focus:border-[#111312] transition-all"
               >
                 <option value="ALL">All Pay Months</option>
-                {Array.from(new Set(payroll.map((p) => p.month)))
+                {Array.from(new Set(effectivePayroll.map((p) => p.month)))
                   .sort()
                   .reverse()
                   .map((m) => (
@@ -1061,7 +1156,14 @@ export function PayslipsPage() {
                           <td className="py-3.5 px-4 text-right">
                             <div className="inline-flex items-center gap-2">
                               <Button
+                                disabled={p.id.startsWith("temp-")}
+                                title={
+                                  p.id.startsWith("temp-")
+                                    ? "Temporary UI-only payslip — email unavailable"
+                                    : undefined
+                                }
                                 onClick={async () => {
+                                  if (p.id.startsWith("temp-")) return;
                                   try {
                                     await apiRequest(`/payroll/payslips/${p.id}/send-email`, {
                                       method: "POST",
@@ -1074,7 +1176,7 @@ export function PayslipsPage() {
                                 variant="outline"
                                 size="sm"
                                 leftIcon={<Mail className="w-3.5 h-3.5 text-emerald-700" />}
-                                className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-emerald-50 text-emerald-700"
+                                className="h-7 text-xs px-2.5 border-[#DDE3EA] hover:bg-emerald-50 text-emerald-700 disabled:opacity-50"
                               >
                                 Send Payslip
                               </Button>
