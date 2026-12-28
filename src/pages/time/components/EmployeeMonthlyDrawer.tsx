@@ -158,6 +158,10 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
     return list;
   }, [daysInMonth, monthPrefix, employeeAttendanceMap, holidayMap, approvedLeaveDates]);
 
+  const isAutoPresent = Boolean(
+    employee?.autoPresent || employeesList?.find((e) => e.id === employee?.id)?.autoPresent
+  );
+
   const summary = useMemo(() => {
     let present = 0;
     let late = 0;
@@ -168,7 +172,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
     let hoursCount = 0;
 
     for (const item of dayEntries) {
-      if (employee?.autoPresent && !item.holiday && !item.isWeekend) {
+      if (isAutoPresent && !item.holiday && !item.isWeekend) {
         present++;
       } else {
         const st = item.record?.status;
@@ -230,7 +234,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
             ? "HOLIDAY"
             : d.isWeekend
               ? "WEEK_OFF"
-              : employee?.autoPresent
+              : isAutoPresent
                 ? "PRESENT"
                 : d.isLeave
                   ? "LEAVE"
@@ -252,7 +256,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
   };
 
   const getCellStyle = (item: (typeof dayEntries)[number]) => {
-    if (employee?.autoPresent && !item.holiday && !item.isWeekend) {
+    if (isAutoPresent && !item.holiday && !item.isWeekend) {
       return "bg-emerald-50 border-emerald-200 text-emerald-900";
     }
     const st = item.record?.status;
@@ -449,7 +453,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                           ? "Leave"
                           : item.isWeekend
                           ? "Off"
-                          : employee?.autoPresent
+                          : isAutoPresent
                           ? "Present"
                           : "—"}
                       </div>
@@ -489,7 +493,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                               ? "HOLIDAY"
                               : item.isWeekend
                               ? "OFF"
-                              : employee?.autoPresent
+                              : isAutoPresent
                               ? "PRESENT"
                               : item.isLeave
                               ? "LEAVE"
