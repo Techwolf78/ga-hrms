@@ -232,7 +232,7 @@ export function AttendanceCalendarView({
   const monthPrefix = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}`;
   const monthRecords = records.filter((r) => r.date.startsWith(monthPrefix));
   const totalPresent = monthRecords.filter((r) => r.status === "PRESENT").length;
-  const totalAbsent = monthRecords.filter((r) => r.status === "ABSENT").length;
+  const totalAbsent = monthRecords.filter((r) => r.status === "ABSENT" && (r as any).correctionCode !== "-").length;
   const totalLate = monthRecords.filter((r) => r.status === "LATE").length;
   const totalHalfDay = monthRecords.filter((r) => r.status === "HALF_DAY").length;
   const scheduledHolidaysAndOffs = calendarCells
@@ -403,23 +403,34 @@ export function AttendanceCalendarView({
               } else if (
                 (() => {
                   const dbCode = (cell.record as any)?.correctionCode as string | undefined;
-                  if (dbCode && dbCode !== "-") {
+                  if (dbCode) {
+                    if (dbCode === "-") {
+                      statusLabel = "";
+                      return true;
+                    }
+                    const u = dbCode.toUpperCase().trim();
                     statusLabel =
-                      dbCode === "P"
+                      u === "P" || u === "P|P"
                         ? "P|P"
-                        : dbCode === "A"
+                        : u === "A" || u === "A|A"
                           ? "A|A"
-                          : dbCode === "L"
+                          : u === "L" || u === "LATE"
                             ? "LATE"
-                            : dbCode === "LWP"
-                              ? "LWP|LWP"
-                              : dbCode === "CL"
-                                ? "CL|CL"
-                                : dbCode === "SL"
-                                  ? "SL|SL"
-                                  : dbCode === "EL"
-                                    ? "EL|EL"
-                                    : dbCode;
+                            : u === "OD" || u === "OD|OD" || u === "TOUR" || u === "TOUR|TOUR"
+                              ? "OD"
+                              : u === "WO" || u === "WO|WO"
+                                ? "OFF"
+                                : u === "H" || u === "H|H"
+                                  ? cell.holiday?.name || "Holiday"
+                                  : u === "LWP" || u === "LWP|LWP"
+                                    ? "LWP|LWP"
+                                    : u === "CL" || u === "CL|CL"
+                                      ? "CL|CL"
+                                      : u === "SL" || u === "SL|SL"
+                                        ? "SL|SL"
+                                        : u === "EL" || u === "EL|EL"
+                                          ? "EL|EL"
+                                          : dbCode;
                     return true;
                   }
                   try {
@@ -445,20 +456,32 @@ export function AttendanceCalendarView({
                   return false;
                 })()
               ) {
-                cellBg = statusLabel.includes("A|A") || statusLabel.includes("LWP")
-                  ? "bg-rose-50/20"
-                  : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
-                    ? "bg-purple-50/25"
-                    : statusLabel === "LATE" || statusLabel.includes("|A") || statusLabel.includes("A|")
-                      ? "bg-amber-50/20"
-                      : "bg-white";
-                statusBadgeClass = statusLabel.includes("A|A") || statusLabel.includes("LWP")
-                  ? "text-rose-700 bg-rose-50 border border-rose-200 font-medium"
-                  : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
-                    ? "text-purple-700 bg-purple-50 border border-purple-200 font-medium"
-                    : statusLabel === "LATE" || statusLabel.includes("|A") || statusLabel.includes("A|")
-                      ? "text-amber-800 bg-amber-50 border border-amber-200 font-medium"
-                      : "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
+                cellBg =
+                  statusLabel === ""
+                    ? "bg-white"
+                    : statusLabel === "OFF"
+                      ? "bg-slate-50/70"
+                      : statusLabel.includes("OD")
+                        ? "bg-sky-50/25"
+                        : statusLabel.includes("A|A") || statusLabel.includes("LWP")
+                          ? "bg-rose-50/20"
+                          : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
+                            ? "bg-purple-50/25"
+                            : statusLabel === "LATE" || statusLabel.includes("|A") || statusLabel.includes("A|")
+                              ? "bg-amber-50/20"
+                              : "bg-white";
+                statusBadgeClass =
+                  statusLabel === "OFF"
+                    ? "text-slate-600 bg-slate-100 border border-slate-200 font-semibold"
+                    : statusLabel.includes("OD")
+                      ? "text-sky-700 bg-sky-50 border border-sky-200 font-medium"
+                      : statusLabel.includes("A|A") || statusLabel.includes("LWP")
+                        ? "text-rose-700 bg-rose-50 border border-rose-200 font-medium"
+                        : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
+                          ? "text-purple-700 bg-purple-50 border border-purple-200 font-medium"
+                          : statusLabel === "LATE" || statusLabel.includes("|A") || statusLabel.includes("A|")
+                            ? "text-amber-800 bg-amber-50 border border-amber-200 font-medium"
+                            : "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
               } else if (status === "PRESENT") {
                 const hasOut = Boolean(cell.record?.lastOut);
                 if (cell.record && !hasOut) {

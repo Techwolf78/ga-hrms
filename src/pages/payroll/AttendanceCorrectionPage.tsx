@@ -11,7 +11,13 @@ type UiCode =
   | "P"
   | "A"
   | "HD"
+  | "A|P"
   | "L"
+  | "OD"
+  | "OD|P"
+  | "P|OD"
+  | "OD|A"
+  | "A|OD"
   | "LWP"
   | "CL"
   | "SL"
@@ -41,7 +47,13 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   P: "PRESENT",
   A: "ABSENT",
   HD: "HALF_DAY",
+  "A|P": "HALF_DAY",
   L: "LATE",
+  OD: "PRESENT",
+  "OD|P": "PRESENT",
+  "P|OD": "PRESENT",
+  "OD|A": "HALF_DAY",
+  "A|OD": "HALF_DAY",
   LWP: "LEAVE",
   CL: "LEAVE",
   SL: "LEAVE",
@@ -82,11 +94,13 @@ function normalizeDbCodeToUi(raw?: string | null): UiCode | null {
   if (u === "P|P" || u === "P") return "P";
   if (u === "A|A" || u === "A") return "A";
   if (u === "LATE" || u === "L") return "L";
+  if (u === "OD|OD" || u === "OD" || u === "TOUR|TOUR" || u === "TOUR") return "OD";
   if (u === "LWP|LWP" || u === "LWP") return "LWP";
   if (u === "CL|CL" || u === "CL") return "CL";
   if (u === "SL|SL" || u === "SL") return "SL";
   if (u === "EL|EL" || u === "EL") return "EL";
   if (u === "P|A" || u === "HD") return "HD";
+  if (u === "A|P") return "A|P";
   if (u === "WO|WO" || u === "WO") return "WO";
   if (u === "H|H" || u === "H") return "H";
   if (u === "-") return "-";
@@ -98,7 +112,13 @@ const CODE_COLORS: Record<UiCode, string> = {
   P: "bg-emerald-50 text-emerald-700 border-emerald-200",
   A: "bg-rose-50 text-rose-700 border-rose-200",
   HD: "bg-amber-50 text-amber-700 border-amber-200",
+  "A|P": "bg-amber-50 text-amber-700 border-amber-200",
   L: "bg-orange-50 text-orange-700 border-orange-200",
+  OD: "bg-sky-50 text-sky-700 border-sky-200",
+  "OD|P": "bg-sky-50 text-sky-700 border-sky-200",
+  "P|OD": "bg-sky-50 text-sky-700 border-sky-200",
+  "OD|A": "bg-amber-50 text-amber-700 border-amber-200",
+  "A|OD": "bg-amber-50 text-amber-700 border-amber-200",
   LWP: "bg-rose-50 text-rose-700 border-rose-200",
   CL: "bg-blue-50 text-blue-700 border-blue-200",
   SL: "bg-indigo-50 text-indigo-700 border-indigo-200",
@@ -125,12 +145,12 @@ const CODE_COLORS: Record<UiCode, string> = {
   "-": "bg-white text-gray-400 border-gray-200",
 };
 
-const PAID_HALVES = new Set(["P", "CL", "SL", "EL", "OH", "WO", "H"]);
+const PAID_HALVES = new Set(["P", "OD", "CL", "SL", "EL", "OH", "WO", "H"]);
 
 function evaluateCodeCounts(code: UiCode): { present: number; absent: number } {
   if (code === "-") return { present: 0, absent: 0 };
   if (code === "A" || code === "LWP") return { present: 0, absent: 1 };
-  if (code === "HD") return { present: 0.5, absent: 0.5 };
+  if (code === "HD" || code === "A|P") return { present: 0.5, absent: 0.5 };
   if (code.includes("|")) {
     const [first, second] = code.split("|");
     let present = 0;
@@ -278,7 +298,7 @@ export function AttendanceCorrectionPage() {
     const typeCodeById: Record<string, UiCode> = {};
     for (const lt of leaveTypes ?? []) {
       const code = String(lt.code || lt.name || "").toUpperCase();
-      if (code.includes("TOUR")) typeCodeById[lt.id] = "P";
+      if (code.includes("TOUR")) typeCodeById[lt.id] = "OD";
       else if (code.includes("LWP") || code.includes("LOP") || code.includes("LOSS OF PAY")) typeCodeById[lt.id] = "LWP";
       else if (code.includes("OH") || code.includes("OPTIONAL")) typeCodeById[lt.id] = "OH";
       else if (code.includes("SL") || code.includes("SICK")) typeCodeById[lt.id] = "SL";
@@ -290,10 +310,10 @@ export function AttendanceCorrectionPage() {
       if (lr.status !== "APPROVED" || !lr.fromDate || !lr.toDate) continue;
       const baseCode: UiCode = typeCodeById[lr.leaveTypeId] ?? "CL";
       const code: UiCode =
-        baseCode === "P" && lr.isHalfDay
-          ? "HD"
+        baseCode === "OD" && lr.isHalfDay
+          ? "OD|P"
           : lr.isHalfDay && (baseCode === "CL" || baseCode === "SL" || baseCode === "EL" || baseCode === "LWP")
-            ? (`${baseCode}|P` as UiCode)
+            ? (lr.halfDaySession === "AFTERNOON" ? (`P|${baseCode}` as UiCode) : (`${baseCode}|P` as UiCode))
             : baseCode;
       const start = new Date(`${String(lr.fromDate).slice(0, 10)}T00:00:00Z`);
       const end = new Date(`${String(lr.toDate).slice(0, 10)}T00:00:00Z`);
@@ -325,6 +345,7 @@ export function AttendanceCorrectionPage() {
       leaveDateMap[keyById] ??
       leaveDateMap[keyByCode];
     if (holidayDates.has(dateStr)) return "H";
+    if (emp?.dateOfLeaving && dateStr > String(emp.dateOfLeaving).slice(0, 10)) return "-";
     if (emp?.autoPresent) {
       if (isWeeklyOff(emp, dateStr)) return "WO";
       return emp.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10) ? "-" : "P";
@@ -551,10 +572,7 @@ export function AttendanceCorrectionPage() {
                   const isPreJoining = Boolean(
                     emp?.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10)
                   );
-                  const isSunday =
-                    Boolean(yearNum && monthNum) &&
-                    new Date(yearNum, monthNum - 1, d).getDay() === 0;
-                  const c = isPreJoining ? "-" : isSunday ? "WO" : getCellCode(emp, dateStr);
+                  const c = isPreJoining ? "-" : getCellCode(emp, dateStr);
                   const counts = evaluateCodeCounts(c);
                   presentCount += counts.present;
                   absentCount += counts.absent;
@@ -626,7 +644,7 @@ export function AttendanceCorrectionPage() {
                       const isSunday =
                         Boolean(yearNum && monthNum) &&
                         new Date(yearNum, monthNum - 1, d).getDay() === 0;
-                      const code = isPreJoining ? "-" : isSunday ? "WO" : getCellCode(emp, dateStr);
+                      const code = isPreJoining ? "-" : getCellCode(emp, dateStr);
                       const key = `${emp.id}_${dateStr}`;
 
                       return (
@@ -635,7 +653,7 @@ export function AttendanceCorrectionPage() {
                             <span className="text-[9px] font-medium text-gray-400">
                               {String(d).padStart(2, "0")} {monthShort}
                             </span>
-                            {isSunday && !isPreJoining ? (
+                            {isSunday && !isPreJoining && code === "WO" ? (
                               <span
                                 className={`inline-flex items-center justify-center w-12 text-[11px] font-semibold rounded-md border px-1 py-1 ${CODE_COLORS.WO}`}
                               >
@@ -653,8 +671,12 @@ export function AttendanceCorrectionPage() {
                               >
                                 <option value="-" className="bg-white text-gray-900">-</option>
                                 <option value="P" className="bg-white text-gray-900">P|P</option>
+                                <option value="OD" className="bg-white text-gray-900">OD</option>
+                                <option value="OD|P" className="bg-white text-gray-900">OD|P</option>
+                                <option value="P|OD" className="bg-white text-gray-900">P|OD</option>
                                 <option value="A" className="bg-white text-gray-900">A|A</option>
                                 <option value="HD" className="bg-white text-gray-900">P|A</option>
+                                <option value="A|P" className="bg-white text-gray-900">A|P</option>
                                 <option value="L" className="bg-white text-gray-900">LATE</option>
                                 <option value="CL" className="bg-white text-gray-900">CL|CL</option>
                                 <option value="CL|P" className="bg-white text-gray-900">CL|P</option>

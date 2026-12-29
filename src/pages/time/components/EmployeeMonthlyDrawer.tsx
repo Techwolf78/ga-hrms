@@ -191,7 +191,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
           present++;
           late++;
         } else if (st === "HALF_DAY") halfDay++;
-        else if (st === "ABSENT") absent++;
+        else if (st === "ABSENT" && (item.record as any)?.correctionCode !== "-") absent++;
         else if (st === "LEAVE" || item.isLeave) leave++;
       }
 
@@ -269,10 +269,14 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
   };
 
   const getCellStyle = (item: (typeof dayEntries)[number]) => {
+    const dbCode = (item.record as any)?.correctionCode as string | undefined;
+    if (dbCode === "-") return "bg-white border-surface-border text-text-secondary";
+    if (dbCode && dbCode.toUpperCase().includes("OD")) return "bg-sky-50 border-sky-200 text-sky-900";
     if (isAutoPresent && !item.holiday && !item.isWeekend) {
       return "bg-emerald-50 border-emerald-200 text-emerald-900";
     }
     const st = item.record?.status;
+    if (st === "WEEK_OFF") return "bg-gray-50 border-gray-200 text-gray-500";
     if (st === "PRESENT") return "bg-emerald-50 border-emerald-200 text-emerald-900";
     if (st === "LATE") return "bg-amber-50 border-amber-200 text-amber-900";
     if (st === "HALF_DAY") return "bg-orange-50 border-orange-200 text-orange-900";
@@ -469,14 +473,17 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                           {(() => {
                             const dbCode = (item.record as any)?.correctionCode as string | undefined;
                             if (dbCode) {
-                              if (dbCode === "-") return "—";
-                              if (dbCode === "P") return "P|P";
-                              if (dbCode === "A") return "A|A";
-                              if (dbCode === "L") return "LATE";
-                              if (dbCode === "LWP") return "LWP|LWP";
-                              if (dbCode === "CL") return "CL|CL";
-                              if (dbCode === "SL") return "SL|SL";
-                              if (dbCode === "EL") return "EL|EL";
+                              const u = dbCode.toUpperCase().trim();
+                              if (u === "-") return "—";
+                              if (u === "P" || u === "P|P") return "P|P";
+                              if (u === "A" || u === "A|A") return "A|A";
+                              if (u === "L" || u === "LATE") return "LATE";
+                              if (u === "OD" || u === "OD|OD" || u === "TOUR" || u === "TOUR|TOUR") return "OD";
+                              if (u === "WO" || u === "WO|WO") return "OFF";
+                              if (u === "LWP" || u === "LWP|LWP") return "LWP|LWP";
+                              if (u === "CL" || u === "CL|CL") return "CL|CL";
+                              if (u === "SL" || u === "SL|SL") return "SL|SL";
+                              if (u === "EL" || u === "EL|EL") return "EL|EL";
                               return dbCode;
                             }
                             if (item.holiday && !(item.holiday as any).deductEl) return "Holiday";

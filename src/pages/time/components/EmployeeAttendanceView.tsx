@@ -93,7 +93,7 @@ export function EmployeeAttendanceView({
   const lateDays = myRecords.filter((r) => r.status === "LATE").length;
   const halfDays = myRecords.filter((r) => r.status === "HALF_DAY").length;
   const leaveDays = myRecords.filter((r) => r.status === "LEAVE").length;
-  const absentDays = myRecords.filter((r) => r.status === "ABSENT").length;
+  const absentDays = myRecords.filter((r) => r.status === "ABSENT" && (r as any).correctionCode !== "-").length;
   const weeklyOffDays = myRecords.filter((r) => r.status === "WEEK_OFF").length;
   const holidayDays = myRecords.filter((r) => r.status === "HOLIDAY").length;
   const totalLoggedHours = Math.round(myRecords.reduce((acc, r) => acc + (r.workingHours || 0), 0) * 10) / 10;
