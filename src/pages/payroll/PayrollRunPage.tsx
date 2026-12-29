@@ -151,7 +151,10 @@ export function PayrollRunPage() {
 
     const payableAsPerAttendance =
       monthDays > 0 ? Math.round((gross / monthDays) * presentDays) : gross;
-    const incentive = emp.performanceBonusAmount ?? 0;
+    const incentive =
+      emp.performanceBonusFrequency === "MONTHLY"
+        ? emp.performanceBonusAmount ?? 0
+        : 0;
     const grossSalary = payableAsPerAttendance + incentive;
 
     const pt = s?.professionalTax ?? comp.professionalTax;

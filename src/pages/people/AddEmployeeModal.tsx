@@ -1168,9 +1168,12 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         isOpen={isCtcCalculatorOpen}
         onClose={() => setIsCtcCalculatorOpen(false)}
         initialGross={activeMonthlyGross || estimateMonthlyGrossFromAnnualCtc(activeAnnualCtc)}
-        initialBonusAmount={performanceBonusAmount}
-        initialBonusFrequency={performanceBonusFrequency}
-        initialIncludeBonus={performanceBonusAmount > 0}
+        initialBonusAmount={joiningBonusAmount}
+        initialBonusFrequency={joiningBonusFrequency}
+        initialIncludeBonus={joiningBonusAmount > 0}
+        initialPliAmount={performanceBonusAmount}
+        initialPliFrequency={performanceBonusFrequency}
+        initialIncludePli={performanceBonusAmount > 0}
         onApply={(data) => {
           if (onboardingMode === "QUICK_INVITE") {
             setQuickAnnualCtc(data.annualCtc);

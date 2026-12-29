@@ -37,6 +37,7 @@ import {
   Loader2,
 } from "lucide-react";
 import {
+  BonusFrequency,
   CtcCalculatorModal,
   estimateMonthlyGrossFromAnnualCtc,
 } from "./CtcCalculatorModal";
@@ -180,6 +181,18 @@ export function EmployeeProfilePage() {
   const [editCtc, setEditCtc] = useState(employee?.monthlyCtc || 100000);
   const [editAnnualCtc, setEditAnnualCtc] = useState(
     employee?.annualCtc || (employee?.monthlyCtc ? employee.monthlyCtc * 12 : 0)
+  );
+  const [editPliAmount, setEditPliAmount] = useState<number>(
+    employee?.performanceBonusAmount || 0
+  );
+  const [editPliFrequency, setEditPliFrequency] = useState<BonusFrequency>(
+    (employee?.performanceBonusFrequency as BonusFrequency) || "YEARLY"
+  );
+  const [editJoiningBonusAmount, setEditJoiningBonusAmount] = useState<number>(
+    employee?.joiningBonusAmount || 0
+  );
+  const [editJoiningBonusFrequency, setEditJoiningBonusFrequency] = useState<BonusFrequency>(
+    (employee?.joiningBonusFrequency as BonusFrequency) || "YEARLY"
   );
   const [editAutoPresent, setEditAutoPresent] = useState<boolean>(
     Boolean(employee?.autoPresent)
@@ -499,6 +512,10 @@ export function EmployeeProfilePage() {
             ...(editBankName.trim() ? { bankName: editBankName.trim() } : {}),
             ...(editBankAccount.trim() ? { accountNumber: editBankAccount.trim() } : {}),
             ...(editIfsc.trim() ? { ifscCode: editIfsc.trim() } : {}),
+            performanceBonusAmount: editPliAmount > 0 ? editPliAmount : null,
+            performanceBonusFrequency: editPliAmount > 0 ? editPliFrequency : null,
+            joiningBonusAmount: editJoiningBonusAmount > 0 ? editJoiningBonusAmount : null,
+            joiningBonusFrequency: editJoiningBonusAmount > 0 ? editJoiningBonusFrequency : null,
           }
         : {}),
     });
@@ -947,6 +964,14 @@ export function EmployeeProfilePage() {
                     (existingMonthly ? existingMonthly * 12 : 0);
                   setEditCtc(existingMonthly);
                   setEditAnnualCtc(existingAnnual);
+                  setEditPliAmount(employee.performanceBonusAmount || 0);
+                  setEditPliFrequency(
+                    (employee.performanceBonusFrequency as BonusFrequency) || "YEARLY"
+                  );
+                  setEditJoiningBonusAmount(employee.joiningBonusAmount || 0);
+                  setEditJoiningBonusFrequency(
+                    (employee.joiningBonusFrequency as BonusFrequency) || "YEARLY"
+                  );
                   setEditAutoPresent(Boolean(employee.autoPresent));
                   const existingGross =
                     salary && (salary.basic > 0 || salary.hra > 0 || salary.specialAllowance > 0)
@@ -1229,11 +1254,62 @@ export function EmployeeProfilePage() {
                         </p>
                       </div>
                       <div className="flex justify-between text-xs pt-2 border-t border-[#DDE3EA]">
-                        <span className="text-[#697586]">Annual CTC:</span>
+                        <span className="text-[#697586]">Annual CTC (Fixed):</span>
                         <span className="font-semibold text-[#1B2430]">
                           {formatINR(salary?.annualCtc || employee.annualCtc)}
                         </span>
                       </div>
+                      {(employee.joiningBonusAmount ?? 0) > 0 && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-[#697586]">
+                            Joining Bonus ({employee.joiningBonusFrequency || "YEARLY"}):
+                          </span>
+                          <span className="font-semibold text-[#1B2430]">
+                            {formatINR(employee.joiningBonusAmount || 0)}
+                          </span>
+                        </div>
+                      )}
+                      {(employee.performanceBonusAmount ?? 0) > 0 && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-[#697586]">
+                            PLI ({employee.performanceBonusFrequency || "YEARLY"}):
+                          </span>
+                          <span className="font-semibold text-[#1B2430]">
+                            {formatINR(employee.performanceBonusAmount || 0)}
+                          </span>
+                        </div>
+                      )}
+                      {((employee.joiningBonusAmount ?? 0) > 0 ||
+                        (employee.performanceBonusAmount ?? 0) > 0) && (
+                        <div className="flex justify-between text-xs pt-1.5 border-t border-dashed border-[#DDE3EA]">
+                          <span className="text-[#697586] font-medium">Total CTC (incl. variable):</span>
+                          <span className="font-bold text-[#1B2430]">
+                            {formatINR(
+                              (salary?.annualCtc || employee.annualCtc || 0) +
+                                (employee.joiningBonusAmount
+                                  ? employee.joiningBonusAmount *
+                                    (employee.joiningBonusFrequency === "MONTHLY"
+                                      ? 12
+                                      : employee.joiningBonusFrequency === "QUARTERLY"
+                                        ? 4
+                                        : employee.joiningBonusFrequency === "HALF_YEARLY"
+                                          ? 2
+                                          : 1)
+                                  : 0) +
+                                (employee.performanceBonusAmount
+                                  ? employee.performanceBonusAmount *
+                                    (employee.performanceBonusFrequency === "MONTHLY"
+                                      ? 12
+                                      : employee.performanceBonusFrequency === "QUARTERLY"
+                                        ? 4
+                                        : employee.performanceBonusFrequency === "HALF_YEARLY"
+                                          ? 2
+                                          : 1)
+                                  : 0)
+                            )}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-xs">
                         <span className="text-[#697586]">Disbursement Bank:</span>
                         <span className="font-semibold text-[#1B2430]">{employee.bankName}</span>
@@ -1698,6 +1774,12 @@ export function EmployeeProfilePage() {
                         </span>
                       </div>
                       <div className="flex justify-between">
+                        <span className="text-[#697586]">Employee ESIC (0.75%):</span>
+                        <span className="font-semibold text-rose-600">
+                          {formatINR(salary?.esicEmployee ?? 0)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
                         <span className="text-[#697586]">Estimated Monthly TDS:</span>
                         <span className="font-semibold text-rose-600">
                           {formatINR(salary?.tdsMonthly ?? 0)}
@@ -1705,6 +1787,34 @@ export function EmployeeProfilePage() {
                       </div>
                     </div>
                   </div>
+                  {((employee.joiningBonusAmount ?? 0) > 0 ||
+                    (employee.performanceBonusAmount ?? 0) > 0) && (
+                    <div className="p-4 border border-[#DDE3EA] rounded-xl bg-white text-xs space-y-2">
+                      <h5 className="font-bold text-[#1B2430] uppercase tracking-wider text-[11px]">
+                        Variable Compensation
+                      </h5>
+                      {(employee.joiningBonusAmount ?? 0) > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">
+                            Joining Bonus ({employee.joiningBonusFrequency || "YEARLY"}):
+                          </span>
+                          <span className="font-semibold text-[#1B2430]">
+                            {formatINR(employee.joiningBonusAmount || 0)}
+                          </span>
+                        </div>
+                      )}
+                      {(employee.performanceBonusAmount ?? 0) > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">
+                            PLI ({employee.performanceBonusFrequency || "YEARLY"}):
+                          </span>
+                          <span className="font-semibold text-[#1B2430]">
+                            {formatINR(employee.performanceBonusAmount || 0)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </TabContent>
@@ -2318,10 +2428,23 @@ export function EmployeeProfilePage() {
           initialGross={
             editMonthlyGross || estimateMonthlyGrossFromAnnualCtc(editAnnualCtc)
           }
+          initialBonusAmount={editJoiningBonusAmount}
+          initialBonusFrequency={editJoiningBonusFrequency}
+          initialIncludeBonus={editJoiningBonusAmount > 0}
+          initialPliAmount={editPliAmount}
+          initialPliFrequency={editPliFrequency}
+          initialIncludePli={editPliAmount > 0}
           onApply={async (data) => {
+            const nextPliAmt = data.bonusAmount > 0 ? data.bonusAmount : 0;
+            const nextJoiningAmt =
+              (data.joiningBonusAmount ?? 0) > 0 ? data.joiningBonusAmount! : 0;
             setEditAnnualCtc(data.fixedAnnualCtc);
             setEditMonthlyGross(data.monthlyGross);
             setEditCtc(data.fixedMonthlyCtc);
+            setEditPliAmount(nextPliAmt);
+            setEditPliFrequency(data.bonusFrequency);
+            setEditJoiningBonusAmount(nextJoiningAmt);
+            setEditJoiningBonusFrequency(data.joiningBonusFrequency ?? "YEARLY");
             try {
               await apiRequest(`/payroll/salary-structures/${employee.id}`, {
                 method: "PUT",
@@ -2343,7 +2466,15 @@ export function EmployeeProfilePage() {
                   otherDeductions: 0,
                 }),
               });
-              toastSuccess("Salary structure & TDS saved to database!");
+              updateEmployee(employee.id, {
+                monthlyCtc: data.fixedMonthlyCtc,
+                annualCtc: data.fixedAnnualCtc,
+                performanceBonusAmount: nextPliAmt > 0 ? nextPliAmt : (null as any),
+                performanceBonusFrequency: nextPliAmt > 0 ? data.bonusFrequency : (null as any),
+                joiningBonusAmount: nextJoiningAmt > 0 ? nextJoiningAmt : (null as any),
+                joiningBonusFrequency:
+                  nextJoiningAmt > 0 ? data.joiningBonusFrequency ?? "YEARLY" : (null as any),
+              });
             } catch (err: any) {
               toastError(err?.message || "Failed to save salary structure.");
             }

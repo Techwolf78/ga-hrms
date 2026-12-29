@@ -55,6 +55,9 @@ export interface CtcCalculatorModalProps {
   initialBonusAmount?: number;
   initialBonusFrequency?: BonusFrequency;
   initialIncludeBonus?: boolean;
+  initialPliAmount?: number;
+  initialPliFrequency?: BonusFrequency;
+  initialIncludePli?: boolean;
   onApply?: (data: {
     monthlyGross: number;
     fixedMonthlyCtc: number;
@@ -156,6 +159,9 @@ export function CtcCalculatorModal({
   initialBonusAmount = 0,
   initialBonusFrequency = "YEARLY",
   initialIncludeBonus = false,
+  initialPliAmount = 0,
+  initialPliFrequency = "YEARLY",
+  initialIncludePli = false,
   onApply,
 }: CtcCalculatorModalProps) {
   const [monthlyGross, setMonthlyGross] = useState<number>(initialGross || 40000);
@@ -173,12 +179,24 @@ export function CtcCalculatorModal({
       setBonusAmount(initialBonusAmount || 0);
       setBonusFrequency(initialBonusFrequency || "YEARLY");
       setIncludeBonus(initialIncludeBonus || (Boolean(initialBonusAmount) && initialBonusAmount > 0));
+      setPliAmount(initialPliAmount || 0);
+      setPliFrequency(initialPliFrequency || "YEARLY");
+      setIncludePli(initialIncludePli || (Boolean(initialPliAmount) && initialPliAmount > 0));
       setIsPfChecked(true);
       setIsEsiChecked(gross / 2 <= 21000);
       setEsiManuallyToggled(false);
       setPtOverride(null);
     }
-  }, [isOpen, initialGross, initialBonusAmount, initialBonusFrequency, initialIncludeBonus]);
+  }, [
+    isOpen,
+    initialGross,
+    initialBonusAmount,
+    initialBonusFrequency,
+    initialIncludeBonus,
+    initialPliAmount,
+    initialPliFrequency,
+    initialIncludePli,
+  ]);
 
   // Handle Gross input change: clean non-digits and eliminate annoying leading zeros (e.g. 025000 -> 25000)
   const handleGrossChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -558,12 +576,16 @@ export function CtcCalculatorModal({
     const ptMonthly = ptComp ? (ptOverride !== null ? ptOverride : ptDefault) : 0;
     const ptAnnual = ptMonthly * 12;
 
-    // TDS Auto-calculation (New Tax Regime FY 2025-26)
+    // TDS: manual-only (defaults to ₹0; New Tax Regime shown as reference hint only)
     const tdsResult = calculateNewRegimeTds(totalGrossAnnual);
     const tdsComp = components.find((c) => c.id === "tds");
-    const tdsMonthly = tdsComp ? (tdsComp.value > 0 ? tdsComp.value : tdsResult.monthlyTds) : 0;
+    const tdsMonthly = tdsComp && tdsComp.value > 0 ? tdsComp.value : 0;
     const tdsAnnual = tdsMonthly * 12;
-    const effectiveTdsMonthly = customTdsMonthly !== null ? customTdsMonthly : tdsMonthly;
+    const effectiveTdsMonthly = tdsComp
+      ? customTdsMonthly !== null
+        ? customTdsMonthly
+        : tdsMonthly
+      : 0;
     const effectiveTdsAnnual = effectiveTdsMonthly * 12;
 
     // Custom other deductions
@@ -586,7 +608,11 @@ export function CtcCalculatorModal({
     const totalOtherDeductionsMonthly = calculatedOtherDeductions.reduce((acc, curr) => acc + curr.monthly, 0);
 
     const totalDeductionsMonthly =
-      employeePfMonthly + employeeEsiMonthly + ptMonthly + tdsMonthly + totalOtherDeductionsMonthly;
+      employeePfMonthly +
+      employeeEsiMonthly +
+      ptMonthly +
+      effectiveTdsMonthly +
+      totalOtherDeductionsMonthly;
     const totalDeductionsAnnual = totalDeductionsMonthly * 12;
 
     // 8. Net In-Hand (Take-Home Pay) = Gross - Deductions
@@ -658,7 +684,7 @@ export function CtcCalculatorModal({
         pfMonthly: calculations.employeePfMonthly,
         esiMonthly: calculations.employeeEsiMonthly,
         ptMonthly: calculations.ptMonthly,
-        tdsMonthly: customTdsMonthly ?? calculations.tdsMonthly,
+        tdsMonthly: calculations.tdsMonthly,
         netInHand: calculations.netInHandMonthly,
         bonusAmount: includePli ? pliAmount : 0,
         bonusFrequency: pliFrequency,
@@ -1469,20 +1495,20 @@ export function CtcCalculatorModal({
                             const raw = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
                             setCustomTdsMonthly(raw === "" ? null : Number(raw));
                           }}
-                          placeholder={String(calculations.tdsMonthly || 0)}
+                          placeholder="0"
                           className="w-24 pl-5 pr-2 py-0.5 text-[11px] font-semibold text-gray-900 bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-950 font-mono"
-                          title="Leave blank for Auto (u/s 87A), or enter custom monthly TDS"
+                          title="Enter custom monthly TDS (manual, defaults to ₹0)"
                         />
                       </div>
                     </td>
                     <td className="py-1.5 px-3 text-right font-bold text-gray-950 font-mono whitespace-nowrap text-xs border-b border-gray-100">
-                      {(customTdsMonthly ?? calculations.tdsMonthly) > 0
-                        ? `-${formatINR(customTdsMonthly ?? calculations.tdsMonthly)}`
+                      {calculations.tdsMonthly > 0
+                        ? `-${formatINR(calculations.tdsMonthly)}`
                         : "₹0"}
                     </td>
                     <td className="py-1.5 px-3 text-right font-medium text-gray-500 font-mono whitespace-nowrap text-xs border-b border-gray-100">
-                      {(customTdsMonthly ?? calculations.tdsMonthly) > 0
-                        ? `-${formatINR((customTdsMonthly ?? calculations.tdsMonthly) * 12)}`
+                      {calculations.tdsMonthly > 0
+                        ? `-${formatINR(calculations.tdsMonthly * 12)}`
                         : "₹0"}
                     </td>
                     <td className="py-1.5 px-2 text-center border-b border-gray-100">
