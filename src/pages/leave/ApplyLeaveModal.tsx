@@ -33,6 +33,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     leaveBalances,
     employees,
     holidays,
+    settings,
     applyLeave,
     leaveRequests,
     uploadDocument,
@@ -119,8 +120,9 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
   }, [selectedEmployee, fromDate]);
 
   // Working days calculation (excludes weekends and applicable published public holidays)
+  const workingLastSats = settings?.attendancePolicy?.workingLastSaturdays ?? [];
   const { requestedDays, excludedHolidays, isSandwich } = useMemo(() => {
-    const sandwich = checkSandwichLeave(fromDate);
+    const sandwich = checkSandwichLeave(fromDate, workingLastSats);
     if (duration !== "FULL_DAY") {
       return { requestedDays: 0.5, excludedHolidays: [], isSandwich: sandwich };
     }
@@ -129,13 +131,14 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       toDate,
       holidays,
       selectedEmployee,
+      workingLastSats,
     );
     return {
       requestedDays: workingDays,
       excludedHolidays: excluded,
       isSandwich: sandwich,
     };
-  }, [duration, fromDate, toDate, holidays, selectedEmployee]);
+  }, [duration, fromDate, toDate, holidays, selectedEmployee, workingLastSats]);
 
   const projectedBalance = availableQuota - requestedDays;
 

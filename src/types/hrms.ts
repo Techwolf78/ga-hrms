@@ -478,6 +478,7 @@ export interface LateArrivalEmailSettings {
 export interface AttendancePolicyConfig {
   lateMarkAllowedTill?: string;
   daySchedules?: Record<string, { enabled: boolean; startTime: string; endTime: string }>;
+  workingLastSaturdays?: string[];
   lateArrivalEmail?: LateArrivalEmailSettings;
 }
 

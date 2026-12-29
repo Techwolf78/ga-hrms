@@ -12,6 +12,11 @@ import { AttendanceRecord, Shift } from "../../../types/hrms";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { formatDate, formatTime, getLocalDateStr } from "../../../lib/utils";
+import {
+  formatShiftClock12,
+  getLastSaturdayOfMonthStr,
+  getWorkingLastSaturdays,
+} from "../../../lib/holidayUtils";
 import { AttendanceRegisterTable } from "./AttendanceRegisterTable";
 import { AttendanceSummaryStrip } from "./AttendanceSummaryStrip";
 import { AttendanceCalendarView } from "./AttendanceCalendarView";
@@ -34,6 +39,7 @@ export function EmployeeAttendanceView({
     attendance,
     employees,
     shifts,
+    settings,
     regularizations,
     punchAttendance,
     holidays,
@@ -269,20 +275,38 @@ export function EmployeeAttendanceView({
                 <span className="font-medium text-text-primary">{assignedShift?.name}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-surface-border/40">
-                <span className="text-text-secondary">Hours:</span>
-                <span className="font-mono tabular-nums text-text-primary">{assignedShift?.startTime} – {assignedShift?.endTime}</span>
+                <span className="text-text-secondary">Mon &amp; Fri:</span>
+                <span className="font-mono tabular-nums text-text-primary">
+                  {formatShiftClock12(assignedShift?.daySchedules?.MON?.startTime || "10:00")} – {formatShiftClock12(assignedShift?.daySchedules?.FRI?.endTime || "19:30")}
+                </span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-surface-border/40">
+                <span className="text-text-secondary">Tue – Thu:</span>
+                <span className="font-mono tabular-nums text-text-primary">
+                  {formatShiftClock12(assignedShift?.daySchedules?.TUE?.startTime || "10:00")} – {formatShiftClock12(assignedShift?.daySchedules?.TUE?.endTime || "19:00")}
+                </span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-surface-border/40">
+                <span className="text-text-secondary">Saturday:</span>
+                <span className="font-mono tabular-nums text-text-primary">
+                  {formatShiftClock12(assignedShift?.daySchedules?.SAT?.startTime || "10:00")} – {formatShiftClock12(assignedShift?.daySchedules?.SAT?.endTime || "18:00")}
+                </span>
               </div>
               <div className="flex justify-between py-1 border-b border-surface-border/40">
                 <span className="text-text-secondary">Grace Period:</span>
                 <span className="text-text-primary">{assignedShift?.graceMinutes} minutes</span>
               </div>
-              <div className="flex justify-between py-1 border-b border-surface-border/40">
-                <span className="text-text-secondary">Working Days:</span>
-                <span className="text-text-primary">{assignedShift?.workDays.join(", ")}</span>
-              </div>
               <div className="flex justify-between py-1">
                 <span className="text-text-secondary">Weekly Offs:</span>
-                <span className="text-text-primary font-medium">Saturday & Sunday</span>
+                <span className="text-text-primary font-medium">
+                  {(() => {
+                    const workingSats = getWorkingLastSaturdays(settings);
+                    const curLastSat = getLastSaturdayOfMonthStr(liveTime.getFullYear(), liveTime.getMonth());
+                    return curLastSat && workingSats.includes(curLastSat)
+                      ? `Sunday (Last Sat ${formatDate(curLastSat)}: Working)`
+                      : "Every Sunday & Last Saturday";
+                  })()}
+                </span>
               </div>
             </div>
           </div>

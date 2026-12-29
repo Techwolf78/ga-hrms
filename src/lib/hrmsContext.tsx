@@ -432,12 +432,19 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const syncAttendanceData = useCallback(async (isCancelled?: () => boolean) => {
     if (!getAuthToken()) return;
     try {
-      const attData = await apiRequest<{
-        shifts: Shift[];
-        attendanceRecords: AttendanceRecord[];
-        regularizations: AttendanceRegularization[];
-      }>("/attendance/bootstrap");
+      const [attData, orgData] = await Promise.all([
+        apiRequest<{
+          shifts: Shift[];
+          attendanceRecords: AttendanceRecord[];
+          regularizations: AttendanceRegularization[];
+        }>("/attendance/bootstrap"),
+        apiRequest<{ settings?: CompanySettings | null }>("/organization/bootstrap").catch(() => null),
+      ]);
       if (isCancelled?.()) return;
+      if (orgData?.settings) {
+        setSettings(orgData.settings);
+        storage.set(STORAGE_KEYS.SETTINGS, orgData.settings);
+      }
       const geoEntries = storage.get<StoredGeoSelfiePunch[]>(STORAGE_KEYS.GEO_SELFIE_PUNCHES, []);
       const rawMerged = geoEntries.length > 0
         ? mergeGeoSelfieEntries(attData.attendanceRecords || [], storage.get<Employee[]>(STORAGE_KEYS.EMPLOYEES, []), attData.shifts || [], geoEntries)
@@ -2042,7 +2049,14 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           body: JSON.stringify(updates),
         });
         setSettings((prev) => {
-          const updated = { ...prev, ...updates };
+          const mergedPolicy = updates.attendancePolicy
+            ? { ...(prev.attendancePolicy ?? {}), ...updates.attendancePolicy }
+            : prev.attendancePolicy;
+          const updated = {
+            ...prev,
+            ...updates,
+            ...(mergedPolicy ? { attendancePolicy: mergedPolicy } : {}),
+          };
           storage.set(STORAGE_KEYS.SETTINGS, updated);
           return updated;
         });
