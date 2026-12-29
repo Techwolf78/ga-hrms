@@ -372,15 +372,19 @@ export function AttendanceCalendarView({
                   const dbCode = (cell.record as any)?.correctionCode as string | undefined;
                   if (dbCode) {
                     statusLabel =
-                      dbCode === "LWP"
-                        ? "LWP|LWP"
-                        : dbCode === "CL"
-                          ? "CL|CL"
-                          : dbCode === "SL"
-                            ? "SL|SL"
-                            : dbCode === "EL"
-                              ? "EL|EL"
-                              : dbCode;
+                      dbCode === "P"
+                        ? "P|P"
+                        : dbCode === "A"
+                          ? "A|A"
+                          : dbCode === "LWP"
+                            ? "LWP|LWP"
+                            : dbCode === "CL"
+                              ? "CL|CL"
+                              : dbCode === "SL"
+                                ? "SL|SL"
+                                : dbCode === "EL"
+                                  ? "EL|EL"
+                                  : dbCode;
                     return true;
                   }
                   try {
