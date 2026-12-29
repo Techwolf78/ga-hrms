@@ -8,6 +8,7 @@ import { apiRequest, getAuthToken } from "../../lib/apiClient";
 import {
   calculateWorkingDays,
   checkSandwichLeave,
+  isHolidayApplicableToEmployee,
 } from "../../lib/holidayUtils";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
@@ -141,17 +142,25 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
   const isOhType = selectedPolicy?.code?.toUpperCase() === "OH";
   const matchingOptionalHoliday = useMemo(
     () =>
-      isOhType && (duration !== "FULL_DAY" || fromDate === toDate)
+      isOhType && duration === "FULL_DAY" && fromDate === toDate
         ? holidays.find(
             (h) =>
               h.date === fromDate &&
               h.isOptional &&
-              (h.status ?? "PUBLISHED") === "PUBLISHED"
+              (h.status ?? "PUBLISHED") === "PUBLISHED" &&
+              (!selectedEmployee || isHolidayApplicableToEmployee(h, selectedEmployee))
           )
         : null,
-    [isOhType, duration, fromDate, toDate, holidays]
+    [isOhType, duration, fromDate, toDate, holidays, selectedEmployee]
   );
   const isInvalidOhDate = isOhType && !matchingOptionalHoliday;
+
+  useEffect(() => {
+    if (isOhType) {
+      if (duration !== "FULL_DAY") setDuration("FULL_DAY");
+      if (toDate !== fromDate) setToDate(fromDate);
+    }
+  }, [isOhType, duration, fromDate, toDate]);
 
   const dateAvailability = useMemo(() => {
     const effectiveTo = duration === "FULL_DAY" ? toDate : fromDate;
@@ -233,6 +242,21 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     ).length;
   }, [leaveRequests, employeeId, selectedPolicy, selectedPolicyCode, targetYearPrefix]);
 
+  const maxOhAllowed = selectedPolicy?.annualQuota && selectedPolicy.annualQuota > 0 ? selectedPolicy.annualQuota : 2;
+  const ohUsedThisYear = useMemo(() => {
+    if (!isOhType || !selectedPolicy) return 0;
+    return leaveRequests
+      .filter(
+        (l) =>
+          l.employeeId === employeeId &&
+          l.leaveTypeId === selectedPolicy.id &&
+          l.status !== "REJECTED" &&
+          l.fromDate.startsWith(targetYearPrefix),
+      )
+      .reduce((sum, l) => sum + (l.days || 1), 0);
+  }, [isOhType, selectedPolicy, leaveRequests, employeeId, targetYearPrefix]);
+
+  const isOhLimitReached = isOhType && ohUsedThisYear + requestedDays > maxOhAllowed;
   const isProbationBlocked =
     isInProbation && selectedPolicyCode !== "LWP" && selectedPolicyCode !== "LOP" && selectedPolicyCode !== "TOUR";
   const isClLimitExceeded = selectedPolicyCode === "CL" && requestedDays > 2;
@@ -365,6 +389,13 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
       return;
     }
 
+    if (isOhLimitReached) {
+      setErrorMessage(
+        `Optional Holiday limit reached (${ohUsedThisYear}/${maxOhAllowed} used in ${targetYearPrefix}). Max ${maxOhAllowed} optional holidays allowed per employee per year.`
+      );
+      return;
+    }
+
     if (isZeroWorkingDays) {
       setErrorMessage("Selected dates fall only on weekends or public holidays (0 working days).");
       return;
@@ -478,7 +509,17 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         <form onSubmit={handleSubmit} className="space-y-4">
           {isInvalidOhDate && (
             <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
-              Optional Holiday (OH) can only be applied on a single published Optional Holiday date. Check the Holiday Calendar for available dates.
+              Optional Holiday (OH) can only be applied on a single published Optional Holiday date applicable to your location. Check the Holiday Calendar for available dates.
+            </div>
+          )}
+          {isOhLimitReached && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Optional Holiday Limit Reached:</strong> Each employee can avail a maximum of{" "}
+                {maxOhAllowed} Optional Holidays per calendar year ({ohUsedThisYear}/{maxOhAllowed} already
+                used or requested in {targetYearPrefix}).
+              </span>
             </div>
           )}
           {excludedHolidays.length > 0 && (
@@ -661,7 +702,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                     .reduce((sum, l) => sum + (l.days || 0), 0);
                   const bal = (leaveBalances ?? []).find(
                     (b: any) =>
-                      b.employeeId === user?.employeeId &&
+                      (!b.employeeId || b.employeeId === employeeId) &&
                       b.leaveTypeId === type.id,
                   ) as any;
                   const accEl = bal?.accumulated ?? 0;
@@ -744,11 +785,11 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               </button>
               <button
                 type="button"
-                disabled={!dateAvailability.canApplyFirstHalf}
+                disabled={!dateAvailability.canApplyFirstHalf || isOhType}
                 onClick={() => handleDurationChange("FIRST_HALF")}
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
-                  !dateAvailability.canApplyFirstHalf
+                  !dateAvailability.canApplyFirstHalf || isOhType
                     ? "opacity-40 cursor-not-allowed text-[#697586]"
                     : duration === "FIRST_HALF"
                       ? "bg-white text-[#111312] shadow-xs font-bold"
@@ -759,11 +800,11 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               </button>
               <button
                 type="button"
-                disabled={!dateAvailability.canApplySecondHalf}
+                disabled={!dateAvailability.canApplySecondHalf || isOhType}
                 onClick={() => handleDurationChange("SECOND_HALF")}
                 className={cn(
                   "py-1.5 rounded-lg transition-all text-center",
-                  !dateAvailability.canApplySecondHalf
+                  !dateAvailability.canApplySecondHalf || isOhType
                     ? "opacity-40 cursor-not-allowed text-[#697586]"
                     : duration === "SECOND_HALF"
                       ? "bg-white text-[#111312] shadow-xs font-bold"
@@ -800,13 +841,13 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
               </label>
               <input
                 type="date"
-                value={duration === "FULL_DAY" ? toDate : fromDate}
+                value={duration === "FULL_DAY" && !isOhType ? toDate : fromDate}
                 onChange={(e) => handleToDateChange(e.target.value)}
-                disabled={duration !== "FULL_DAY"}
+                disabled={duration !== "FULL_DAY" || isOhType}
                 required
                 className={cn(
                   "w-full h-9 px-3 text-xs border rounded-xl focus:outline-none transition-all",
-                  duration !== "FULL_DAY"
+                  duration !== "FULL_DAY" || isOhType
                     ? "bg-[#F7F9FB] border-[#DDE3EA] text-[#697586] cursor-not-allowed"
                     : "bg-white border-[#DDE3EA] text-[#1B2430] focus:border-[#111312]",
                 )}
@@ -949,7 +990,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 isElMaxDaysExceeded ||
                 isInsufficientBalance ||
                 isSlMedicalCertMissing ||
-                isInvalidOhDate
+                isInvalidOhDate ||
+                isOhLimitReached
               }
               className="text-xs bg-[#A3E635] hover:bg-[#BEF264] text-[#111312] rounded-xl shadow-xs"
             >
