@@ -89,6 +89,7 @@ function normalizeDbCodeToUi(raw?: string | null): UiCode | null {
   if (u === "P|A" || u === "HD") return "HD";
   if (u === "WO|WO" || u === "WO") return "WO";
   if (u === "H|H" || u === "H") return "H";
+  if (u === "-") return "-";
   if (u in CODE_COLORS) return u as UiCode;
   return null;
 }
@@ -328,7 +329,8 @@ export function AttendanceCorrectionPage() {
       if (isWeeklyOff(emp, dateStr)) return "WO";
       return emp.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10) ? "-" : "P";
     }
-    if (explicit && explicit !== "-") return explicit;
+    if (explicit === "-") return "-";
+    if (explicit) return explicit;
     if (emp?.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10)) return "-";
     if (isWeeklyOff(emp, dateStr)) return "WO";
     return dateStr <= getTodayIstStr() ? "A" : "-";
@@ -546,10 +548,13 @@ export function AttendanceCorrectionPage() {
                 let absentCount = 0;
                 for (const d of dayNumbers) {
                   const dateStr = `${selectedMonth}-${String(d).padStart(2, "0")}`;
+                  const isPreJoining = Boolean(
+                    emp?.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10)
+                  );
                   const isSunday =
                     Boolean(yearNum && monthNum) &&
                     new Date(yearNum, monthNum - 1, d).getDay() === 0;
-                  const c = isSunday ? "WO" : getCellCode(emp, dateStr);
+                  const c = isPreJoining ? "-" : isSunday ? "WO" : getCellCode(emp, dateStr);
                   const counts = evaluateCodeCounts(c);
                   presentCount += counts.present;
                   absentCount += counts.absent;
@@ -615,10 +620,13 @@ export function AttendanceCorrectionPage() {
                     </td>
                     {dayNumbers.map((d) => {
                       const dateStr = `${selectedMonth}-${String(d).padStart(2, "0")}`;
+                      const isPreJoining = Boolean(
+                        emp?.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10)
+                      );
                       const isSunday =
                         Boolean(yearNum && monthNum) &&
                         new Date(yearNum, monthNum - 1, d).getDay() === 0;
-                      const code = isSunday ? "WO" : getCellCode(emp, dateStr);
+                      const code = isPreJoining ? "-" : isSunday ? "WO" : getCellCode(emp, dateStr);
                       const key = `${emp.id}_${dateStr}`;
 
                       return (
@@ -627,7 +635,7 @@ export function AttendanceCorrectionPage() {
                             <span className="text-[9px] font-medium text-gray-400">
                               {String(d).padStart(2, "0")} {monthShort}
                             </span>
-                            {isSunday ? (
+                            {isSunday && !isPreJoining ? (
                               <span
                                 className={`inline-flex items-center justify-center w-12 text-[11px] font-semibold rounded-md border px-1 py-1 ${CODE_COLORS.WO}`}
                               >

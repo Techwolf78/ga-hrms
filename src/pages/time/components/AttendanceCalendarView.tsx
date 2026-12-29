@@ -403,7 +403,7 @@ export function AttendanceCalendarView({
               } else if (
                 (() => {
                   const dbCode = (cell.record as any)?.correctionCode as string | undefined;
-                  if (dbCode) {
+                  if (dbCode && dbCode !== "-") {
                     statusLabel =
                       dbCode === "P"
                         ? "P|P"
