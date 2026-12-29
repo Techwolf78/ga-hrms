@@ -257,6 +257,31 @@ export function AttendanceCorrectionPage() {
 
   const handleStatusChange = async (employeeId: string, dateStr: string, nextCode: UiCode) => {
     if (nextCode === "-") return;
+
+    const upper = nextCode.toUpperCase();
+    let leaveCheck: { code: "CL" | "SL" | "EL"; days: number } | null = null;
+    for (const lt of ["CL", "SL", "EL"] as const) {
+      if (upper === lt || upper === `${lt}|${lt}`) { leaveCheck = { code: lt, days: 1 }; break; }
+      if (upper.startsWith(`${lt}|`) || upper.endsWith(`|${lt}`)) { leaveCheck = { code: lt, days: 0.5 }; break; }
+    }
+    if (leaveCheck) {
+      try {
+        const res = await apiRequest<{ data: Array<{ leaveType?: { code?: string }; total?: number; used?: number }> }>(
+          `/leaves/balances?employeeId=${encodeURIComponent(employeeId)}`
+        );
+        const bal = (res.data ?? []).find((b) => b.leaveType?.code?.toUpperCase() === leaveCheck!.code);
+        const avail = bal ? Math.max(0, (bal.total ?? 0) - (bal.used ?? 0)) : 0;
+        if (avail < leaveCheck.days) {
+          const ok = window.confirm(
+            `Is employee ke account me sufficient ${leaveCheck.code} leave balance nahi hai (Available: ${avail}, Required: ${leaveCheck.days}).\n\nKya aap fir bhi ye leave apply karna chahte hain?`
+          );
+          if (!ok) return;
+        }
+      } catch {
+        // Proceed if balance check fails
+      }
+    }
+
     const key = `${employeeId}_${dateStr}`;
     const backendStatus = CODE_TO_BACKEND[nextCode];
 
