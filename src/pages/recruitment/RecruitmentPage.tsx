@@ -43,9 +43,9 @@ const STAGES: { key: CandidateStage; label: string; color: string }[] = [
 ];
 
 export function RecruitmentPage() {
-  const { jobs, candidates, departments, employees, addJob, updateJobStatus, addCandidate, updateCandidateStage } = useHrms();
+  const { company, jobs, candidates, departments, employees, addJob, updateJobStatus, addCandidate, updateCandidateStage } = useHrms();
   const { user } = useAuth();
-  const { success: toastSuccess } = useToast();
+  const { error: toastError } = useToast();
 
   const role = user?.role || "EMPLOYEE";
   const isAdmin = role === "SUPER_ADMIN" || role === "HR_ADMIN";
@@ -80,7 +80,7 @@ export function RecruitmentPage() {
   const [newJobDeptId, setNewJobDeptId] = useState(
     isManager && currentEmployee?.departmentId ? currentEmployee.departmentId : departments[0]?.id || ""
   );
-  const [newJobLocation, setNewJobLocation] = useState("Pune (Hybrid)");
+  const [newJobLocation, setNewJobLocation] = useState("");
   const [newJobType, setNewJobType] = useState<JobType>("FULL_TIME");
   const [newJobExperience, setNewJobExperience] = useState("3 - 6 Years");
   const [newJobSalary, setNewJobSalary] = useState("₹15,00,000 - ₹22,00,000");
@@ -102,32 +102,46 @@ export function RecruitmentPage() {
   const [evalNotes, setEvalNotes] = useState("");
   const [evalRating, setEvalRating] = useState(4.5);
 
+  const deptNameById = new Map(departments.map((d) => [d.id, d.name]));
+  const jobTitleById = new Map(jobs.map((j) => [j.id, j.title]));
+
   // Filtered jobs
-  const filteredJobs = jobs.filter((j) => {
-    const matchesQuery =
-      j.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      j.departmentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      j.location.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesDept = selectedDeptFilter === "ALL" || j.departmentId === selectedDeptFilter;
-    return matchesQuery && matchesDept;
-  });
+  const filteredJobs = jobs
+    .map((j) => ({
+      ...j,
+      departmentName: j.departmentName || deptNameById.get(j.departmentId) || "",
+    }))
+    .filter((j) => {
+      const q = searchQuery.toLowerCase();
+      const matchesQuery =
+        (j.title || "").toLowerCase().includes(q) ||
+        j.departmentName.toLowerCase().includes(q) ||
+        (j.location || "").toLowerCase().includes(q);
+      const matchesDept = selectedDeptFilter === "ALL" || j.departmentId === selectedDeptFilter;
+      return matchesQuery && matchesDept;
+    });
 
   // Scoped candidate pipeline
-  const filteredCandidates = candidates.filter((c) => {
-    const targetJob = jobs.find((j) => j.id === c.jobId);
-    if (selectedDeptFilter !== "ALL" && targetJob?.departmentId !== selectedDeptFilter) {
-      return false;
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        c.fullName.toLowerCase().includes(q) ||
-        c.jobTitle.toLowerCase().includes(q) ||
-        (c.currentCompany || "").toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const filteredCandidates = candidates
+    .map((c) => ({
+      ...c,
+      jobTitle: c.jobTitle || jobTitleById.get(c.jobId) || "",
+    }))
+    .filter((c) => {
+      const targetJob = jobs.find((j) => j.id === c.jobId);
+      if (selectedDeptFilter !== "ALL" && targetJob?.departmentId !== selectedDeptFilter) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          (c.fullName || "").toLowerCase().includes(q) ||
+          c.jobTitle.toLowerCase().includes(q) ||
+          (c.currentCompany || "").toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
 
   // Metrics
   const activeJobsCount = jobs.filter((j) => j.status === "OPEN").length;
@@ -135,58 +149,58 @@ export function RecruitmentPage() {
   const offersCount = filteredCandidates.filter((c) => c.stage === "OFFER").length;
   const hiredCount = filteredCandidates.filter((c) => c.stage === "HIRED").length;
 
-  const handleCreateJob = (e: React.FormEvent) => {
+  const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newJobTitle.trim()) return;
-    const dept = departments.find((d) => d.id === newJobDeptId);
-    addJob({
+    const targetDeptId = newJobDeptId || departments[0]?.id || "";
+    if (!newJobTitle.trim() || !targetDeptId) {
+      toastError("Job title and department are required.");
+      return;
+    }
+    const dept = departments.find((d) => d.id === targetDeptId);
+    const created = await addJob({
       title: newJobTitle.trim(),
-      departmentId: newJobDeptId,
-      departmentName: dept?.name || "General",
-      location: newJobLocation,
+      departmentId: targetDeptId,
+      departmentName: dept?.name || "",
+      location: newJobLocation.trim(),
       type: newJobType,
       experience: newJobExperience,
       salaryRange: newJobSalary,
       openingsCount: Number(newJobOpenings) || 1,
       status: "OPEN",
-      description: newJobDescription || "Exciting role at GA-HRMS.",
-      requirements: ["Strong domain expertise", "Good communication skills"],
+      description: newJobDescription.trim() || `Role at ${company?.name || "our organization"}.`,
+      requirements: [],
     });
-    toastSuccess(
-      isManager
-        ? `Requisition for "${newJobTitle}" submitted for HR approval.`
-        : `Requisition "${newJobTitle}" published to career portal.`
-    );
+    if (!created) return;
     setIsPostJobModalOpen(false);
     setNewJobTitle("");
     setNewJobDescription("");
   };
 
-  const handleCreateCandidate = (e: React.FormEvent) => {
+  const handleCreateCandidate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCandName.trim()) return;
-    const targetJob = jobs.find((j) => j.id === newCandJobId);
-    addCandidate({
-      jobId: newCandJobId,
-      jobTitle: targetJob?.title || "Role",
+    const targetJobId = newCandJobId || jobs[0]?.id || "";
+    if (!newCandName.trim() || !newCandEmail.trim() || !targetJobId) {
+      toastError("Candidate name, email, and job requisition are required.");
+      return;
+    }
+    const targetJob = jobs.find((j) => j.id === targetJobId);
+    const created = await addCandidate({
+      jobId: targetJobId,
+      jobTitle: targetJob?.title || "",
       fullName: newCandName.trim(),
-      email: newCandEmail.trim() || `${newCandName.toLowerCase().replace(/\s+/g, ".")}@example.com`,
-      phone: newCandPhone.trim() || "+91 98000 00000",
-      currentCompany: newCandCompany || "Previous Org",
-      currentDesignation: newCandDesignation || "Engineer",
-      experienceYears: Number(newCandExp) || 3,
-      expectedCtc: Number(newCandCtc) || 1500000,
+      email: newCandEmail.trim(),
+      phone: newCandPhone.trim(),
+      currentCompany: newCandCompany.trim(),
+      currentDesignation: newCandDesignation.trim(),
+      experienceYears: Number(newCandExp) || 0,
+      expectedCtc: Number(newCandCtc) || 0,
       stage: "SOURCED",
-      rating: 4.5,
-      notes: isEmployee
-        ? `Employee Referral by ${currentEmployee.firstName} ${currentEmployee.lastName} (${currentEmployee.employeeCode}). ${newCandNotes}`
-        : newCandNotes || "Screening profile review.",
+      rating: 0,
+      notes: isEmployee && currentEmployee
+        ? `Employee Referral by ${currentEmployee.firstName} ${currentEmployee.lastName} (${currentEmployee.employeeCode}). ${newCandNotes}`.trim()
+        : newCandNotes.trim(),
     });
-    toastSuccess(
-      isEmployee
-        ? `Referral for ${newCandName} submitted! You are eligible for the ₹50,000 referral bonus.`
-        : `Candidate ${newCandName} added to talent pipeline.`
-    );
+    if (!created) return;
     setIsAddCandidateModalOpen(false);
     setNewCandName("");
     setNewCandEmail("");
@@ -889,10 +903,11 @@ export function RecruitmentPage() {
                 {STAGES.map((s) => (
                   <button
                     key={s.key}
-                    onClick={() => {
-                      updateCandidateStage(selectedCandidate.id, s.key);
-                      setSelectedCandidate({ ...selectedCandidate, stage: s.key });
-                      toastSuccess(`Advanced ${selectedCandidate.fullName} to "${s.label}".`);
+                    onClick={async () => {
+                      const ok = await updateCandidateStage(selectedCandidate.id, s.key);
+                      if (ok) {
+                        setSelectedCandidate({ ...selectedCandidate, stage: s.key });
+                      }
                     }}
                     className={`py-1.5 px-1 rounded-lg text-[11px] font-bold border transition-all ${
                       selectedCandidate.stage === s.key

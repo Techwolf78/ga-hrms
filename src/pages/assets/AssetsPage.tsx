@@ -28,6 +28,7 @@ import {
   LifeBuoy,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { apiRequest } from "../../lib/apiClient";
 import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
@@ -51,10 +52,10 @@ const CATEGORIES: { key: AssetCategory | "ALL"; label: string; icon: any }[] = [
 ];
 
 export function AssetsPage() {
-  const { assets, employees: allEmployees, branches, addAsset, allocateAsset, returnAsset } = useHrms();
+  const { company, assets, employees: allEmployees, branches, addAsset, allocateAsset, returnAsset } = useHrms();
   const employees = useMemo(() => filterVisibleEmployees(allEmployees), [allEmployees]);
   const { user } = useAuth();
-  const { success: toastSuccess, info: toastInfo } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
 
   const role = user?.role || "EMPLOYEE";
   const isSuperAdmin = role === "SUPER_ADMIN";
@@ -85,15 +86,21 @@ export function AssetsPage() {
 
   // Scoped Personal Assets for Employee / Manager
   const myAssets = useMemo(() => {
-    const targetId = currentEmployee?.id || user?.employeeId || "EMP-1004";
-    const targetCode = currentEmployee?.employeeCode || "EMP-1004";
+    const targetId = currentEmployee?.id || user?.employeeId;
+    const targetCode = currentEmployee?.employeeCode;
+    if (!targetId && !targetCode) return [];
     return assets.filter(
       (a) =>
-        a.assignedToEmployeeId === targetId ||
-        a.assignedToEmployeeId === targetCode ||
-        a.assignedToEmployeeId === user?.employeeId
+        (targetId && a.assignedToEmployeeId === targetId) ||
+        (targetCode && a.assignedToEmployeeId === targetCode) ||
+        (user?.employeeId && a.assignedToEmployeeId === user.employeeId)
     );
   }, [assets, currentEmployee, user?.employeeId]);
+
+  const currentBranch = useMemo(() => {
+    if (!currentEmployee?.branchId) return branches[0] || null;
+    return branches.find((b) => b.id === currentEmployee.branchId) || branches[0] || null;
+  }, [branches, currentEmployee?.branchId]);
 
   // Scoped Team Assets for Manager
   const teamAssets = useMemo(() => {
@@ -124,12 +131,14 @@ export function AssetsPage() {
   const [issueType, setIssueType] = useState("HARDWARE_FAULT");
   const [issueDescription, setIssueDescription] = useState("");
   const [issuePriority, setIssuePriority] = useState("STANDARD");
+  const [isSubmittingIssue, setIsSubmittingIssue] = useState(false);
 
   // Team Hardware Request Modal State (for Manager)
   const [isTeamReqModalOpen, setIsTeamReqModalOpen] = useState(false);
   const [teamReqEmpId, setTeamReqEmpId] = useState(directReports[0]?.id || "");
   const [teamReqCategory, setTeamReqCategory] = useState("LAPTOP");
   const [teamReqNotes, setTeamReqNotes] = useState("");
+  const [isSubmittingReq, setIsSubmittingReq] = useState(false);
 
   // New Asset Form State (Admin)
   const [newTag, setNewTag] = useState(`AST-LT-${100 + assets.length + 1}`);
@@ -156,11 +165,11 @@ export function AssetsPage() {
   const availableOptions = assets.filter((a) => a.status === "AVAILABLE");
 
   // Handlers
-  const handleRegisterAsset = (e: React.FormEvent) => {
+  const handleRegisterAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newSerial.trim()) return;
 
-    addAsset({
+    const created = await addAsset({
       assetTag: newTag.trim() || `AST-${Date.now().toString().slice(-4)}`,
       name: newName.trim(),
       category: newCategory,
@@ -168,20 +177,19 @@ export function AssetsPage() {
       serialNumber: newSerial.trim(),
       purchaseDate: newPurchaseDate,
       warrantyExpiry: newWarranty,
-      purchaseCost: Number(newCost) || 50000,
+      purchaseCost: Number(newCost) || 0,
       status: "AVAILABLE",
       condition: newCondition,
-      department: "IT Stock Room",
     });
+    if (!created) return;
 
-    toastSuccess(`Asset ${newTag} successfully added to inventory.`);
     setIsAddAssetModalOpen(false);
     setNewName("");
     setNewModel("");
     setNewSerial("");
   };
 
-  const handleAllocateSubmit = (e: React.FormEvent) => {
+  const handleAllocateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const assetId = targetAssetForAllocation ? targetAssetForAllocation.id : selectedAssetId;
     if (!assetId || !selectedEmpId) return;
@@ -189,8 +197,8 @@ export function AssetsPage() {
     const emp = employees.find((e) => e.id === selectedEmpId || e.employeeCode === selectedEmpId);
     if (!emp) return;
 
-    allocateAsset(assetId, emp.id, `${emp.firstName} ${emp.lastName}`);
-    toastSuccess(`Asset allocated to ${emp.firstName} ${emp.lastName}.`);
+    const ok = await allocateAsset(assetId, emp.id, `${emp.firstName} ${emp.lastName}`);
+    if (!ok) return;
     setIsAllocateModalOpen(false);
     setTargetAssetForAllocation(null);
   };
@@ -201,26 +209,64 @@ export function AssetsPage() {
     setIsAllocateModalOpen(true);
   };
 
-  const handleReportIssueSubmit = (e: React.FormEvent) => {
+  const handleReportIssueSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const randomTicketId = `AST-TKT-${Math.floor(1000 + Math.random() * 9000)}`;
-    toastSuccess(
-      `Service Ticket #${randomTicketId} logged. IT Support Hinjawadi Pune will contact within 4 business hours.`
-    );
-    setIsIssueModalOpen(false);
-    setIssueDescription("");
-    setSelectedAssetForIssue("");
+    if (!issueDescription.trim()) return;
+    const targetAsset = assets.find((a) => a.id === selectedAssetForIssue);
+    setIsSubmittingIssue(true);
+    try {
+      const created = await apiRequest<{ ticketNumber: string }>("/tickets", {
+        method: "POST",
+        body: JSON.stringify({
+          category: "IT & Hardware",
+          subCategory: issueType,
+          title: targetAsset
+            ? `Hardware Issue: ${targetAsset.assetTag} (${targetAsset.name})`
+            : `Hardware Issue: ${issueType}`,
+          description: targetAsset
+            ? `Asset: ${targetAsset.assetTag} — ${targetAsset.name} (S/N: ${targetAsset.serialNumber})\n\n${issueDescription.trim()}`
+            : issueDescription.trim(),
+          location: currentBranch?.name || undefined,
+          priority: issuePriority === "URGENT" ? "URGENT" : "MEDIUM",
+        }),
+      });
+      toastSuccess(`Service ticket ${created.ticketNumber} submitted to Helpdesk.`);
+      setIsIssueModalOpen(false);
+      setIssueDescription("");
+      setSelectedAssetForIssue("");
+    } catch (err: any) {
+      toastError(err?.message || "Failed to submit hardware service ticket.");
+    } finally {
+      setIsSubmittingIssue(false);
+    }
   };
 
-  const handleTeamReqSubmit = (e: React.FormEvent) => {
+  const handleTeamReqSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const reqEmp = employees.find((e) => e.id === teamReqEmpId || e.employeeCode === teamReqEmpId);
-    const randomReqId = `EQ-REQ-${Math.floor(1000 + Math.random() * 9000)}`;
-    toastSuccess(
-      `Requisition #${randomReqId} for ${reqEmp ? `${reqEmp.firstName} ${reqEmp.lastName}` : "Team Member"} sent to IT Procurement.`
-    );
-    setIsTeamReqModalOpen(false);
-    setTeamReqNotes("");
+    if (!teamReqNotes.trim()) return;
+    const reqEmp = employees.find((emp) => emp.id === teamReqEmpId || emp.employeeCode === teamReqEmpId);
+    const empLabel = reqEmp ? `${reqEmp.firstName} ${reqEmp.lastName} (${reqEmp.employeeCode})` : "Team Member";
+    setIsSubmittingReq(true);
+    try {
+      const created = await apiRequest<{ ticketNumber: string }>("/tickets", {
+        method: "POST",
+        body: JSON.stringify({
+          category: "Equipment Requisition",
+          subCategory: teamReqCategory,
+          title: `Equipment Requisition (${teamReqCategory}) for ${empLabel}`,
+          description: `Requested For: ${empLabel}\nEquipment: ${teamReqCategory}\n\nJustification:\n${teamReqNotes.trim()}`,
+          location: currentBranch?.name || undefined,
+          priority: "MEDIUM",
+        }),
+      });
+      toastSuccess(`Requisition ticket ${created.ticketNumber} submitted to Helpdesk.`);
+      setIsTeamReqModalOpen(false);
+      setTeamReqNotes("");
+    } catch (err: any) {
+      toastError(err?.message || "Failed to submit equipment requisition.");
+    } finally {
+      setIsSubmittingReq(false);
+    }
   };
 
   // Filtered Assets for Admin
@@ -411,8 +457,8 @@ export function AssetsPage() {
                 <LifeBuoy className="w-4 h-4 text-[#4B5D6B]" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-sm font-bold text-[#1B2430]">Pune Campus Hub</span>
-                <span className="text-xs text-[#697586]">4h response</span>
+                <span className="text-sm font-bold text-[#1B2430]">{currentBranch?.name || "IT Service Desk"}</span>
+                <span className="text-xs text-[#697586]">via Helpdesk</span>
               </div>
             </div>
           </div>
@@ -539,7 +585,7 @@ export function AssetsPage() {
                   Company Hardware Asset Care &amp; Security Policy
                 </p>
                 <p className="text-[11px] text-[#697586]">
-                  All devices are protected with endpoint encryption. In case of loss or theft, notify security immediately at support@ga-hrms.io.
+                  All devices are protected with endpoint encryption. In case of loss or theft, raise an urgent Helpdesk ticket{company?.email ? ` or contact ${company.email}` : " immediately"}.
                 </p>
               </div>
             </div>
@@ -547,7 +593,7 @@ export function AssetsPage() {
               href="#policy"
               onClick={(e) => {
                 e.preventDefault();
-                toastInfo("Corporate IT Handbook v2.4 (Pune Campus)");
+                toastInfo("Contact IT / HR for the latest IT Asset Security Policy.");
               }}
               className="text-xs font-semibold text-[#111312] hover:underline whitespace-nowrap"
             >
@@ -1010,8 +1056,7 @@ export function AssetsPage() {
                             ) : asset.status === "ALLOCATED" ? (
                               <button
                                 onClick={() => {
-                                  returnAsset(asset.id);
-                                  toastSuccess(`Asset ${asset.assetTag} checked back into IT stock.`);
+                                  void returnAsset(asset.id);
                                 }}
                                 className="px-2.5 py-1 text-[11px] font-semibold text-[#C62828] hover:bg-[#FCE8E6] rounded-lg border border-[#FAD2CF] inline-flex items-center gap-1"
                                 title="Check back into stock"
@@ -1078,8 +1123,7 @@ export function AssetsPage() {
                           <td className="py-3.5 px-4 text-right">
                             <button
                               onClick={() => {
-                                returnAsset(asset.id);
-                                toastSuccess(`Asset ${asset.assetTag} checked back into IT stock.`);
+                                void returnAsset(asset.id);
                               }}
                               className="px-2.5 py-1 text-[11px] font-semibold text-[#C62828] hover:bg-[#FCE8E6] rounded-lg border border-[#FAD2CF] inline-flex items-center gap-1"
                             >
@@ -1109,7 +1153,7 @@ export function AssetsPage() {
       >
         <form onSubmit={handleReportIssueSubmit} className="space-y-4">
           <p className="text-xs text-[#697586]">
-            Submit a service request to IT Desk Hinjawadi Pune. A technician will assist with troubleshooting or kit swap.
+            Submit a service request to {currentBranch?.name || "IT Support"}. It will be tracked live in Helpdesk Tickets.
           </p>
 
           <div>
@@ -1207,9 +1251,10 @@ export function AssetsPage() {
               variant="primary"
               size="sm"
               type="submit"
+              disabled={isSubmittingIssue}
               className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
-              Submit Ticket
+              {isSubmittingIssue ? "Submitting..." : "Submit Ticket"}
             </Button>
           </div>
         </form>
@@ -1290,9 +1335,10 @@ export function AssetsPage() {
               variant="primary"
               size="sm"
               type="submit"
+              disabled={isSubmittingReq}
               className="text-xs bg-[#111312] hover:bg-[#166C61] text-white rounded-xl shadow-xs"
             >
-              Submit Requisition
+              {isSubmittingReq ? "Submitting..." : "Submit Requisition"}
             </Button>
           </div>
         </form>

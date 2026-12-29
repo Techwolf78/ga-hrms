@@ -331,13 +331,13 @@ interface HrmsContextType {
   resetAllData: () => void;
 
   // New modules actions
-  addJob: (job: Omit<JobPosting, "id" | "postedDate" | "applicantsCount">) => JobPosting;
-  updateJobStatus: (id: string, status: JobPosting["status"]) => void;
-  addCandidate: (candidate: Omit<Candidate, "id" | "appliedDate">) => Candidate;
-  updateCandidateStage: (id: string, stage: Candidate["stage"]) => void;
-  addAsset: (asset: Omit<CompanyAsset, "id">) => CompanyAsset;
-  allocateAsset: (assetId: string, employeeId: string, employeeName: string) => void;
-  returnAsset: (assetId: string) => void;
+  addJob: (job: Omit<JobPosting, "id" | "postedDate" | "applicantsCount">) => Promise<JobPosting | null>;
+  updateJobStatus: (id: string, status: JobPosting["status"]) => Promise<boolean>;
+  addCandidate: (candidate: Omit<Candidate, "id" | "appliedDate">) => Promise<Candidate | null>;
+  updateCandidateStage: (id: string, stage: Candidate["stage"]) => Promise<boolean>;
+  addAsset: (asset: Omit<CompanyAsset, "id">) => Promise<CompanyAsset | null>;
+  allocateAsset: (assetId: string, employeeId: string, employeeName: string) => Promise<boolean>;
+  returnAsset: (assetId: string) => Promise<boolean>;
 
   // Dynamic Onboarding Engine State & Actions
   onboardingConfig: OnboardingConfig;
@@ -692,6 +692,33 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       };
 
+      const loadRecruitmentAndAssets = async () => {
+        try {
+          const [loadedJobs, loadedCandidates, loadedAssets] = await Promise.all([
+            apiRequest<JobPosting[]>("/recruitment/jobs").catch(() => null),
+            isHrOrAdmin
+              ? apiRequest<Candidate[]>("/recruitment/candidates").catch(() => null)
+              : Promise.resolve([]),
+            apiRequest<CompanyAsset[]>("/assets").catch(() => null),
+          ]);
+          if (cancelled) return;
+          if (loadedJobs !== null) {
+            setJobs(loadedJobs);
+            storage.set(STORAGE_KEYS.JOBS, loadedJobs);
+          }
+          if (loadedCandidates !== null) {
+            setCandidates(loadedCandidates);
+            storage.set(STORAGE_KEYS.CANDIDATES, loadedCandidates);
+          }
+          if (loadedAssets !== null) {
+            setAssets(loadedAssets);
+            storage.set(STORAGE_KEYS.ASSETS, loadedAssets);
+          }
+        } catch {
+          // Backend offline or unauthenticated
+        }
+      };
+
       try {
         await Promise.allSettled([
           loadOrg(),
@@ -701,6 +728,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           loadPayroll(),
           loadSystem(),
           loadAppraisals(),
+          loadRecruitmentAndAssets(),
         ]);
       } finally {
         if (!cancelled) {
@@ -2140,132 +2168,188 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   // --- RECRUITMENT & ATS ACTIONS ---
-  const addJob = useCallback((jobData: Omit<JobPosting, "id" | "postedDate" | "applicantsCount">): JobPosting => {
-    const newJob: JobPosting = {
-      ...jobData,
-      id: `job-${Date.now()}`,
-      postedDate: new Date().toISOString().split("T")[0],
-      applicantsCount: 0,
-    };
-    const updated = [newJob, ...jobs];
-    storage.set(STORAGE_KEYS.JOBS, updated);
-    setJobs(updated);
-    apiRequest<JobPosting>("/recruitment/jobs", {
-      method: "POST",
-      body: JSON.stringify(jobData),
-    }).catch(() => {});
-    toast.success(`Job requisition "${newJob.title}" created.`);
-    recordAuditLog(`Job Requisition Created: ${newJob.title}`, "SYSTEM", `Openings: ${newJob.openingsCount}`, user || undefined);
-    return newJob;
-  }, [jobs, user, toast]);
+  const addJob = useCallback(async (jobData: Omit<JobPosting, "id" | "postedDate" | "applicantsCount">): Promise<JobPosting | null> => {
+    try {
+      const created = await apiRequest<JobPosting>("/recruitment/jobs", {
+        method: "POST",
+        body: JSON.stringify(jobData),
+      });
+      const deptName =
+        jobData.departmentName ||
+        departments.find((d) => d.id === created.departmentId)?.name ||
+        "";
+      const enriched: JobPosting = {
+        ...created,
+        departmentName: deptName,
+        applicantsCount: created.applicantsCount ?? 0,
+      };
+      setJobs((prev) => {
+        const next = [enriched, ...prev];
+        storage.set(STORAGE_KEYS.JOBS, next);
+        return next;
+      });
+      toast.success(`Job requisition "${enriched.title}" created.`);
+      recordAuditLog(`Job Requisition Created: ${enriched.title}`, "SYSTEM", `Openings: ${enriched.openingsCount}`, user || undefined);
+      return enriched;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to create job requisition.");
+      return null;
+    }
+  }, [departments, user, toast]);
 
-  const updateJobStatus = useCallback((id: string, status: JobPosting["status"]) => {
-    const updated = jobs.map((j) => (j.id === id ? { ...j, status } : j));
-    storage.set(STORAGE_KEYS.JOBS, updated);
-    setJobs(updated);
-    apiRequest(`/recruitment/jobs/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    }).catch(() => {});
-    toast.info(`Job status updated to ${status}.`);
+  const updateJobStatus = useCallback(async (id: string, status: JobPosting["status"]): Promise<boolean> => {
+    try {
+      await apiRequest(`/recruitment/jobs/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setJobs((prev) => {
+        const next = prev.map((j) => (j.id === id ? { ...j, status } : j));
+        storage.set(STORAGE_KEYS.JOBS, next);
+        return next;
+      });
+      toast.info(`Job status updated to ${status}.`);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update job status.");
+      return false;
+    }
+  }, [toast]);
+
+  const addCandidate = useCallback(async (candidateData: Omit<Candidate, "id" | "appliedDate">): Promise<Candidate | null> => {
+    try {
+      const created = await apiRequest<Candidate>("/recruitment/candidates", {
+        method: "POST",
+        body: JSON.stringify(candidateData),
+      });
+      const jobTitle =
+        candidateData.jobTitle ||
+        jobs.find((j) => j.id === created.jobId)?.title ||
+        "";
+      const enriched: Candidate = { ...created, jobTitle };
+      setCandidates((prev) => {
+        const next = [enriched, ...prev];
+        storage.set(STORAGE_KEYS.CANDIDATES, next);
+        return next;
+      });
+      setJobs((prev) => {
+        const next = prev.map((j) =>
+          j.id === enriched.jobId ? { ...j, applicantsCount: (j.applicantsCount || 0) + 1 } : j
+        );
+        storage.set(STORAGE_KEYS.JOBS, next);
+        return next;
+      });
+      toast.success(`Candidate "${enriched.fullName}" added to pipeline.`);
+      return enriched;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to add candidate.");
+      return null;
+    }
   }, [jobs, toast]);
 
-  const addCandidate = useCallback((candidateData: Omit<Candidate, "id" | "appliedDate">): Candidate => {
-    const newCandidate: Candidate = {
-      ...candidateData,
-      id: `cand-${Date.now()}`,
-      appliedDate: new Date().toISOString().split("T")[0],
-    };
-    const updated = [newCandidate, ...candidates];
-    storage.set(STORAGE_KEYS.CANDIDATES, updated);
-    setCandidates(updated);
-    // increment job applicants count
-    const updatedJobs = jobs.map((j) => (j.id === newCandidate.jobId ? { ...j, applicantsCount: j.applicantsCount + 1 } : j));
-    storage.set(STORAGE_KEYS.JOBS, updatedJobs);
-    setJobs(updatedJobs);
-    apiRequest<Candidate>("/recruitment/candidates", {
-      method: "POST",
-      body: JSON.stringify(candidateData),
-    }).catch(() => {});
-    toast.success(`Candidate "${newCandidate.fullName}" added to pipeline.`);
-    return newCandidate;
-  }, [candidates, jobs, toast]);
-
-  const updateCandidateStage = useCallback((id: string, stage: Candidate["stage"]) => {
+  const updateCandidateStage = useCallback(async (id: string, stage: Candidate["stage"]): Promise<boolean> => {
     const cand = candidates.find((c) => c.id === id);
-    const updated = candidates.map((c) => (c.id === id ? { ...c, stage } : c));
-    storage.set(STORAGE_KEYS.CANDIDATES, updated);
-    setCandidates(updated);
-    apiRequest(`/recruitment/candidates/${id}/stage`, {
-      method: "PATCH",
-      body: JSON.stringify({ stage }),
-    }).catch(() => {});
-    toast.success(`Candidate ${cand?.fullName || ""} moved to stage: ${stage}.`);
-    recordAuditLog(`Candidate Stage Updated`, "EMPLOYEE", `${cand?.fullName} -> ${stage}`, user || undefined);
+    try {
+      await apiRequest(`/recruitment/candidates/${id}/stage`, {
+        method: "PATCH",
+        body: JSON.stringify({ stage }),
+      });
+      setCandidates((prev) => {
+        const next = prev.map((c) => (c.id === id ? { ...c, stage } : c));
+        storage.set(STORAGE_KEYS.CANDIDATES, next);
+        return next;
+      });
+      toast.success(`Candidate ${cand?.fullName || ""} moved to stage: ${stage}.`);
+      recordAuditLog(`Candidate Stage Updated`, "EMPLOYEE", `${cand?.fullName || id} -> ${stage}`, user || undefined);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update candidate stage.");
+      return false;
+    }
   }, [candidates, user, toast]);
 
   // --- ASSET MANAGEMENT ACTIONS ---
-  const addAsset = useCallback((assetData: Omit<CompanyAsset, "id">): CompanyAsset => {
-    const newAsset: CompanyAsset = {
-      ...assetData,
-      id: `ast-${Date.now()}`,
-    };
-    const updated = [newAsset, ...assets];
-    storage.set(STORAGE_KEYS.ASSETS, updated);
-    setAssets(updated);
-    apiRequest<CompanyAsset>("/assets", {
-      method: "POST",
-      body: JSON.stringify(assetData),
-    }).catch(() => {});
-    toast.success(`Asset "${newAsset.name}" [${newAsset.assetTag}] registered.`);
-    recordAuditLog(`Asset Registered: ${newAsset.assetTag}`, "SETTINGS", newAsset.name, user || undefined);
-    return newAsset;
-  }, [assets, user, toast]);
+  const addAsset = useCallback(async (assetData: Omit<CompanyAsset, "id">): Promise<CompanyAsset | null> => {
+    try {
+      const created = await apiRequest<CompanyAsset>("/assets", {
+        method: "POST",
+        body: JSON.stringify(assetData),
+      });
+      setAssets((prev) => {
+        const next = [created, ...prev];
+        storage.set(STORAGE_KEYS.ASSETS, next);
+        return next;
+      });
+      toast.success(`Asset "${created.name}" [${created.assetTag}] registered.`);
+      recordAuditLog(`Asset Registered: ${created.assetTag}`, "SETTINGS", created.name, user || undefined);
+      return created;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to register asset.");
+      return null;
+    }
+  }, [user, toast]);
 
-  const allocateAsset = useCallback((assetId: string, employeeId: string, employeeName: string) => {
+  const allocateAsset = useCallback(async (assetId: string, employeeId: string, employeeName: string): Promise<boolean> => {
     const emp = employees.find((e) => e.id === employeeId);
-    const updated = assets.map((a) => {
-      if (a.id === assetId) {
-        return {
-          ...a,
-          status: "ALLOCATED" as const,
-          assignedToEmployeeId: employeeId,
-          assignedToEmployeeName: employeeName,
-          assignedDate: new Date().toISOString().split("T")[0],
-          department: emp ? departments.find((d) => d.id === emp.departmentId)?.name : a.department,
-        };
-      }
-      return a;
-    });
-    storage.set(STORAGE_KEYS.ASSETS, updated);
-    setAssets(updated);
-    apiRequest(`/assets/${assetId}/allocate`, {
-      method: "POST",
-      body: JSON.stringify({ employeeId }),
-    }).catch(() => {});
-    toast.success(`Asset allocated to ${employeeName}.`);
-    recordAuditLog(`Asset Allocated`, "EMPLOYEE", `Asset ID ${assetId} assigned to ${employeeName}`, user || undefined);
-  }, [assets, employees, departments, user, toast]);
+    try {
+      const updatedAsset = await apiRequest<CompanyAsset>(`/assets/${assetId}/allocate`, {
+        method: "POST",
+        body: JSON.stringify({ employeeId }),
+      });
+      setAssets((prev) => {
+        const next = prev.map((a) => {
+          if (a.id === assetId) {
+            return {
+              ...a,
+              ...updatedAsset,
+              status: "ALLOCATED" as const,
+              assignedToEmployeeId: employeeId,
+              assignedToEmployeeName: employeeName,
+              assignedDate: updatedAsset.assignedDate || new Date().toISOString().split("T")[0],
+              department: emp ? departments.find((d) => d.id === emp.departmentId)?.name : a.department,
+            };
+          }
+          return a;
+        });
+        storage.set(STORAGE_KEYS.ASSETS, next);
+        return next;
+      });
+      toast.success(`Asset allocated to ${employeeName}.`);
+      recordAuditLog(`Asset Allocated`, "EMPLOYEE", `Asset ID ${assetId} assigned to ${employeeName}`, user || undefined);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to allocate asset.");
+      return false;
+    }
+  }, [employees, departments, user, toast]);
 
-  const returnAsset = useCallback((assetId: string) => {
+  const returnAsset = useCallback(async (assetId: string): Promise<boolean> => {
     const targetAsset = assets.find((a) => a.id === assetId);
-    const updated = assets.map((a) => {
-      if (a.id === assetId) {
-        return {
-          ...a,
-          status: "AVAILABLE" as const,
-          assignedToEmployeeId: undefined,
-          assignedToEmployeeName: undefined,
-          assignedDate: undefined,
-        };
-      }
-      return a;
-    });
-    storage.set(STORAGE_KEYS.ASSETS, updated);
-    setAssets(updated);
-    apiRequest(`/assets/${assetId}/return`, { method: "POST" }).catch(() => {});
-    toast.info(`Asset ${targetAsset?.assetTag || ""} checked back into available stock.`);
-    recordAuditLog(`Asset Returned`, "SYSTEM", `Asset ${targetAsset?.assetTag} returned to IT Stock`, user || undefined);
+    try {
+      await apiRequest(`/assets/${assetId}/return`, { method: "POST" });
+      setAssets((prev) => {
+        const next = prev.map((a) => {
+          if (a.id === assetId) {
+            return {
+              ...a,
+              status: "AVAILABLE" as const,
+              assignedToEmployeeId: undefined,
+              assignedToEmployeeName: undefined,
+              assignedDate: undefined,
+            };
+          }
+          return a;
+        });
+        storage.set(STORAGE_KEYS.ASSETS, next);
+        return next;
+      });
+      toast.info(`Asset ${targetAsset?.assetTag || ""} checked back into available stock.`);
+      recordAuditLog(`Asset Returned`, "SYSTEM", `Asset ${targetAsset?.assetTag || assetId} returned to IT Stock`, user || undefined);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to return asset.");
+      return false;
+    }
   }, [assets, user, toast]);
 
   // --- DYNAMIC ONBOARDING ENGINE METHODS ---
