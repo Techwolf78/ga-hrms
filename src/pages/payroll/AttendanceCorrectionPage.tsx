@@ -116,6 +116,15 @@ export function AttendanceCorrectionPage() {
     }
   });
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [pendingLeaveConfirm, setPendingLeaveConfirm] = useState<{
+    employeeId: string;
+    employeeName: string;
+    dateStr: string;
+    nextCode: UiCode;
+    leaveCode: "CL" | "SL" | "EL";
+    available: number;
+    required: number;
+  } | null>(null);
   const [includedIds, setIncludedIds] = useState<string[]>([]);
   const [filterTab, setFilterTab] = useState<"ALL" | "INCLUDED" | "HOLD">("ALL");
 
@@ -273,13 +282,24 @@ export function AttendanceCorrectionPage() {
         ? Math.max(0, ((bal as any).accumulated ?? 0) + (bal.allocated ?? 0) - (bal.used ?? 0) - (bal.pending ?? 0))
         : 0;
       if (avail < leaveCheck.days) {
-        const ok = window.confirm(
-          `Is employee ke account me sufficient ${leaveCheck.code} leave balance nahi hai (Available: ${avail}, Required: ${leaveCheck.days}).\n\nKya aap fir bhi ye leave apply karna chahte hain?`
-        );
-        if (!ok) return;
+        const empObj = (allEmployees ?? []).find((e: any) => e.id === employeeId);
+        setPendingLeaveConfirm({
+          employeeId,
+          employeeName: empObj?.name || employeeId,
+          dateStr,
+          nextCode,
+          leaveCode: leaveCheck.code,
+          available: avail,
+          required: leaveCheck.days,
+        });
+        return;
       }
     }
 
+    await applyStatusChange(employeeId, dateStr, nextCode);
+  };
+
+  const applyStatusChange = async (employeeId: string, dateStr: string, nextCode: UiCode) => {
     const key = `${employeeId}_${dateStr}`;
     const backendStatus = CODE_TO_BACKEND[nextCode];
 
@@ -588,6 +608,67 @@ export function AttendanceCorrectionPage() {
           </table>
         </div>
       </div>
+
+      {pendingLeaveConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden">
+            <div className="flex items-start gap-3 p-5 border-b border-gray-100 bg-amber-50/60">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 font-bold text-lg">
+                !
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">
+                  Insufficient {pendingLeaveConfirm.leaveCode} Leave Balance
+                </h3>
+                <p className="mt-1 text-sm text-gray-600">
+                  <span className="font-medium text-gray-900">{pendingLeaveConfirm.employeeName}</span> does not have enough{" "}
+                  <span className="font-medium text-gray-900">{pendingLeaveConfirm.leaveCode}</span> balance for{" "}
+                  <span className="font-medium text-gray-900">{pendingLeaveConfirm.dateStr}</span>.
+                </p>
+              </div>
+            </div>
+            <div className="p-5 space-y-3">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
+                  <div className="text-xs text-gray-500">Available Balance</div>
+                  <div className="mt-0.5 text-base font-semibold text-rose-600">
+                    {pendingLeaveConfirm.available} day{pendingLeaveConfirm.available === 1 ? "" : "s"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
+                  <div className="text-xs text-gray-500">Required</div>
+                  <div className="mt-0.5 text-base font-semibold text-gray-900">
+                    {pendingLeaveConfirm.required} day{pendingLeaveConfirm.required === 1 ? "" : "s"}
+                  </div>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500">
+                Do you still want to override and deduct this leave from the employee&apos;s account?
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-gray-50 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setPendingLeaveConfirm(null)}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const item = pendingLeaveConfirm;
+                  setPendingLeaveConfirm(null);
+                  await applyStatusChange(item.employeeId, item.dateStr, item.nextCode);
+                }}
+                className="px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700"
+              >
+                Proceed Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
