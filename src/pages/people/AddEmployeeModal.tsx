@@ -23,6 +23,7 @@ import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { Badge } from "../../components/ui/Badge";
 import { EmailDeliveryStatus, useHrms } from "../../lib/hrmsContext";
+import { getSeniorManagerCandidates, getLeaderDisplayLabel } from "../../lib/orgUtils";
 import { useToast } from "../../lib/toastContext";
 import { EmploymentStatus, EmploymentType } from "../../types/hrms";
 import { formatINR } from "../../lib/utils";
@@ -95,6 +96,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const [quickDesigId, setQuickDesigId] = useState(defaultDesigId);
   const [quickBranchId, setQuickBranchId] = useState(defaultBranchId);
   const [quickManagerId, setQuickManagerId] = useState(defaultManagerId);
+  const [quickSecondaryManagerId, setQuickSecondaryManagerId] = useState("");
   const [quickJoiningDate, setQuickJoiningDate] = useState(todayIso);
   const [quickEmpType, setQuickEmpType] = useState<EmploymentType>("FULL_TIME");
   const [quickStatus, setQuickStatus] = useState<"PROBATION" | "ACTIVE">("PROBATION");
@@ -121,6 +123,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const [designationId, setDesignationId] = useState(defaultDesigId);
   const [branchId, setBranchId] = useState(defaultBranchId);
   const [managerId, setManagerId] = useState(defaultManagerId);
+  const [secondaryManagerId, setSecondaryManagerId] = useState("");
   const [joiningDate, setJoiningDate] = useState(todayIso);
   const [employmentType, setEmploymentType] = useState<EmploymentType>("FULL_TIME");
   const [shiftId, setShiftId] = useState(defaultShiftId);
@@ -234,6 +237,8 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
     setEmergencyContactName("");
     setEmergencyContactRelation("");
     setEmergencyContactPhone("");
+    setQuickSecondaryManagerId("");
+    setSecondaryManagerId("");
     setShowOptionalSections(false);
   };
 
@@ -278,6 +283,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         designationId: quickDesigId || defaultDesigId,
         branchId: quickBranchId || defaultBranchId,
         managerId: quickManagerId || undefined,
+        secondaryManagerId: quickSecondaryManagerId || undefined,
         joiningDate: quickJoiningDate,
         employmentType: quickEmpType,
         shiftId: quickShiftId || defaultShiftId,
@@ -341,6 +347,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
         designationId: designationId || defaultDesigId,
         branchId: branchId || defaultBranchId,
         managerId: managerId || undefined,
+        secondaryManagerId: secondaryManagerId || undefined,
         joiningDate,
         employmentType,
         shiftId: shiftId || defaultShiftId,
@@ -423,6 +430,14 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2500);
   };
+
+  const seniorManagerOptions = [
+    { value: "", label: "None" },
+    ...getSeniorManagerCandidates(employees, departments).map((e) => ({
+      value: e.id,
+      label: getLeaderDisplayLabel(e),
+    })),
+  ];
 
   const managerOptions = [
     { value: "", label: "No Manager (Top Level)" },
@@ -821,6 +836,13 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                     />
                   </div>
 
+                  <Select
+                    label="Senior Reporting Manager (Management)"
+                    value={quickSecondaryManagerId}
+                    onChange={(e) => setQuickSecondaryManagerId(e.target.value)}
+                    options={seniorManagerOptions}
+                  />
+
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Input
                       label="Joining Date"
@@ -1093,6 +1115,12 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                     value={managerId}
                     onChange={(e) => setManagerId(e.target.value)}
                     options={managerOptions}
+                  />
+                  <Select
+                    label="Senior Reporting Manager (Management)"
+                    value={secondaryManagerId}
+                    onChange={(e) => setSecondaryManagerId(e.target.value)}
+                    options={seniorManagerOptions}
                   />
                 </div>
 

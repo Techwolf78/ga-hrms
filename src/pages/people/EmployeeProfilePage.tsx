@@ -44,6 +44,7 @@ import {
 import { apiRequest } from "../../lib/apiClient";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
+import { getSeniorManagerCandidates, getLeaderDisplayLabel } from "../../lib/orgUtils";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { Avatar } from "../../components/ui/Avatar";
@@ -205,6 +206,9 @@ export function EmployeeProfilePage() {
   const [editDesigId, setEditDesigId] = useState(employee?.designationId || "");
   const [editBranchId, setEditBranchId] = useState(employee?.branchId || "");
   const [editManagerId, setEditManagerId] = useState(employee?.managerId || "");
+  const [editSecondaryManagerId, setEditSecondaryManagerId] = useState(
+    employee?.secondaryManagerId || ""
+  );
 
   const [pendingExitStatus, setPendingExitStatus] = useState<"NOTICE_PERIOD" | "RESIGNED" | "TERMINATED" | "EXITED" | null>(null);
   const [exitReason, setExitReason] = useState("");
@@ -446,6 +450,7 @@ export function EmployeeProfilePage() {
   const branch = branches.find((b) => b.id === employee.branchId);
   const shift = shifts.find((s) => s.id === employee.shiftId);
   const manager = employees.find((e) => e.id === employee.managerId);
+  const seniorManager = employees.find((e) => e.id === employee.secondaryManagerId);
   const salary = salaryStructures.find((s) => s.employeeId === employee.id || s.employeeId === employee.employeeCode);
 
   // Employee-specific records
@@ -532,6 +537,7 @@ export function EmployeeProfilePage() {
             designationId: editDesigId,
             branchId: editBranchId,
             managerId: editManagerId || undefined,
+            secondaryManagerId: editSecondaryManagerId || null,
             autoPresent: editAutoPresent,
             ...(editPan.trim() ? { pan: editPan.trim() } : {}),
             ...(editAadhaar.trim() ? { aadhaar: editAadhaar.trim() } : {}),
@@ -1009,6 +1015,7 @@ export function EmployeeProfilePage() {
                   setEditDesigId(employee.designationId);
                   setEditBranchId(employee.branchId);
                   setEditManagerId(employee.managerId || "");
+                  setEditSecondaryManagerId(employee.secondaryManagerId || "");
                   setIsEditOpen(true);
                 }}
                 variant="outline"
@@ -1091,6 +1098,12 @@ export function EmployeeProfilePage() {
                       <span className="text-[#697586]">Reporting Manager:</span>
                       <p className="font-semibold text-[#1B2430] mt-0.5">
                         {manager ? `${manager.firstName} ${manager.lastName}` : "Executive Board"}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[#697586]">Senior Reporting Manager:</span>
+                      <p className="font-semibold text-[#1B2430] mt-0.5">
+                        {seniorManager ? getLeaderDisplayLabel(seniorManager) : "—"}
                       </p>
                     </div>
                     <div>
@@ -2399,6 +2412,25 @@ export function EmployeeProfilePage() {
                             {e.status === "PROBATION" ? " (Probation)" : ""}
                           </option>
                         ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111312] mb-1">
+                      Senior Reporting Manager
+                    </label>
+                    <select
+                      value={editSecondaryManagerId}
+                      onChange={(e) => setEditSecondaryManagerId(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                    >
+                      <option value="">None</option>
+                      {getSeniorManagerCandidates(employees, departments, employee.id).map(
+                        (e) => (
+                          <option key={e.id} value={e.id}>
+                            {getLeaderDisplayLabel(e)}
+                          </option>
+                        )
+                      )}
                     </select>
                   </div>
                   <div className="sm:col-span-2 flex items-center justify-between p-3 rounded-xl border border-[#DDE3EA] bg-[#F8FAFC]">

@@ -815,6 +815,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           employeeCode: undefined,
           shiftId: employeeFields.shiftId || undefined,
           managerId: employeeFields.managerId || undefined,
+          secondaryManagerId: employeeFields.secondaryManagerId || undefined,
           ...(temporaryPassword ? { temporaryPassword } : {}),
           ...(sendInviteEmail !== undefined ? { sendInviteEmail } : {}),
         }),

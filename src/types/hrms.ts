@@ -145,7 +145,7 @@ export interface Employee {
   workMode?: 'ON_SITE' | 'HYBRID' | 'REMOTE';
   probationMonths?: number;
   noticePeriodDays?: number;
-  secondaryManagerId?: string;
+  secondaryManagerId?: string | null;
   buddyId?: string;
   nomineeName?: string;
   nomineeRelationship?: string;
