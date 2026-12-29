@@ -177,8 +177,8 @@
         <div class="subtitle">Airtel Cloud &mdash; GA-HRMS Production Server (Purchase Order Annexure)</div>
       </div>
       <div class="meta-right">
-        <div><strong>Ref:</strong> GA/IT/PO-AIRTEL/2026-13</div>
-        <div><strong>Date:</strong> 25 Dec 2026</div>
+        <div><strong>PO No.:</strong> GA/26-27/IT/13</div>
+        <div><strong>Date:</strong> 29 Dec 2026</div>
       </div>
     </div>
 
@@ -188,13 +188,15 @@
           <div class="label">Customer</div>
           <strong>Gryphon Academy Pvt. Ltd.</strong><br />
           9th Floor, Olympia Business House (Achalare),<br />
-          Baner, Pune, Maharashtra &ndash; 411045
+          Baner, Pune, Maharashtra &ndash; 411045<br />
+          Contact: Ajay Pawar (ajay@gryphonacademy.co.in)
         </td>
         <td>
           <div class="label">Vendor / Estimate Details</div>
-          <strong>Airtel Cloud (Public Cloud)</strong><br />
-          Price List: VA Fixed<br />
-          Term: 1 Year Commit &mdash; Monthly Arrear (12 Months)
+          <strong>Xtelify Limited (Airtel Cloud)</strong><br />
+          Plot No. 16, Udyog Vihar, Phase IV, Gurugram, Haryana<br />
+          Region / Cell: South-AZ1 &nbsp;|&nbsp; <code>hrms</code> (Account: <code>gryphon</code>)<br />
+          Term: 1-Year Commit &mdash; Monthly Arrear (OTC: INR 0)
         </td>
       </tr>
     </table>
@@ -204,92 +206,94 @@
       <thead>
         <tr>
           <th style="width: 6%; text-align: center;">Sr.</th>
-          <th style="width: 40%;">Description</th>
-          <th style="width: 22%;">Specification</th>
+          <th style="width: 39%;">Description &amp; SKU</th>
+          <th style="width: 23%;">Specification</th>
           <th class="num" style="width: 16%;">Monthly (INR)</th>
-          <th class="num" style="width: 16%;">Annual (INR)</th>
+          <th class="num" style="width: 16%;">Annual (12 mo)</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <td style="text-align: center;">1</td>
-          <td>Compute VM (<code>hrms-server</code>)</td>
-          <td>2 vCPU, 8 GiB RAM</td>
-          <td class="num">2,059</td>
-          <td class="num">24,708</td>
+          <td>
+            <strong>Compute &mdash; Web Server</strong> (<code>web.large</code>)<br />
+            <span style="font-size: 10px; color: #6b7280;">Breakup: Compute 2,059 + 100 GB Disk 660 + Public IP 290</span>
+          </td>
+          <td>2 vCPU, 8 GB RAM, 100 GB Root Disk (&times;1), Public IP (&times;1)</td>
+          <td class="num">3,009.00</td>
+          <td class="num">36,108.00</td>
         </tr>
         <tr>
           <td style="text-align: center;">2</td>
-          <td>Block Storage</td>
-          <td>100 GiB SSD</td>
-          <td class="num">660</td>
-          <td class="num">7,920</td>
+          <td>
+            <strong>Standard Object Storage</strong> (<code>objsto.stalow</code>)<br />
+            <span style="font-size: 10px; color: #6b7280;">Buckets: <code>hrms-store</code> &amp; <code>hrms-db-backups</code> (Local)</span>
+          </td>
+          <td>50 GB @ INR 1.98/GB/mo</td>
+          <td class="num">99.00</td>
+          <td class="num">1,188.00</td>
         </tr>
         <tr>
           <td style="text-align: center;">3</td>
-          <td>Object Storage (<code>hrms-store</code>)</td>
-          <td>S3-compatible + Backups</td>
-          <td class="num">99</td>
-          <td class="num">1,188</td>
-        </tr>
-        <tr>
-          <td style="text-align: center;">4</td>
-          <td>Public IP &amp; NAT Gateway</td>
-          <td>1 &times; Static IP (Bundled)</td>
-          <td class="num">290</td>
-          <td class="num">3,480</td>
-        </tr>
-        <tr>
-          <td style="text-align: center;">5</td>
           <td>Ingress / Egress Bandwidth</td>
           <td>Data transfer</td>
-          <td class="num">0</td>
-          <td class="num">0</td>
+          <td class="num">0.00</td>
+          <td class="num">0.00</td>
         </tr>
         <tr class="total-row">
-          <td colspan="3" style="text-align: right;">Total (Net, Excl. GST)</td>
-          <td class="num">3,108</td>
-          <td class="num">37,298*</td>
+          <td colspan="3" style="text-align: right;">Total Base (Excl. GST)</td>
+          <td class="num">3,108.00</td>
+          <td class="num">37,296.00</td>
         </tr>
         <tr>
-          <td colspan="3" style="text-align: right;">GST @ 18% (if applicable extra)</td>
-          <td class="num">559</td>
-          <td class="num">6,714</td>
+          <td colspan="3" style="text-align: right;">Add: IGST @ 18% (Gurugram, HR &rarr; Pune, MH)</td>
+          <td class="num">559.44</td>
+          <td class="num">6,713.28</td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="3" style="text-align: right;">Total (Incl. 18% IGST)</td>
+          <td class="num">3,667.44</td>
+          <td class="num">44,009.28</td>
+        </tr>
+        <tr>
+          <td colspan="3" style="text-align: right;">Less: TDS @ 10% (on Base Amount)</td>
+          <td class="num">&minus;310.80</td>
+          <td class="num">&minus;3,729.60</td>
         </tr>
         <tr class="grand-row">
-          <td colspan="3" style="text-align: right;">Grand Total (Incl. 18% GST)</td>
-          <td class="num">3,667</td>
-          <td class="num">44,012</td>
+          <td colspan="3" style="text-align: right;">Net Payable to Vendor</td>
+          <td class="num">3,356.64</td>
+          <td class="num">40,279.68</td>
         </tr>
       </tbody>
     </table>
 
     <h2>2. Commercial Terms &amp; Notes</h2>
     <ul class="notes">
-      <li><strong>NAT Gateway:</strong> Bundled with Public IP (INR 290/month); no separate NAT Gateway charge.</li>
-      <li><strong>Backups:</strong> Handled via object storage; no separate VM snapshot add-on required.</li>
-      <li><strong>Bandwidth:</strong> Ingress and egress data transfer are free (INR 0/month).</li>
-      <li><strong>Rounding Note (*):</strong> Airtel base annual estimate is INR 33,818 (INR 2,818/month &times; 12 + INR 2 rounding) plus Public IP INR 3,480 = INR 37,298/year net.</li>
+      <li><strong>Billing Schedule:</strong> 1-Year Commit with <strong>monthly arrear billing</strong> (~INR 3,356.64/mo net after 10% TDS), payable within 30 days of each tax invoice &mdash; <strong>not</strong> lump-sum upfront. One-Time Setup Charge (OTC): <strong>INR 0</strong>.</li>
+      <li><strong>Email Confirmation:</strong> Revised Object Storage from 200 GB (INR 396/mo) back to <strong>50 GB (INR 99/mo)</strong> for INR 3,108/mo base; confirmed by Kethanaboina Srinivasulu (Airtel) on 29 Dec 2026. Extra storage beyond 50 GB billed at actuals @ INR 1.98/GB/mo.</li>
+      <li><strong>Bundled Services &amp; Backups:</strong> Root Disk (100 GB) and Public IP/NAT are bundled inside <code>web.large</code>; ingress/egress bandwidth is free (INR 0/mo). Daily automated DB backups run to <code>hrms-db-backups</code> (no paid VM snapshot add-on required).</li>
+      <li><strong>Tax Treatment:</strong> IGST @ 18% applies (Gurugram, Haryana &rarr; Pune, Maharashtra). TDS @ 10% is computed strictly on the base amount excluding GST (subject to Finance confirmation).</li>
     </ul>
 
     <div class="signatures">
       <div class="sig-col">
         <div class="sig-line">
           <strong>Prepared By</strong><br />
-          IT / Engineering, Gryphon Academy Pvt. Ltd.
+          Ajay Pawar &mdash; IT / Engineering, Gryphon Academy Pvt. Ltd.
         </div>
       </div>
       <div class="sig-gap"></div>
       <div class="sig-col">
         <div class="sig-line">
           <strong>Approved By</strong><br />
-          Finance / Management &nbsp;|&nbsp; PO No.: _______________
+          Finance / Management &nbsp;|&nbsp; PO No.: <strong>GA/26-27/IT/13</strong>
         </div>
       </div>
     </div>
 
     <div class="footer">
-      <span>Gryphon Academy Pvt. Ltd. &mdash; Internal PO Supporting Document</span>
+      <span>Gryphon Academy Pvt. Ltd. &mdash; Internal PO Supporting Document (GA-HRMS / FLOW)</span>
       <span>Page 1 of 1</span>
     </div>
   </div>
