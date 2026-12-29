@@ -359,7 +359,7 @@ export function AttendanceCalendarView({
               let statusBadgeClass = "text-text-muted";
 
               const approvedLeave = approvedLeaveMap.get(cell.dateStr);
-              if (cell.holiday) {
+              if (cell.holiday && !(cell.holiday as any).deductEl) {
                 cellBg = "bg-blue-50/20";
                 statusLabel = cell.holiday.name;
                 statusBadgeClass = "text-blue-700 bg-blue-50 border border-blue-200/60 font-medium";

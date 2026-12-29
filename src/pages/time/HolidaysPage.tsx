@@ -16,6 +16,8 @@ import { useAuth } from "../../lib/authContext";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Modal } from "../../components/ui/Modal";
+import { apiRequest } from "../../lib/apiClient";
+import { useToast } from "../../lib/toastContext";
 import { formatDate } from "../../lib/utils";
 import { Holiday, HolidayStatus } from "../../types/hrms";
 import {
@@ -29,15 +31,15 @@ type SortField = "date" | "name";
 type SortOrder = "asc" | "desc";
 
 export function HolidaysPage() {
-  const { holidays, branches, employees, addHoliday, updateHoliday, deleteHoliday } = useHrms();
+  const { holidays, branches, employees, addHoliday, updateHoliday, deleteHoliday, refreshData } = useHrms() as any;
   const { user } = useAuth();
-
+  const toast = useToast();
   const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
 
   const currentEmployee = useMemo(
     () =>
       employees.find(
-        (e) => e.id === user?.employeeId || (user?.email && e.email === user.email)
+        (e: any) => e.id === user?.employeeId || (user?.email && e.email === user.email)
       ) ?? null,
     [employees, user]
   );
@@ -46,13 +48,13 @@ export function HolidaysPage() {
   const currentYear = new Date().getFullYear();
   const availableYears = useMemo(() => {
     const years = new Set<number>([currentYear - 1, currentYear, currentYear + 1]);
-    holidays.forEach((h) => years.add(getHolidayYear(h)));
+    holidays.forEach((h: Holiday) => years.add(getHolidayYear(h)));
     return Array.from(years).sort((a, b) => a - b);
   }, [holidays, currentYear]);
 
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [searchQuery, setSearchQuery] = useState("");
-  const [classificationFilter, setClassificationFilter] = useState<"ALL" | "PUBLIC" | "OPTIONAL">("ALL");
+  const [classificationFilter, setClassificationFilter] = useState<"ALL" | "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION">("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | HolidayStatus>("ALL");
   const [locationFilter, setLocationFilter] = useState<string>("ALL");
   const [sortField, setSortField] = useState<SortField>("date");
@@ -60,19 +62,38 @@ export function HolidaysPage() {
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState<"SINGLE" | "BULK">("SINGLE");
+  const [modalMode, setModalMode] = useState<"SINGLE" | "RANGE" | "BULK">("SINGLE");
   const [bulkJson, setBulkJson] = useState("");
   const [bulkError, setBulkError] = useState("");
   const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
   const [formName, setFormName] = useState("");
   const [formDate, setFormDate] = useState("");
-  const [formIsOptional, setFormIsOptional] = useState(false);
+  const [formClassType, setFormClassType] = useState<"PUBLIC" | "OPTIONAL" | "EL_DEDUCTION">("PUBLIC");
   const [formStatus, setFormStatus] = useState<HolidayStatus>("PUBLISHED");
   const [formBranchIds, setFormBranchIds] = useState<string[]>([]);
 
+  // Range / Multi-Day holiday state
+  const [rangeFromDate, setRangeFromDate] = useState("");
+  const [rangeToDate, setRangeToDate] = useState("");
+  const [rangeDayModes, setRangeDayModes] = useState<Record<string, "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION">>({});
+  const [rangeSubmitting, setRangeSubmitting] = useState(false);
+
+  const rangeDates = useMemo(() => {
+    if (!rangeFromDate || !rangeToDate || rangeToDate < rangeFromDate) return [];
+    const list: string[] = [];
+    const start = new Date(`${rangeFromDate}T00:00:00Z`);
+    const end = new Date(`${rangeToDate}T00:00:00Z`);
+    let count = 0;
+    for (let d = new Date(start); d <= end && count < 31; d.setUTCDate(d.getUTCDate() + 1)) {
+      list.push(d.toISOString().slice(0, 10));
+      count++;
+    }
+    return list;
+  }, [rangeFromDate, rangeToDate]);
+
   const visibleHolidays = useMemo(() => {
     return holidays
-      .filter((h) => {
+      .filter((h: Holiday) => {
         if (getHolidayYear(h) !== selectedYear) return false;
 
         // Role & location visibility
@@ -92,8 +113,9 @@ export function HolidaysPage() {
           }
         }
 
-        if (classificationFilter === "PUBLIC" && h.isOptional) return false;
-        if (classificationFilter === "OPTIONAL" && !h.isOptional) return false;
+        if (classificationFilter === "PUBLIC" && (h.isOptional || h.deductEl)) return false;
+        if (classificationFilter === "OPTIONAL" && (!h.isOptional || h.deductEl)) return false;
+        if (classificationFilter === "EL_DEDUCTION" && !h.deductEl) return false;
 
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
@@ -130,9 +152,12 @@ export function HolidaysPage() {
     setBulkError("");
     setFormName("");
     setFormDate(`${selectedYear}-01-01`);
-    setFormIsOptional(false);
+    setRangeFromDate(`${selectedYear}-12-30`);
+    setRangeToDate(`${selectedYear + 1}-01-03`);
+    setRangeDayModes({});
+    setFormClassType("PUBLIC");
     setFormStatus("PUBLISHED");
-    setFormBranchIds(branches.map((b) => b.id));
+    setFormBranchIds(branches.map((b: any) => b.id));
     setIsModalOpen(true);
   };
 
@@ -188,7 +213,7 @@ export function HolidaysPage() {
     setEditingHoliday(h);
     setFormName(h.name);
     setFormDate(h.date);
-    setFormIsOptional(h.isOptional);
+    setFormClassType(h.deductEl ? "EL_DEDUCTION" : h.isOptional ? "OPTIONAL" : "PUBLIC");
     setFormStatus(h.status ?? "PUBLISHED");
     setFormBranchIds(
       h.applicableBranchIds ??
@@ -214,11 +239,14 @@ export function HolidaysPage() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const isOptional = formClassType === "OPTIONAL";
+    const deductEl = formClassType === "EL_DEDUCTION";
     if (editingHoliday) {
       const ok = updateHoliday(editingHoliday.id, {
         name: formName,
         date: formDate,
-        isOptional: formIsOptional,
+        isOptional,
+        deductEl,
         status: formStatus,
         applicableBranchIds: formBranchIds,
       });
@@ -227,11 +255,51 @@ export function HolidaysPage() {
       const created = addHoliday({
         name: formName,
         date: formDate,
-        isOptional: formIsOptional,
+        isOptional,
+        deductEl,
         status: formStatus,
         applicableBranchIds: formBranchIds,
       });
       if (created) setIsModalOpen(false);
+    }
+  };
+
+  const handleRangeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formName.trim() || rangeDates.length === 0 || formBranchIds.length === 0) {
+      toast.error("Holiday name, valid date range, and at least one location are required.");
+      return;
+    }
+    setRangeSubmitting(true);
+    try {
+      await apiRequest("/leaves/holidays/batch", {
+        method: "POST",
+        body: JSON.stringify({
+          name: formName.trim(),
+          status: formStatus,
+          applicableBranchIds: formBranchIds,
+          days: rangeDates.map((d) => {
+            const mode = rangeDayModes[d] ?? "PUBLIC";
+            return {
+              date: d,
+              isOptional: mode === "OPTIONAL",
+              deductEl: mode === "EL_DEDUCTION",
+            };
+          }),
+        }),
+      });
+      const elCount = rangeDates.filter((d) => (rangeDayModes[d] ?? "PUBLIC") === "EL_DEDUCTION").length;
+      toast.success(
+        `Created ${rangeDates.length} holiday day(s)${elCount > 0 ? ` (${elCount} EL deducted per eligible employee)` : ""}.`
+      );
+      if (typeof refreshData === "function") {
+        await refreshData();
+      }
+      setIsModalOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to create holiday range.");
+    } finally {
+      setRangeSubmitting(false);
     }
   };
 
@@ -322,12 +390,13 @@ export function HolidaysPage() {
         <select
           aria-label="Classification Filter"
           value={classificationFilter}
-          onChange={(e) => setClassificationFilter(e.target.value as "ALL" | "PUBLIC" | "OPTIONAL")}
+          onChange={(e) => setClassificationFilter(e.target.value as "ALL" | "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION")}
           className="h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312] focus:outline-none"
         >
           <option value="ALL">All Classifications</option>
           <option value="PUBLIC">Public Holidays</option>
           <option value="OPTIONAL">Optional Holidays</option>
+          <option value="EL_DEDUCTION">EL Deduction Holidays</option>
         </select>
 
         {isAdmin && (
@@ -429,8 +498,8 @@ export function HolidaysPage() {
                         {h.day || getDayOfWeek(h.date)}
                       </td>
                       <td className="py-3.5 px-5">
-                        <Badge variant={h.isOptional ? "warning" : "success"} size="sm">
-                          {h.isOptional ? "Optional Holiday" : "Public Holiday"}
+                        <Badge variant={h.deductEl ? "purple" : h.isOptional ? "warning" : "success"} size="sm">
+                          {h.deductEl ? "EL Leave (Deduct 1 EL)" : h.isOptional ? "Optional Holiday" : "Public Holiday"}
                         </Badge>
                       </td>
                       <td className="py-3.5 px-5 text-xs text-[#697586]">
@@ -513,6 +582,17 @@ export function HolidaysPage() {
               </button>
               <button
                 type="button"
+                onClick={() => setModalMode("RANGE")}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                  modalMode === "RANGE"
+                    ? "bg-white text-[#111312] shadow-sm"
+                    : "text-[#697586] hover:text-[#111312]"
+                }`}
+              >
+                Multi-Day / EL Holiday
+              </button>
+              <button
+                type="button"
                 onClick={() => setModalMode("BULK")}
                 className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                   modalMode === "BULK"
@@ -525,7 +605,183 @@ export function HolidaysPage() {
             </div>
           )}
 
-          {!editingHoliday && modalMode === "BULK" ? (
+          {!editingHoliday && modalMode === "RANGE" ? (
+            <form onSubmit={handleRangeSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Holiday / Break Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="e.g., Year-End / Diwali Break"
+                  className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] text-xs text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#111312] mb-1">
+                    From Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={rangeFromDate}
+                    onChange={(e) => setRangeFromDate(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] text-xs text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#111312] mb-1">
+                    To Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={rangeToDate}
+                    onChange={(e) => setRangeToDate(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] text-xs text-[#111312] focus:outline-none focus:ring-2 focus:ring-[#1F8476]/20"
+                  />
+                </div>
+              </div>
+
+              {rangeDates.length > 0 && (
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <label className="text-xs font-semibold text-[#111312]">
+                      Configure Each Day ({rangeDates.length} day{rangeDates.length === 1 ? "" : "s"})
+                    </label>
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next: Record<string, "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION"> = {};
+                          rangeDates.forEach((d) => { next[d] = "PUBLIC"; });
+                          setRangeDayModes(next);
+                        }}
+                        className="font-medium text-emerald-700 hover:underline"
+                      >
+                        All Normal
+                      </button>
+                      <span className="text-gray-300">|</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next: Record<string, "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION"> = {};
+                          rangeDates.forEach((d) => { next[d] = "EL_DEDUCTION"; });
+                          setRangeDayModes(next);
+                        }}
+                        className="font-medium text-purple-700 hover:underline"
+                      >
+                        All Deduct EL
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-44 overflow-y-auto border border-[#DDE3EA] rounded-xl divide-y divide-[#EDF1F6]">
+                    {rangeDates.map((ds) => {
+                      const mode = rangeDayModes[ds] ?? "PUBLIC";
+                      const dayLabel = getDayOfWeek(ds);
+                      return (
+                        <div key={ds} className="flex items-center justify-between px-3 py-2 text-xs">
+                          <div>
+                            <span className="font-medium text-[#111312]">{formatDate(ds)}</span>
+                            <span className="ml-2 text-[#697586]">({dayLabel})</span>
+                          </div>
+                          <select
+                            value={mode}
+                            onChange={(e) =>
+                              setRangeDayModes((prev) => ({
+                                ...prev,
+                                [ds]: e.target.value as "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION",
+                              }))
+                            }
+                            className={`h-7 px-2 rounded-lg border text-[11px] font-semibold ${
+                              mode === "EL_DEDUCTION"
+                                ? "bg-purple-50 text-purple-700 border-purple-200"
+                                : mode === "OPTIONAL"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            }`}
+                          >
+                            <option value="PUBLIC">Normal Holiday (Paid)</option>
+                            <option value="EL_DEDUCTION">Mandatory Leave (Deduct 1 EL)</option>
+                            <option value="OPTIONAL">Optional Holiday</option>
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-[#4B5D6B] mt-1.5">
+                    Summary:{" "}
+                    <strong>{rangeDates.filter((d) => (rangeDayModes[d] ?? "PUBLIC") !== "EL_DEDUCTION").length}</strong> Normal/Optional Holiday(s) +{" "}
+                    <strong className="text-purple-700">
+                      {rangeDates.filter((d) => (rangeDayModes[d] ?? "PUBLIC") === "EL_DEDUCTION").length}
+                    </strong>{" "}
+                    EL Deduction Day(s) (auto-deducted from employees&apos; EL balance; LWP if 0 EL).
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-[#111312] mb-1">
+                  Publication Status
+                </label>
+                <select
+                  value={formStatus}
+                  onChange={(e) => setFormStatus(e.target.value as HolidayStatus)}
+                  className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
+                >
+                  <option value="PUBLISHED">Published</option>
+                  <option value="DRAFT">Draft</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[#111312]">
+                    Applicable Locations *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSelectAllBranches}
+                    className="text-[11px] font-medium text-[#1F8476] hover:underline"
+                  >
+                    {formBranchIds.length === branches.length ? "Deselect All" : "Select All"}
+                  </button>
+                </div>
+                <div className="max-h-32 overflow-y-auto border border-[#DDE3EA] rounded-xl p-2.5 space-y-1.5">
+                  {branches.map((b: any) => (
+                    <label
+                      key={b.id}
+                      className="flex items-center gap-2 text-xs text-[#111312] cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={formBranchIds.includes(b.id)}
+                        onChange={() => handleToggleBranch(b.id)}
+                        className="rounded border-[#DDE3EA] text-[#1F8476]"
+                      />
+                      <span>
+                        {b.name} ({b.city})
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={rangeSubmitting || rangeDates.length === 0}>
+                  {rangeSubmitting ? "Creating..." : `Create ${rangeDates.length} Holiday(s)`}
+                </Button>
+              </div>
+            </form>
+          ) : !editingHoliday && modalMode === "BULK" ? (
             <form onSubmit={handleBulkSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#111312] mb-1">
@@ -656,12 +912,13 @@ export function HolidaysPage() {
                   Classification
                 </label>
                 <select
-                  value={formIsOptional ? "OPTIONAL" : "PUBLIC"}
-                  onChange={(e) => setFormIsOptional(e.target.value === "OPTIONAL")}
+                  value={formClassType}
+                  onChange={(e) => setFormClassType(e.target.value as "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION")}
                   className="w-full h-9 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
                 >
                   <option value="PUBLIC">Public Holiday</option>
                   <option value="OPTIONAL">Optional Holiday</option>
+                  <option value="EL_DEDUCTION">Mandatory EL Leave (Deduct 1 EL)</option>
                 </select>
               </div>
               <div>

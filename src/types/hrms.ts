@@ -349,6 +349,7 @@ export interface Holiday {
   day: string;
   year?: number;
   isOptional: boolean;
+  deductEl?: boolean;
   status?: HolidayStatus;
   applicableBranchIds: string[];
   createdBy?: string;

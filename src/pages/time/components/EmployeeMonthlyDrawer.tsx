@@ -465,7 +465,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                               if (dbCode === "EL") return "EL|EL";
                               return dbCode;
                             }
-                            if (item.holiday) return "Holiday";
+                            if (item.holiday && !(item.holiday as any).deductEl) return "Holiday";
                             const dayOfWeek = new Date(item.dateStr + "T00:00:00").getDay();
                             const st = item.record?.status;
                             if (!st && dayOfWeek === 0) return "Off";

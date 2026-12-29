@@ -1245,6 +1245,10 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
               return next;
             });
           }
+          if (data.deductEl) {
+            void apiRequest<{ data: any }>("/leaves").then(() => refreshLeaves());
+            void refreshAttendance();
+          }
         })
         .catch(() => {});
       return newHoliday;
@@ -1310,7 +1314,14 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       void apiRequest(`/leaves/holidays/${id}`, {
         method: "PUT",
         body: JSON.stringify(updatedHoliday),
-      }).catch(() => {});
+      })
+        .then(() => {
+          if (existing.deductEl || updates.deductEl) {
+            void refreshLeaves();
+            void refreshAttendance();
+          }
+        })
+        .catch(() => {});
       return true;
     },
     [holidays, canManageHolidays, user, toast]
@@ -1336,7 +1347,14 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       toast.info(`Holiday "${existing.name}" deleted.`);
       void apiRequest(`/leaves/holidays/${id}`, {
         method: "DELETE",
-      }).catch(() => {});
+      })
+        .then(() => {
+          if (existing.deductEl) {
+            void refreshLeaves();
+            void refreshAttendance();
+          }
+        })
+        .catch(() => {});
       return true;
     },
     [holidays, canManageHolidays, user, toast]

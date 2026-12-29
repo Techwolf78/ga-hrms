@@ -250,7 +250,7 @@ export function AttendanceCorrectionPage() {
   const holidayDates = useMemo(() => {
     const set = new Set<string>();
     for (const h of holidays ?? []) {
-      if (h.date) set.add(String(h.date).slice(0, 10));
+      if (h.date && !h.deductEl) set.add(String(h.date).slice(0, 10));
     }
     return set;
   }, [holidays]);
