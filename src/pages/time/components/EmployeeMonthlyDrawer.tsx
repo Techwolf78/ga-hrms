@@ -271,7 +271,6 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
   const getCellStyle = (item: (typeof dayEntries)[number]) => {
     const dbCode = (item.record as any)?.correctionCode as string | undefined;
     if (dbCode === "-") return "bg-white border-surface-border text-text-secondary";
-    if (dbCode && dbCode.toUpperCase().includes("OD")) return "bg-sky-50 border-sky-200 text-sky-900";
     if (isAutoPresent && !item.holiday && !item.isWeekend) {
       return "bg-emerald-50 border-emerald-200 text-emerald-900";
     }
@@ -475,10 +474,9 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                             if (dbCode) {
                               const u = dbCode.toUpperCase().trim();
                               if (u === "-") return "—";
-                              if (u === "P" || u === "P|P") return "P|P";
+                              if (u === "P" || u === "P|P" || u === "OD" || u === "OD|OD" || u === "TOUR" || u === "TOUR|TOUR") return "P|P";
                               if (u === "A" || u === "A|A") return "A|A";
                               if (u === "L" || u === "LATE") return "LATE";
-                              if (u === "OD" || u === "OD|OD" || u === "TOUR" || u === "TOUR|TOUR") return "OD";
                               if (u === "WO" || u === "WO|WO") return "OFF";
                               if (u === "LWP" || u === "LWP|LWP") return "LWP|LWP";
                               if (u === "CL" || u === "CL|CL") return "CL|CL";

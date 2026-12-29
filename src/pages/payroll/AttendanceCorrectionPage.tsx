@@ -13,11 +13,6 @@ type UiCode =
   | "HD"
   | "A|P"
   | "L"
-  | "OD"
-  | "OD|P"
-  | "P|OD"
-  | "OD|A"
-  | "A|OD"
   | "LWP"
   | "CL"
   | "SL"
@@ -49,11 +44,6 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   HD: "HALF_DAY",
   "A|P": "HALF_DAY",
   L: "LATE",
-  OD: "PRESENT",
-  "OD|P": "PRESENT",
-  "P|OD": "PRESENT",
-  "OD|A": "HALF_DAY",
-  "A|OD": "HALF_DAY",
   LWP: "LEAVE",
   CL: "LEAVE",
   SL: "LEAVE",
@@ -91,10 +81,9 @@ const BACKEND_TO_CODE: Record<string, UiCode> = {
 function normalizeDbCodeToUi(raw?: string | null): UiCode | null {
   if (!raw) return null;
   const u = raw.toUpperCase().trim();
-  if (u === "P|P" || u === "P") return "P";
+  if (u === "P|P" || u === "P" || u === "OD|OD" || u === "OD" || u === "TOUR|TOUR" || u === "TOUR") return "P";
   if (u === "A|A" || u === "A") return "A";
   if (u === "LATE" || u === "L") return "L";
-  if (u === "OD|OD" || u === "OD" || u === "TOUR|TOUR" || u === "TOUR") return "OD";
   if (u === "LWP|LWP" || u === "LWP") return "LWP";
   if (u === "CL|CL" || u === "CL") return "CL";
   if (u === "SL|SL" || u === "SL") return "SL";
@@ -114,11 +103,6 @@ const CODE_COLORS: Record<UiCode, string> = {
   HD: "bg-amber-50 text-amber-700 border-amber-200",
   "A|P": "bg-amber-50 text-amber-700 border-amber-200",
   L: "bg-orange-50 text-orange-700 border-orange-200",
-  OD: "bg-sky-50 text-sky-700 border-sky-200",
-  "OD|P": "bg-sky-50 text-sky-700 border-sky-200",
-  "P|OD": "bg-sky-50 text-sky-700 border-sky-200",
-  "OD|A": "bg-amber-50 text-amber-700 border-amber-200",
-  "A|OD": "bg-amber-50 text-amber-700 border-amber-200",
   LWP: "bg-rose-50 text-rose-700 border-rose-200",
   CL: "bg-blue-50 text-blue-700 border-blue-200",
   SL: "bg-indigo-50 text-indigo-700 border-indigo-200",
@@ -145,7 +129,7 @@ const CODE_COLORS: Record<UiCode, string> = {
   "-": "bg-white text-gray-400 border-gray-200",
 };
 
-const PAID_HALVES = new Set(["P", "OD", "CL", "SL", "EL", "OH", "WO", "H"]);
+const PAID_HALVES = new Set(["P", "CL", "SL", "EL", "OH", "WO", "H"]);
 
 function evaluateCodeCounts(code: UiCode): { present: number; absent: number } {
   if (code === "-") return { present: 0, absent: 0 };
@@ -298,7 +282,7 @@ export function AttendanceCorrectionPage() {
     const typeCodeById: Record<string, UiCode> = {};
     for (const lt of leaveTypes ?? []) {
       const code = String(lt.code || lt.name || "").toUpperCase();
-      if (code.includes("TOUR")) typeCodeById[lt.id] = "OD";
+      if (code.includes("TOUR")) typeCodeById[lt.id] = "P";
       else if (code.includes("LWP") || code.includes("LOP") || code.includes("LOSS OF PAY")) typeCodeById[lt.id] = "LWP";
       else if (code.includes("OH") || code.includes("OPTIONAL")) typeCodeById[lt.id] = "OH";
       else if (code.includes("SL") || code.includes("SICK")) typeCodeById[lt.id] = "SL";
@@ -310,8 +294,8 @@ export function AttendanceCorrectionPage() {
       if (lr.status !== "APPROVED" || !lr.fromDate || !lr.toDate) continue;
       const baseCode: UiCode = typeCodeById[lr.leaveTypeId] ?? "CL";
       const code: UiCode =
-        baseCode === "OD" && lr.isHalfDay
-          ? "OD|P"
+        baseCode === "P" && lr.isHalfDay
+          ? "HD"
           : lr.isHalfDay && (baseCode === "CL" || baseCode === "SL" || baseCode === "EL" || baseCode === "LWP")
             ? (lr.halfDaySession === "AFTERNOON" ? (`P|${baseCode}` as UiCode) : (`${baseCode}|P` as UiCode))
             : baseCode;
@@ -671,9 +655,6 @@ export function AttendanceCorrectionPage() {
                               >
                                 <option value="-" className="bg-white text-gray-900">-</option>
                                 <option value="P" className="bg-white text-gray-900">P|P</option>
-                                <option value="OD" className="bg-white text-gray-900">OD</option>
-                                <option value="OD|P" className="bg-white text-gray-900">OD|P</option>
-                                <option value="P|OD" className="bg-white text-gray-900">P|OD</option>
                                 <option value="A" className="bg-white text-gray-900">A|A</option>
                                 <option value="HD" className="bg-white text-gray-900">P|A</option>
                                 <option value="A|P" className="bg-white text-gray-900">A|P</option>
