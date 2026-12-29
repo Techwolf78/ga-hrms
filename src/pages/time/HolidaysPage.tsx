@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   FileEdit,
   AlertCircle,
+  RotateCcw,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
@@ -77,6 +78,8 @@ export function HolidaysPage() {
   const [rangeToDate, setRangeToDate] = useState("");
   const [rangeDayModes, setRangeDayModes] = useState<Record<string, "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION">>({});
   const [rangeSubmitting, setRangeSubmitting] = useState(false);
+  const [undoingId, setUndoingId] = useState<string | null>(null);
+  const [lastElBanner, setLastElBanner] = useState<{ ids: string[]; label: string } | null>(null);
 
   const rangeDates = useMemo(() => {
     if (!rangeFromDate || !rangeToDate || rangeToDate < rangeFromDate) return [];
@@ -237,7 +240,7 @@ export function HolidaysPage() {
     }
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const isOptional = formClassType === "OPTIONAL";
     const deductEl = formClassType === "EL_DEDUCTION";
@@ -251,6 +254,39 @@ export function HolidaysPage() {
         applicableBranchIds: formBranchIds,
       });
       if (ok) setIsModalOpen(false);
+    } else if (deductEl) {
+      if (!formName.trim() || !formDate || formBranchIds.length === 0) {
+        toast.error("Holiday name, date, and at least one location are required.");
+        return;
+      }
+      setRangeSubmitting(true);
+      try {
+        const res: any = await apiRequest("/leaves/holidays", {
+          method: "POST",
+          body: JSON.stringify({
+            name: formName.trim(),
+            date: formDate,
+            isOptional: false,
+            deductEl: true,
+            status: formStatus,
+            applicableBranchIds: formBranchIds,
+          }),
+        });
+        const created = res?.data ?? res;
+        toast.success(`EL Holiday "${formName.trim()}" created & EL deducted.`);
+        if (created?.id) {
+          setLastElBanner({
+            ids: [created.id],
+            label: `"${formName.trim()}" (${formatDate(formDate)}) — 1 EL deducted across employees`,
+          });
+        }
+        if (typeof refreshData === "function") await refreshData();
+        setIsModalOpen(false);
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to create EL holiday.");
+      } finally {
+        setRangeSubmitting(false);
+      }
     } else {
       const created = addHoliday({
         name: formName,
@@ -272,7 +308,7 @@ export function HolidaysPage() {
     }
     setRangeSubmitting(true);
     try {
-      await apiRequest("/leaves/holidays/batch", {
+      const res: any = await apiRequest("/leaves/holidays/batch", {
         method: "POST",
         body: JSON.stringify({
           name: formName.trim(),
@@ -288,10 +324,17 @@ export function HolidaysPage() {
           }),
         }),
       });
+      const createdList: any[] = res?.data ?? res ?? [];
       const elCount = rangeDates.filter((d) => (rangeDayModes[d] ?? "PUBLIC") === "EL_DEDUCTION").length;
       toast.success(
-        `Created ${rangeDates.length} holiday day(s)${elCount > 0 ? ` (${elCount} EL deducted per eligible employee)` : ""}.`
+        `Created ${rangeDates.length} holiday day(s)${elCount > 0 ? ` (${elCount} EL deducted per employee)` : ""}.`
       );
+      if (elCount > 0 && Array.isArray(createdList) && createdList.length > 0) {
+        setLastElBanner({
+          ids: createdList.map((h: any) => h.id).filter(Boolean),
+          label: `"${formName.trim()}" (${createdList.length} days, ${elCount} EL deducted)`,
+        });
+      }
       if (typeof refreshData === "function") {
         await refreshData();
       }
@@ -303,14 +346,60 @@ export function HolidaysPage() {
     }
   };
 
+  const handleUndoElHoliday = async (h: Holiday) => {
+    if (
+      !window.confirm(
+        `Undo EL deduction for "${h.name}" (${formatDate(h.date)})?\n\nThis will restore 1 EL back to employees' accounts and revert it to a Normal Public Holiday.`
+      )
+    ) {
+      return;
+    }
+    setUndoingId(h.id);
+    try {
+      await apiRequest(`/leaves/holidays/${h.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ deductEl: false }),
+      });
+      toast.success(`EL deduction undone for "${h.name}" — 1 EL restored to employees.`);
+      if (typeof refreshData === "function") await refreshData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to undo EL deduction.");
+    } finally {
+      setUndoingId(null);
+    }
+  };
+
+  const handleUndoBanner = async () => {
+    if (!lastElBanner || lastElBanner.ids.length === 0) return;
+    setUndoingId("banner");
+    try {
+      for (const hid of lastElBanner.ids) {
+        await apiRequest(`/leaves/holidays/${hid}`, { method: "DELETE" });
+      }
+      toast.success("Holiday batch removed & all deducted EL restored.");
+      setLastElBanner(null);
+      if (typeof refreshData === "function") await refreshData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to undo holiday.");
+    } finally {
+      setUndoingId(null);
+    }
+  };
+
   const handleTogglePublish = (h: Holiday) => {
     const nextStatus: HolidayStatus = isHolidayPublished(h) ? "DRAFT" : "PUBLISHED";
     updateHoliday(h.id, { status: nextStatus });
   };
 
-  const handleDelete = (h: Holiday) => {
-    if (window.confirm(`Delete holiday "${h.name}" (${formatDate(h.date)})?`)) {
+  const handleDelete = async (h: Holiday) => {
+    const msg = h.deductEl
+      ? `Delete EL holiday "${h.name}" (${formatDate(h.date)}) and restore 1 EL back to employees?`
+      : `Delete holiday "${h.name}" (${formatDate(h.date)})?`;
+    if (window.confirm(msg)) {
       deleteHoliday(h.id);
+      if (h.deductEl && typeof refreshData === "function") {
+        setTimeout(() => void refreshData(), 600);
+      }
     }
   };
 
@@ -362,6 +451,34 @@ export function HolidaysPage() {
           )}
         </div>
       </div>
+
+      {isAdmin && lastElBanner && (
+        <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-purple-900">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="w-4 h-4 text-purple-700 shrink-0" />
+            <span>
+              <strong>EL Deduction Applied:</strong> {lastElBanner.label}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={undoingId === "banner"}
+              onClick={handleUndoBanner}
+              className="px-3 py-1.5 rounded-lg bg-purple-700 text-white font-semibold hover:bg-purple-800 disabled:opacity-60"
+            >
+              {undoingId === "banner" ? "Restoring EL..." : "Undo & Restore EL"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastElBanner(null)}
+              className="px-2 py-1 text-purple-700 hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Warning if non-admin employee has no assigned branch */}
       {!isAdmin && !currentEmployee?.branchId && (
@@ -520,6 +637,18 @@ export function HolidaysPage() {
                       {isAdmin && (
                         <td className="py-3.5 px-5 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            {h.deductEl && (
+                              <button
+                                type="button"
+                                disabled={undoingId === h.id}
+                                onClick={() => handleUndoElHoliday(h)}
+                                title="Undo EL Deduction & Restore EL to Employees"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 text-[11px] font-semibold disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                {undoingId === h.id ? "Undoing..." : "Undo EL"}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleTogglePublish(h)}
