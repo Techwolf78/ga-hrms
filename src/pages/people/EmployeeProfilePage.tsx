@@ -63,7 +63,7 @@ import {
   shortFileFormat,
 } from "../../lib/documentCatalog";
 import { EmployeeDocument } from "../../types/hrms";
-import { formatDate, formatINR, formatTime } from "../../lib/utils";
+import { calculateSalaryComponents, formatDate, formatINR, formatTime } from "../../lib/utils";
 import { useToast } from "../../lib/toastContext";
 
 export function EmployeeProfilePage() {
@@ -1695,128 +1695,164 @@ export function EmployeeProfilePage() {
             </TabContent>
           )}
 
-          {/* TAB 6: PAYROLL (Coming Soon for Manager & Employee; real values for Admin/HR) */}
+          {/* TAB 6: PAYROLL (visible to Admin/HR and the employee themselves; Payslips stay Admin-only for now) */}
           {canViewFinancials && (
             <TabContent value="payroll">
-              {!isAdmin ? (
-                <div className="py-16 px-6 text-center space-y-2 border border-[#E5E7EB] rounded-lg bg-[#F9FAFB]">
-                  <p className="text-xs font-medium uppercase tracking-wider text-[#6B7280]">
-                    Coming soon
-                  </p>
-                  <h4 className="text-base font-semibold text-[#111312]">
-                    Payroll &amp; Compensation
-                  </h4>
-                  <p className="text-xs text-[#6B7280] max-w-sm mx-auto leading-relaxed">
-                    Compensation breakdowns, deductions, and monthly payslips are under development
-                    and will be available here soon.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  <div className="p-4 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] flex items-center justify-between">
-                    <div>
-                      <span className="text-xs text-[#697586] font-medium">Monthly Compensation Structure</span>
-                      <p className="text-2xl font-bold text-[#1B2430] mt-0.5">
-                        {formatINR(salary?.monthlyCtc ?? employee.monthlyCtc ?? 0)} / month
-                      </p>
-                    </div>
-                    <Button
-                      onClick={() => navigate(`/payroll/payslips?emp=${employee.id}`)}
-                      variant="primary"
-                      size="sm"
-                      className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
-                    >
-                      View All Payslips
-                    </Button>
-                  </div>
+              {(() => {
+                const monthlyCtc = salary?.monthlyCtc ?? employee.monthlyCtc ?? 0;
+                const fallback = calculateSalaryComponents(monthlyCtc);
+                const hasComponents = Boolean(
+                  salary && (salary.basic > 0 || salary.hra > 0 || salary.specialAllowance > 0)
+                );
+                const basic = hasComponents ? salary!.basic : fallback.basic;
+                const hra = hasComponents ? salary!.hra : fallback.hra;
+                const special = hasComponents ? salary!.specialAllowance : fallback.specialAllowance;
+                const gross = basic + hra + special;
+                const pfEmployer = (salary as any)?.pfEmployer ?? fallback.totalEmployerPf;
+                const esicEmployer = (salary as any)?.esicEmployer ?? fallback.esicEmployer;
+                const pfEmployee = salary?.pfEmployee ?? fallback.pfEmployee;
+                const pt = salary?.professionalTax ?? fallback.professionalTax;
+                const esicEmployee = salary?.esicEmployee ?? fallback.esicEmployee;
+                const tds = salary?.tdsMonthly ?? 0;
+                const otherDed = salary?.otherDeductions ?? 0;
+                const totalEmpDeductions = pfEmployee + pt + esicEmployee + tds + otherDed;
+                const inHand = Math.max(0, gross - totalEmpDeductions);
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                    {/* Earnings */}
-                    <div className="p-4 border border-[#DDE3EA] rounded-xl space-y-2.5 bg-white">
-                      <h5 className="font-bold text-emerald-700 uppercase tracking-wider text-[11px]">
-                        Earnings Breakdown
-                      </h5>
-                      <div className="flex justify-between">
-                        <span className="text-[#697586]">Basic Salary (50%):</span>
-                        <span className="font-semibold text-[#1B2430]">
-                          {formatINR(salary?.basic ?? (employee.monthlyCtc || 0) * 0.5)}
+                return (
+                  <div className="space-y-6">
+                    <div className="p-4 bg-[#F7F9FB] rounded-xl border border-[#DDE3EA] flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <span className="text-xs text-[#697586] font-medium">
+                          Monthly Compensation Structure (CTC)
                         </span>
+                        <p className="text-2xl font-bold text-[#1B2430] mt-0.5">
+                          {formatINR(monthlyCtc)} / month
+                        </p>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#697586]">House Rent Allowance (HRA):</span>
-                        <span className="font-semibold text-[#1B2430]">
-                          {formatINR(salary?.hra ?? (employee.monthlyCtc || 0) * 0.25)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#697586]">Special Allowance:</span>
-                        <span className="font-semibold text-[#1B2430]">
-                          {formatINR(salary?.specialAllowance ?? (employee.monthlyCtc || 0) * 0.25)}
-                        </span>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <span className="text-[11px] text-[#697586] font-medium block">
+                            Est. Monthly In-Hand
+                          </span>
+                          <span className="text-lg font-bold text-emerald-700">
+                            {formatINR(inHand)}
+                          </span>
+                        </div>
+                        {isAdmin && (
+                          <Button
+                            onClick={() => navigate(`/payroll/payslips?emp=${employee.id}`)}
+                            variant="primary"
+                            size="sm"
+                            className="bg-[#111312] hover:bg-[#16665b] text-white font-bold"
+                          >
+                            View All Payslips
+                          </Button>
+                        )}
                       </div>
                     </div>
 
-                    {/* Deductions */}
-                    <div className="p-4 border border-[#DDE3EA] rounded-xl space-y-2.5 bg-white">
-                      <h5 className="font-bold text-rose-700 uppercase tracking-wider text-[11px]">
-                        Statutory Deductions
-                      </h5>
-                      <div className="flex justify-between">
-                        <span className="text-[#697586]">Employee PF (12%):</span>
-                        <span className="font-semibold text-rose-600">
-                          {formatINR(salary?.pfEmployee ?? 0)}
-                        </span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                      {/* Earnings */}
+                      <div className="p-4 border border-[#DDE3EA] rounded-xl space-y-2.5 bg-white">
+                        <h5 className="font-bold text-emerald-700 uppercase tracking-wider text-[11px]">
+                          Earnings Breakdown (Gross)
+                        </h5>
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">Basic Salary (50%):</span>
+                          <span className="font-semibold text-[#1B2430]">{formatINR(basic)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">House Rent Allowance (HRA, 30%):</span>
+                          <span className="font-semibold text-[#1B2430]">{formatINR(hra)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">Special Allowance (20%):</span>
+                          <span className="font-semibold text-[#1B2430]">{formatINR(special)}</span>
+                        </div>
+                        <div className="flex justify-between pt-2 border-t border-[#DDE3EA] font-semibold">
+                          <span className="text-[#1B2430]">Monthly Gross:</span>
+                          <span className="text-[#1B2430]">{formatINR(gross)}</span>
+                        </div>
+                        {(pfEmployer > 0 || esicEmployer > 0) && (
+                          <div className="pt-2 border-t border-dashed border-[#DDE3EA] space-y-1.5 text-[11px]">
+                            <div className="flex justify-between text-[#697586]">
+                              <span>Employer PF (13%):</span>
+                              <span>+{formatINR(pfEmployer)}</span>
+                            </div>
+                            {esicEmployer > 0 && (
+                              <div className="flex justify-between text-[#697586]">
+                                <span>Employer ESIC (3.25%):</span>
+                                <span>+{formatINR(esicEmployer)}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#697586]">Professional Tax (PT):</span>
-                        <span className="font-semibold text-rose-600">
-                          {formatINR(salary?.professionalTax ?? 0)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#697586]">Employee ESIC (0.75%):</span>
-                        <span className="font-semibold text-rose-600">
-                          {formatINR(salary?.esicEmployee ?? 0)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#697586]">Estimated Monthly TDS:</span>
-                        <span className="font-semibold text-rose-600">
-                          {formatINR(salary?.tdsMonthly ?? 0)}
-                        </span>
+
+                      {/* Deductions */}
+                      <div className="p-4 border border-[#DDE3EA] rounded-xl space-y-2.5 bg-white">
+                        <h5 className="font-bold text-rose-700 uppercase tracking-wider text-[11px]">
+                          Statutory Deductions
+                        </h5>
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">Employee PF (12%):</span>
+                          <span className="font-semibold text-rose-600">{formatINR(pfEmployee)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">Professional Tax (PT):</span>
+                          <span className="font-semibold text-rose-600">{formatINR(pt)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">Employee ESIC (0.75%):</span>
+                          <span className="font-semibold text-rose-600">{formatINR(esicEmployee)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#697586]">Monthly TDS:</span>
+                          <span className="font-semibold text-rose-600">{formatINR(tds)}</span>
+                        </div>
+                        {otherDed > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-[#697586]">Other Deductions:</span>
+                            <span className="font-semibold text-rose-600">{formatINR(otherDed)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between pt-2 border-t border-[#DDE3EA] font-semibold">
+                          <span className="text-[#1B2430]">Total Employee Deductions:</span>
+                          <span className="text-rose-700">-{formatINR(totalEmpDeductions)}</span>
+                        </div>
                       </div>
                     </div>
+                    {((employee.joiningBonusAmount ?? 0) > 0 ||
+                      (employee.performanceBonusAmount ?? 0) > 0) && (
+                      <div className="p-4 border border-[#DDE3EA] rounded-xl bg-white text-xs space-y-2">
+                        <h5 className="font-bold text-[#1B2430] uppercase tracking-wider text-[11px]">
+                          Variable Compensation
+                        </h5>
+                        {(employee.joiningBonusAmount ?? 0) > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-[#697586]">
+                              Joining Bonus ({employee.joiningBonusFrequency || "YEARLY"}):
+                            </span>
+                            <span className="font-semibold text-[#1B2430]">
+                              {formatINR(employee.joiningBonusAmount || 0)}
+                            </span>
+                          </div>
+                        )}
+                        {(employee.performanceBonusAmount ?? 0) > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-[#697586]">
+                              PLI ({employee.performanceBonusFrequency || "YEARLY"}):
+                            </span>
+                            <span className="font-semibold text-[#1B2430]">
+                              {formatINR(employee.performanceBonusAmount || 0)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  {((employee.joiningBonusAmount ?? 0) > 0 ||
-                    (employee.performanceBonusAmount ?? 0) > 0) && (
-                    <div className="p-4 border border-[#DDE3EA] rounded-xl bg-white text-xs space-y-2">
-                      <h5 className="font-bold text-[#1B2430] uppercase tracking-wider text-[11px]">
-                        Variable Compensation
-                      </h5>
-                      {(employee.joiningBonusAmount ?? 0) > 0 && (
-                        <div className="flex justify-between">
-                          <span className="text-[#697586]">
-                            Joining Bonus ({employee.joiningBonusFrequency || "YEARLY"}):
-                          </span>
-                          <span className="font-semibold text-[#1B2430]">
-                            {formatINR(employee.joiningBonusAmount || 0)}
-                          </span>
-                        </div>
-                      )}
-                      {(employee.performanceBonusAmount ?? 0) > 0 && (
-                        <div className="flex justify-between">
-                          <span className="text-[#697586]">
-                            PLI ({employee.performanceBonusFrequency || "YEARLY"}):
-                          </span>
-                          <span className="font-semibold text-[#1B2430]">
-                            {formatINR(employee.performanceBonusAmount || 0)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+                );
+              })()}
             </TabContent>
           )}
 
