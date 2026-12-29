@@ -8,6 +8,7 @@ import {
   Users,
   Coins,
   ShieldCheck,
+  ArrowLeft,
   ArrowRight,
   RotateCcw,
 } from "lucide-react";
@@ -186,19 +187,23 @@ export function PayrollRunPage() {
     };
   };
 
-  // Compute live calculations
+  // Compute live calculations (matches table row adjGross / adjTotalDeduction / adjNet)
   const selectedEmployees = employees.filter((e) =>
     selectedEmpIds.includes(e.id),
   );
-  const totalGross = selectedEmployees.reduce(
-    (sum, e) => sum + getEmployeePayrollComponents(e).gross,
-    0,
+  const { totalGross, totalNet } = selectedEmployees.reduce(
+    (acc, e) => {
+      const c = getEmployeePayrollComponents(e);
+      const incVal = customIncentives[e.id] ?? c.incentive;
+      const tdsVal = customTds[e.id] ?? c.tds;
+      const adjGross = c.payableAsPerAttendance + incVal;
+      const adjTotalDeduction = c.pt + c.esic + c.pf + tdsVal + c.deduction;
+      acc.totalGross += adjGross;
+      acc.totalNet += Math.max(0, adjGross - adjTotalDeduction);
+      return acc;
+    },
+    { totalGross: 0, totalNet: 0 },
   );
-  const totalDeductions = selectedEmployees.reduce((sum, e) => {
-    const c = getEmployeePayrollComponents(e);
-    return sum + c.pf + c.pt + c.tds;
-  }, 0);
-  const totalNet = totalGross - totalDeductions;
 
   const toggleSelectAll = () => {
     if (selectedEmpIds.length === employees.length) {
@@ -255,6 +260,16 @@ export function PayrollRunPage() {
             Tax, and generate locked salary registers.
           </p>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => navigate("/payroll/attendance-correction")}
+          leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+          className="shrink-0"
+        >
+          Back to Attendance Correction
+        </Button>
       </div>
 
       {isCompleted ? (
