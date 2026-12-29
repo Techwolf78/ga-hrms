@@ -75,6 +75,23 @@ const BACKEND_TO_CODE: Record<string, UiCode> = {
   HOLIDAY: "H",
 };
 
+function normalizeDbCodeToUi(raw?: string | null): UiCode | null {
+  if (!raw) return null;
+  const u = raw.toUpperCase().trim();
+  if (u === "P|P" || u === "P") return "P";
+  if (u === "A|A" || u === "A") return "A";
+  if (u === "LATE" || u === "L") return "L";
+  if (u === "LWP|LWP" || u === "LWP") return "LWP";
+  if (u === "CL|CL" || u === "CL") return "CL";
+  if (u === "SL|SL" || u === "SL") return "SL";
+  if (u === "EL|EL" || u === "EL") return "EL";
+  if (u === "P|A" || u === "HD") return "HD";
+  if (u === "WO|WO" || u === "WO") return "WO";
+  if (u === "H|H" || u === "H") return "H";
+  if (u in CODE_COLORS) return u as UiCode;
+  return null;
+}
+
 const CODE_COLORS: Record<UiCode, string> = {
   P: "bg-emerald-50 text-emerald-700 border-emerald-200",
   A: "bg-rose-50 text-rose-700 border-rose-200",
@@ -215,7 +232,7 @@ export function AttendanceCorrectionPage() {
     const source = fetchedRecords.length > 0 ? fetchedRecords : attendanceRecords ?? [];
     for (const rec of source) {
       if (rec.date?.startsWith(selectedMonth)) {
-        let code: UiCode = (rec.correctionCode as UiCode) || BACKEND_TO_CODE[rec.status] || "-";
+        let code: UiCode = normalizeDbCodeToUi(rec.correctionCode) || BACKEND_TO_CODE[rec.status] || "-";
         if (!rec.correctionCode && rec.status === "ABSENT" && (rec.lateMinutes ?? 0) > 0) {
           code = "LWP";
         }
@@ -635,7 +652,7 @@ export function AttendanceCorrectionPage() {
                                 onChange={(e) =>
                                   handleStatusChange(emp.id, dateStr, e.target.value as UiCode)
                                 }
-                                className={`w-[78px] text-[11px] font-semibold rounded-md border px-1 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-gray-950/20 text-center disabled:opacity-75 disabled:cursor-not-allowed ${CODE_COLORS[code]}`}
+                                className={`w-[78px] text-[11px] font-semibold rounded-md border px-1 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-gray-950/20 text-center disabled:opacity-75 disabled:cursor-not-allowed ${CODE_COLORS[code] || CODE_COLORS["-"]}`}
                               >
                                 <option value="-" className="bg-white text-gray-900">-</option>
                                 <option value="P" className="bg-white text-gray-900">P|P</option>
