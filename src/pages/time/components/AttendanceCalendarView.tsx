@@ -447,7 +447,7 @@ export function AttendanceCalendarView({
                 statusBadgeClass = "text-amber-700 bg-amber-50 border border-amber-200";
               } else if (status === "ABSENT") {
                 cellBg = "bg-rose-50/20";
-                statusLabel = "A|A";
+                statusLabel = (cell.record?.lateMinutes ?? 0) > 0 ? "LWP|LWP" : "A|A";
                 statusBadgeClass = "text-rose-700 bg-rose-50 border border-rose-200";
               } else if (status === "LEAVE" || approvedLeave) {
                 cellBg = "bg-purple-50/25";

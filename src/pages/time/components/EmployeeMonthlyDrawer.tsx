@@ -471,7 +471,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                             if (st === "PRESENT") return item.record?.lastOut ? "P|P" : "P|A";
                             if (st === "LATE") return "LATE";
                             if (st === "HALF_DAY") return "LWP|P";
-                            if (st === "ABSENT") return "A|A";
+                            if (st === "ABSENT") return (item.record?.lateMinutes ?? 0) > 0 ? "LWP|LWP" : "A|A";
                             if (st === "LEAVE" || item.isLeave) return "LWP|LWP";
                             if (item.isWeekend) return "Off";
                             if (isAutoPresent) return "P|P";
