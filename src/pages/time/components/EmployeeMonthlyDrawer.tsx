@@ -466,15 +466,17 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                               return dbCode;
                             }
                             if (item.holiday) return "Holiday";
+                            const dayOfWeek = new Date(item.dateStr + "T00:00:00").getDay();
                             const st = item.record?.status;
-                            if (!st && item.isWeekend) return "Off";
+                            if (!st && dayOfWeek === 0) return "Off";
                             if (st === "PRESENT") return item.record?.lastOut ? "P|P" : "P|A";
                             if (st === "LATE") return "LATE";
                             if (st === "HALF_DAY") return "LWP|P";
                             if (st === "ABSENT") return (item.record?.lateMinutes ?? 0) > 0 ? "LWP|LWP" : "A|A";
                             if (st === "LEAVE" || item.isLeave) return "LWP|LWP";
-                            if (item.isWeekend) return "Off";
-                            if (isAutoPresent) return "P|P";
+                            if (isAutoPresent && dayOfWeek !== 0) return "P|P";
+                            const todayStr = new Date().toISOString().slice(0, 10);
+                            if (!st && item.dateStr < todayStr && dayOfWeek !== 0) return "A|A";
                             return "—";
                           })()}
                         </span>
