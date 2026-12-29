@@ -427,9 +427,16 @@ export function AttendanceCalendarView({
                       ? "text-amber-800 bg-amber-50 border border-amber-200 font-medium"
                       : "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
               } else if (status === "PRESENT") {
-                cellBg = "bg-white";
-                statusLabel = "P|P";
-                statusBadgeClass = "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
+                const hasOut = Boolean(cell.record?.lastOut);
+                if (cell.record && !hasOut) {
+                  cellBg = "bg-amber-50/20";
+                  statusLabel = "P|A";
+                  statusBadgeClass = "text-amber-700 bg-amber-50 border border-amber-200";
+                } else {
+                  cellBg = "bg-white";
+                  statusLabel = "P|P";
+                  statusBadgeClass = "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
+                }
               } else if (status === "LATE") {
                 cellBg = "bg-amber-50/20";
                 statusLabel = `Late (${cell.record?.lateMinutes || 15}m)`;
