@@ -405,7 +405,7 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
     storage.get(STORAGE_KEYS.NOTIFICATIONS, [])
   );
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => storage.get(STORAGE_KEYS.AUDIT_LOGS, []));
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [settings, setSettings] = useState<CompanySettings>(() => storage.get(STORAGE_KEYS.SETTINGS, {} as CompanySettings));
   const [jobs, setJobs] = useState<JobPosting[]>(() => storage.get<JobPosting[]>(STORAGE_KEYS.JOBS, []));
   const [candidates, setCandidates] = useState<Candidate[]>(() => storage.get<Candidate[]>(STORAGE_KEYS.CANDIDATES, []));
@@ -654,13 +654,9 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const loadSystem = async () => {
         try {
-          const [, logs] = await Promise.all([
-            syncNotificationsData(() => cancelled),
-            isHrOrAdmin ? apiRequest<AuditLog[]>("/system/audit-logs").catch(() => []) : Promise.resolve([]),
-          ]);
+          await syncNotificationsData(() => cancelled);
           if (!cancelled) {
-            setAuditLogs(logs || []);
-            storage.set(STORAGE_KEYS.AUDIT_LOGS, logs || []);
+            storage.remove(STORAGE_KEYS.AUDIT_LOGS);
           }
         } catch {
           // Backend offline or unauthenticated
@@ -769,7 +765,6 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         case STORAGE_KEYS.PAYSLIPS: setPayslips(value); break;
         case STORAGE_KEYS.DOCUMENTS: setDocuments(value); break;
         case STORAGE_KEYS.NOTIFICATIONS: setNotifications(value); break;
-        case STORAGE_KEYS.AUDIT_LOGS: setAuditLogs(value); break;
         case STORAGE_KEYS.SETTINGS: setSettings(value); break;
         case STORAGE_KEYS.JOBS: setJobs(value); break;
         case STORAGE_KEYS.CANDIDATES: setCandidates(value); break;

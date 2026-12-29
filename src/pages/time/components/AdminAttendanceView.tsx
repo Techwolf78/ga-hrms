@@ -6,9 +6,10 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useHrms } from "../../../lib/hrmsContext";
+import { apiRequest } from "../../../lib/apiClient";
 import { filterVisibleEmployees } from "../../../lib/employeeStatus";
 import { useAuth } from "../../../lib/authContext";
-import { AttendanceRecord, AttendanceRegularization, Employee } from "../../../types/hrms";
+import { AttendanceRecord, AttendanceRegularization, AuditLog, Employee } from "../../../types/hrms";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { Avatar } from "../../../components/ui/Avatar";
@@ -45,7 +46,6 @@ export function AdminAttendanceView({
     regularizations,
     approveRegularization,
     rejectRegularization,
-    auditLogs,
   } = useHrms();
   const employees = useMemo(() => filterVisibleEmployees(allEmployees), [allEmployees]);
 
@@ -54,12 +54,32 @@ export function AdminAttendanceView({
   );
   const [reviewingRequest, setReviewingRequest] = useState<AttendanceRegularization | null>(null);
   const [drawerEmployee, setDrawerEmployee] = useState<Employee | null>(null);
+  const [attendanceLogs, setAttendanceLogs] = useState<AuditLog[]>([]);
+  const [isAuditLoading, setIsAuditLoading] = useState(false);
 
   useEffect(() => {
     if (defaultTab) {
       setActiveTab(defaultTab);
     }
   }, [defaultTab]);
+
+  useEffect(() => {
+    if (activeTab !== "AUDIT") return;
+    const controller = new AbortController();
+    setIsAuditLoading(true);
+    apiRequest<AuditLog[]>("/system/audit-logs?module=Attendance&limit=15", {
+      signal: controller.signal,
+    })
+      .then((res) => setAttendanceLogs(res || []))
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setAttendanceLogs([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsAuditLoading(false);
+      });
+    return () => controller.abort();
+  }, [activeTab]);
 
   const adminEmpId = user?.employeeId;
 
@@ -352,10 +372,16 @@ export function AdminAttendanceView({
           </div>
 
           <div className="divide-y divide-surface-border text-xs">
-            {auditLogs
-              .filter((log) => log.module === "ATTENDANCE" || log.action.toLowerCase().includes("attendance") || log.action.toLowerCase().includes("regularization"))
-              .slice(0, 15)
-              .map((log) => (
+            {isAuditLoading ? (
+              <div className="p-6 text-center text-text-muted text-xs">
+                Loading attendance audit logs...
+              </div>
+            ) : attendanceLogs.length === 0 ? (
+              <div className="p-6 text-center text-text-muted text-xs">
+                No attendance audit entries found.
+              </div>
+            ) : (
+              attendanceLogs.map((log) => (
                 <div key={log.id} className="p-3 flex items-start justify-between gap-3 hover:bg-surface-subtle/30">
                   <div>
                     <span className="font-medium text-text-primary block">{log.action}</span>
@@ -366,7 +392,8 @@ export function AdminAttendanceView({
                     <span className="text-[10px] text-text-secondary">{log.userName}</span>
                   </div>
                 </div>
-              ))}
+              ))
+            )}
           </div>
         </div>
       )}

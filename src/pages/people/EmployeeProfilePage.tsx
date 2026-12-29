@@ -62,7 +62,7 @@ import {
   hasRealFile,
   shortFileFormat,
 } from "../../lib/documentCatalog";
-import { EmployeeDocument } from "../../types/hrms";
+import { AuditLog, EmployeeDocument } from "../../types/hrms";
 import { calculateSalaryComponents, formatDate, formatINR, formatTime } from "../../lib/utils";
 import { useToast } from "../../lib/toastContext";
 
@@ -146,7 +146,6 @@ export function EmployeeProfilePage() {
     salaryStructures,
     payroll,
     documents,
-    auditLogs,
     updateEmployee,
     updateEmployeeStatus,
     confirmProbation,
@@ -260,6 +259,13 @@ export function EmployeeProfilePage() {
   const [previewDoc, setPreviewDoc] = useState<EmployeeDocument | null>(null);
   const [deletingDoc, setDeletingDoc] = useState<EmployeeDocument | null>(null);
   const [profileDocsOverride, setProfileDocsOverride] = useState<EmployeeDocument[] | null>(null);
+  const [profileTab, setProfileTab] = useState<string>(initialTab);
+  const [empLogs, setEmpLogs] = useState<AuditLog[]>([]);
+  const [isEmpLogsLoading, setIsEmpLogsLoading] = useState(false);
+
+  useEffect(() => {
+    setProfileTab(initialTab);
+  }, [id, initialTab]);
 
   useEffect(() => {
     if (!employee) return;
@@ -462,12 +468,32 @@ export function EmployeeProfilePage() {
     uploadedMandatoryCodes.has(m.code)
   ).length;
   const canUploadDocForTarget = isAdmin || isSelf;
-  const empLogs = auditLogs.filter(
-    (l) =>
-      l.details.includes(employee.id) ||
-      l.details.includes(employee.employeeCode) ||
-      l.userId === employee.id
-  );
+
+  useEffect(() => {
+    if (!isAdmin || profileTab !== "activity" || !employee?.id) {
+      if (!isAdmin) setEmpLogs([]);
+      return;
+    }
+    const controller = new AbortController();
+    setIsEmpLogsLoading(true);
+    const params = new URLSearchParams({
+      employeeId: employee.id,
+      employeeCode: employee.employeeCode,
+      limit: "100",
+    });
+    apiRequest<AuditLog[]>(`/system/audit-logs?${params.toString()}`, {
+      signal: controller.signal,
+    })
+      .then((rows) => setEmpLogs(Array.isArray(rows) ? rows : []))
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setEmpLogs([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsEmpLogsLoading(false);
+      });
+    return () => controller.abort();
+  }, [isAdmin, profileTab, employee?.id, employee?.employeeCode]);
 
   const handleSaveProfile = () => {
     if (hasProfileErrors) return;
@@ -1009,7 +1035,7 @@ export function EmployeeProfilePage() {
       </div>
 
       {/* Profile Tabs */}
-      <Tabs defaultValue={initialTab}>
+      <Tabs defaultValue={initialTab} value={profileTab} onValueChange={setProfileTab}>
         <TabList className="bg-white px-4 rounded-t-xl border border-b-0 border-[#DDE3EA]">
           <TabTrigger value="overview">Overview</TabTrigger>
           <TabTrigger value="employment">Employment</TabTrigger>
@@ -2002,7 +2028,9 @@ export function EmployeeProfilePage() {
                 <h4 className="text-sm font-bold text-[#1B2430]">
                   Audit Trail for {employee.firstName}
                 </h4>
-                {empLogs.length === 0 ? (
+                {isEmpLogsLoading ? (
+                  <p className="text-xs text-[#697586]">Loading audit logs...</p>
+                ) : empLogs.length === 0 ? (
                   <p className="text-xs text-[#697586]">No specific audit logs recorded.</p>
                 ) : (
                   empLogs.map((log) => (
