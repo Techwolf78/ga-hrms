@@ -85,7 +85,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         (!b.employeeId || b.employeeId === employeeId),
     );
     if (dbBalance && typeof dbBalance.available === "number") {
-      return { availableQuota: Math.max(0, dbBalance.available) };
+      const isEl = (selectedPolicy.code || "").toUpperCase() === "EL";
+      return { availableQuota: isEl ? dbBalance.available : Math.max(0, dbBalance.available) };
     }
     const usedOrPending = leaveRequests
       .filter(
@@ -233,7 +234,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
   }, [leaveRequests, employeeId, selectedPolicy, selectedPolicyCode, targetYearPrefix]);
 
   const isProbationBlocked =
-    isInProbation && ["CL", "EL", "SL"].includes(selectedPolicyCode);
+    isInProbation && selectedPolicyCode !== "LWP" && selectedPolicyCode !== "LOP" && selectedPolicyCode !== "TOUR";
   const isClLimitExceeded = selectedPolicyCode === "CL" && requestedDays > 2;
   const isElInstanceLimitReached =
     selectedPolicyCode === "EL" && elInstancesThisYear >= 2;
@@ -370,7 +371,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
     }
 
     if (isProbationBlocked) {
-      setErrorMessage("Employees in 90-day probation are not eligible for CL/EL/SL. You may apply for LWP.");
+      setErrorMessage("You are in probation. Paid leaves cannot be used until probation ends — only LWP can be applied.");
       return;
     }
 
@@ -502,12 +503,13 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
             </div>
           )}
 
-          {isInProbation && selectedPolicy?.code !== "LWP" && selectedPolicy?.code !== "TOUR" && (
+          {isInProbation && selectedPolicyCode !== "LWP" && selectedPolicyCode !== "LOP" && selectedPolicyCode !== "TOUR" && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Probation Policy (2027):</strong> Employees in 90-day
-                probation are not eligible for CL/EL/SL. You may apply for LWP.
+                <strong>You are in probation:</strong> Leave balances (EL/CL/SL)
+                continue to credit, but you cannot use paid leaves until your
+                probation period ends — only LWP can be applied.
               </span>
             </div>
           )}
