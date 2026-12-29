@@ -227,6 +227,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
         l.employeeId === employeeId &&
         l.leaveTypeId === selectedPolicy.id &&
         l.status !== "REJECTED" &&
+        !(l.reason || "").startsWith("Mandatory Holiday EL Deduction") &&
         l.fromDate.startsWith(targetYearPrefix),
     ).length;
   }, [leaveRequests, employeeId, selectedPolicy, selectedPolicyCode, targetYearPrefix]);
@@ -236,6 +237,8 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
   const isClLimitExceeded = selectedPolicyCode === "CL" && requestedDays > 2;
   const isElInstanceLimitReached =
     selectedPolicyCode === "EL" && elInstancesThisYear >= 2;
+  const isElMinDaysNotMet =
+    selectedPolicyCode === "EL" && requestedDays > 0 && requestedDays < 3;
   const isElMaxDaysExceeded = selectedPolicyCode === "EL" && requestedDays > 12;
   const isSlMedicalCertMissing =
     selectedPolicyCode === "SL" && requestedDays > 2 && !attachment;
@@ -373,6 +376,11 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
 
     if (isElInstanceLimitReached) {
       setErrorMessage("Earned Leave can only be availed in 2 instances per calendar year.");
+      return;
+    }
+
+    if (isElMinDaysNotMet) {
+      setErrorMessage("Earned Leave must be applied for at least 3 days.");
       return;
     }
 
@@ -531,6 +539,17 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 <strong>Earned Leave Limit Reached:</strong> Earned Leave can
                 only be availed in 2 instances per calendar year (
                 {elInstancesThisYear}/2 used in {targetYearPrefix}).
+              </span>
+            </div>
+          )}
+
+          {isElMinDaysNotMet && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Earned Leave Minimum 3 Days:</strong> Earned Leave
+                cannot be applied for less than 3 days (selected: {requestedDays}{" "}
+                day{requestedDays === 1 ? "" : "s"}).
               </span>
             </div>
           )}
@@ -924,6 +943,7 @@ export function ApplyLeaveModal({ isOpen, onClose }: ApplyLeaveModalProps) {
                 isProbationBlocked ||
                 isClLimitExceeded ||
                 isElInstanceLimitReached ||
+                isElMinDaysNotMet ||
                 isElMaxDaysExceeded ||
                 isInsufficientBalance ||
                 isSlMedicalCertMissing ||
