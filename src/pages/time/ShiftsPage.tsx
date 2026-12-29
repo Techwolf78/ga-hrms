@@ -23,7 +23,7 @@ import { Modal } from "../../components/ui/Modal";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { useToast } from "../../lib/toastContext";
-import { AttendancePolicySettingsView } from "./components/AttendancePolicySettingsView";
+import { AttendancePolicySettingsView, LastSaturdayScheduleCard } from "./components/AttendancePolicySettingsView";
 import {
   DEFAULT_WEEKDAY_SCHEDULES,
   formatShiftClock12,
@@ -353,6 +353,8 @@ export function ShiftsPage() {
           </div>
         </div>
       )}
+
+      {isAdmin && <LastSaturdayScheduleCard />}
 
       {/* Corporate Shift Policies Grid */}
       <div className="space-y-3">

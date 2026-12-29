@@ -9,6 +9,108 @@ import { apiRequest } from "../../../lib/apiClient";
 import { formatDate } from "../../../lib/utils";
 import { getLastSaturdayOfMonthStr, getWorkingLastSaturdays } from "../../../lib/holidayUtils";
 
+export function LastSaturdayScheduleCard() {
+  const { settings, updateSettings } = useHrms();
+  const workingLastSats = useMemo(() => getWorkingLastSaturdays(settings), [settings]);
+  const [customMonth, setCustomMonth] = useState(() => new Date().toISOString().slice(0, 7));
+
+  const upcomingLastSaturdays = useMemo(() => {
+    const now = new Date();
+    const list: string[] = [];
+    for (let offset = -1; offset <= 4; offset++) {
+      const dt = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+      const sat = getLastSaturdayOfMonthStr(dt.getFullYear(), dt.getMonth());
+      if (sat) list.push(sat);
+    }
+    if (customMonth && /^\d{4}-\d{2}$/.test(customMonth)) {
+      const [cy, cm] = customMonth.split("-").map(Number);
+      const customSat = getLastSaturdayOfMonthStr(cy, cm - 1);
+      if (customSat && !list.includes(customSat)) list.push(customSat);
+    }
+    for (const d of workingLastSats) {
+      if (!list.includes(d)) list.push(d);
+    }
+    return Array.from(new Set(list)).sort();
+  }, [customMonth, workingLastSats]);
+
+  const handleToggleLastSaturday = (satDate: string) => {
+    const isWorking = workingLastSats.includes(satDate);
+    const nextList = isWorking
+      ? workingLastSats.filter((d) => d !== satDate)
+      : [...workingLastSats, satDate].sort();
+    updateSettings({
+      attendancePolicy: {
+        ...(settings?.attendancePolicy ?? {}),
+        workingLastSaturdays: nextList,
+      },
+    });
+  };
+
+  return (
+    <div className="bg-white p-4 rounded-card border border-surface-border shadow-card space-y-3 text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[#1F8476]" />
+            <span className="font-semibold text-text-primary">
+              Last Saturday Schedule (Off by Default · HR/Admin Working Override)
+            </span>
+          </div>
+          <p className="text-[11px] text-text-secondary">
+            Only the Last Saturday of each month is Weekly Off (all other Saturdays work 10:00 AM – 06:00 PM). Mark any Last Saturday as{" "}
+            <strong className="text-text-primary">Working</strong> and it updates immediately for all employees.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[11px] text-text-secondary">Pick Month:</span>
+          <input
+            type="month"
+            value={customMonth}
+            onChange={(e) => setCustomMonth(e.target.value)}
+            className="h-8 px-2 rounded-lg border border-surface-border text-xs font-mono bg-white"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+        {upcomingLastSaturdays.map((satDate) => {
+          const isWorking = workingLastSats.includes(satDate);
+          return (
+            <div
+              key={satDate}
+              className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                isWorking
+                  ? "bg-emerald-50/50 border-emerald-200"
+                  : "bg-[#F7F9FB] border-surface-border"
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="font-semibold text-text-primary truncate">{formatDate(satDate)}</div>
+                <div className="text-[10px] mt-0.5">
+                  {isWorking ? (
+                    <span className="text-emerald-700 font-semibold">Working (10:00 AM – 06:00 PM)</span>
+                  ) : (
+                    <span className="text-text-secondary">Last Sat · OFF (Holiday)</span>
+                  )}
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={isWorking ? "outline" : "primary"}
+                onClick={() => handleToggleLastSaturday(satDate)}
+                className="h-7 text-[11px] px-2.5 shrink-0"
+              >
+                {isWorking ? "Set as Off" : "Make Working"}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function AttendancePolicySettingsView() {
   const { settings, shifts, updateSettings } = useHrms();
   const toast = useToast();
@@ -83,41 +185,6 @@ export function AttendancePolicySettingsView() {
       dailyStandardHours: Number(standardHours),
     });
     toast.success("Attendance standard hours saved.");
-  };
-
-  const workingLastSats = useMemo(() => getWorkingLastSaturdays(settings), [settings]);
-  const [customMonth, setCustomMonth] = useState(currentMonth);
-
-  const upcomingLastSaturdays = useMemo(() => {
-    const now = new Date();
-    const list: string[] = [];
-    for (let offset = -1; offset <= 4; offset++) {
-      const dt = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-      const sat = getLastSaturdayOfMonthStr(dt.getFullYear(), dt.getMonth());
-      if (sat) list.push(sat);
-    }
-    if (customMonth && /^\d{4}-\d{2}$/.test(customMonth)) {
-      const [cy, cm] = customMonth.split("-").map(Number);
-      const customSat = getLastSaturdayOfMonthStr(cy, cm - 1);
-      if (customSat && !list.includes(customSat)) list.push(customSat);
-    }
-    for (const d of workingLastSats) {
-      if (!list.includes(d)) list.push(d);
-    }
-    return Array.from(new Set(list)).sort();
-  }, [customMonth, workingLastSats]);
-
-  const handleToggleLastSaturday = (satDate: string) => {
-    const isWorking = workingLastSats.includes(satDate);
-    const nextList = isWorking
-      ? workingLastSats.filter((d) => d !== satDate)
-      : [...workingLastSats, satDate].sort();
-    updateSettings({
-      attendancePolicy: {
-        ...(settings?.attendancePolicy ?? {}),
-        workingLastSaturdays: nextList,
-      },
-    });
   };
 
   const handleSaveLateAlertSettings = () => {
@@ -237,69 +304,6 @@ export function AttendancePolicySettingsView() {
           >
             Save
           </Button>
-        </div>
-      </div>
-
-      {/* Last Saturday Working / Off Override Card */}
-      <div className="bg-white p-4 rounded-card border border-surface-border shadow-card space-y-3 text-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#1F8476]" />
-              <span className="font-semibold text-text-primary">
-                Last Saturday Schedule (Off by Default · Working Override)
-              </span>
-            </div>
-            <p className="text-[11px] text-text-secondary">
-              Every month&apos;s Last Saturday is treated as a Weekly Off (Holiday) for all employees. Mark any Last Saturday as{" "}
-              <strong className="text-text-primary">Working (10:00 AM – 06:00 PM)</strong> if the office is open — changes reflect immediately for every employee.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] text-text-secondary">Pick Month:</span>
-            <input
-              type="month"
-              value={customMonth}
-              onChange={(e) => setCustomMonth(e.target.value)}
-              className="h-8 px-2 rounded-lg border border-surface-border text-xs font-mono bg-white"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-          {upcomingLastSaturdays.map((satDate) => {
-            const isWorking = workingLastSats.includes(satDate);
-            return (
-              <div
-                key={satDate}
-                className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
-                  isWorking
-                    ? "bg-emerald-50/50 border-emerald-200"
-                    : "bg-[#F7F9FB] border-surface-border"
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold text-text-primary truncate">{formatDate(satDate)}</div>
-                  <div className="text-[10px] mt-0.5">
-                    {isWorking ? (
-                      <span className="text-emerald-700 font-semibold">Working (10:00 – 18:00)</span>
-                    ) : (
-                      <span className="text-text-secondary">Last Sat · Weekly Off</span>
-                    )}
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={isWorking ? "outline" : "primary"}
-                  onClick={() => handleToggleLastSaturday(satDate)}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
-                >
-                  {isWorking ? "Set as Off" : "Make Working"}
-                </Button>
-              </div>
-            );
-          })}
         </div>
       </div>
 

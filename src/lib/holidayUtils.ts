@@ -63,12 +63,18 @@ export function isWeeklyOffDate(
   if (lastSat) {
     return !workingLastSaturdays.includes(dateStr);
   }
+  if (dow === 6) {
+    // Non-last Saturdays are working days (10:00-18:00) unless explicitly disabled in daySchedules
+    if (shift?.daySchedules?.SAT) {
+      return shift.daySchedules.SAT.enabled === false;
+    }
+    return false;
+  }
   if (shift?.daySchedules && shift.daySchedules[key]) {
     return shift.daySchedules[key].enabled === false;
   }
   if (dow === 0) return true;
-  if (Array.isArray(shift?.workDays) && shift.workDays.length > 0 && !shift.workDays.includes(key)) {
-    // Support legacy full-day names like "Monday" as well as short codes "MON"
+  if (Array.isArray(shift?.workDays) && shift.workDays.length > 0) {
     const normalized = new Set(shift.workDays.map((w) => String(w).slice(0, 3).toUpperCase()));
     if (!normalized.has(key)) return true;
   }
