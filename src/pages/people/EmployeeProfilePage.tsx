@@ -143,6 +143,7 @@ export function EmployeeProfilePage() {
     attendance,
     leaveRequests,
     leaveTypes,
+    leaveBalances,
     salaryStructures,
     payroll,
     documents,
@@ -1190,19 +1191,15 @@ export function EmployeeProfilePage() {
                       </h4>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         {(() => {
-                          let storedBalances: Array<{
-                            employeeId: string;
-                            leaveTypeId: string;
-                            allocated: number;
-                            used: number;
-                            available: number;
-                          }> = [];
-                          try {
-                            storedBalances = JSON.parse(
-                              localStorage.getItem("ga_hrms_leave_balances") || "[]"
-                            );
-                          } catch {
-                            storedBalances = [];
+                          let storedBalances: any[] = Array.isArray(leaveBalances) && leaveBalances.length > 0 ? leaveBalances : [];
+                          if (storedBalances.length === 0) {
+                            try {
+                              storedBalances = JSON.parse(
+                                localStorage.getItem("ga_hrms_leave_balances") || "[]"
+                              );
+                            } catch {
+                              storedBalances = [];
+                            }
                           }
 
                           return leaveTypes
@@ -1644,19 +1641,15 @@ export function EmployeeProfilePage() {
                   <h4 className="text-sm font-bold text-[#1B2430] mb-3">Leave Balances</h4>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     {(() => {
-                      let storedBalances: Array<{
-                        employeeId: string;
-                        leaveTypeId: string;
-                        allocated: number;
-                        used: number;
-                        available: number;
-                      }> = [];
-                      try {
-                        storedBalances = JSON.parse(
-                          localStorage.getItem("ga_hrms_leave_balances") || "[]"
-                        );
-                      } catch {
-                        storedBalances = [];
+                      let storedBalances: any[] = Array.isArray(leaveBalances) && leaveBalances.length > 0 ? leaveBalances : [];
+                      if (storedBalances.length === 0) {
+                        try {
+                          storedBalances = JSON.parse(
+                            localStorage.getItem("ga_hrms_leave_balances") || "[]"
+                          );
+                        } catch {
+                          storedBalances = [];
+                        }
                       }
 
                       return leaveTypes
