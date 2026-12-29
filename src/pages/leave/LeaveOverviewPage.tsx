@@ -180,7 +180,8 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       const pendingCount = bal?.pending ?? pending;
       const accPending = lt.code === "EL" ? Math.min(accumulated, pendingCount) : 0;
       const curPending = pendingCount - accPending;
-      const available = Math.max(0, accumulated + allocated - usedCount - pendingCount);
+      const rawAvailable = accumulated + allocated - usedCount - pendingCount;
+      const available = lt.code === "EL" ? rawAvailable : Math.max(0, rawAvailable);
       return {
         ...lt,
         accumulated: Math.max(0, accumulated - accPending),
@@ -348,9 +349,10 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
               {myBalances
                 .filter((policy) => policy.code.toUpperCase() !== "TOUR")
                 .map((policy) => {
+                const totalQuota = (policy.accumulated ?? 0) + (policy.allocated ?? 0);
                 const percentAvailable =
-                  policy.allocated > 0
-                    ? Math.round((policy.available / policy.allocated) * 100)
+                  totalQuota > 0
+                    ? Math.max(0, Math.min(100, Math.round((policy.available / totalQuota) * 100)))
                     : 0;
                 return (
                   <div
@@ -375,7 +377,11 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                       </p>
 
                       <div className="mt-2 flex items-baseline gap-1">
-                        <span className="text-2xl font-bold text-[#1B2430] font-mono leading-none">
+                        <span
+                          className={`text-2xl font-bold font-mono leading-none ${
+                            policy.available < 0 ? "text-rose-600" : "text-[#1B2430]"
+                          }`}
+                        >
                           {policy.available}
                         </span>
                         <span className="text-[11px] text-[#697586]">left</span>

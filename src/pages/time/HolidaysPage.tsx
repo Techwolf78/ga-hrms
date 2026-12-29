@@ -720,7 +720,7 @@ export function HolidaysPage() {
                     <strong className="text-purple-700">
                       {rangeDates.filter((d) => (rangeDayModes[d] ?? "PUBLIC") === "EL_DEDUCTION").length}
                     </strong>{" "}
-                    EL Deduction Day(s) (auto-deducted from employees&apos; EL balance; LWP if 0 EL).
+                    EL Deduction Day(s) (deducted from every employee&apos;s EL — goes negative if 0 EL or on probation, adjusted by future monthly EL credits).
                   </p>
                 </div>
               )}
