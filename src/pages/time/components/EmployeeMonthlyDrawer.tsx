@@ -466,13 +466,14 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                               return dbCode;
                             }
                             if (item.holiday) return "Holiday";
-                            if (item.isWeekend) return "Off";
                             const st = item.record?.status;
+                            if (!st && item.isWeekend) return "Off";
                             if (st === "PRESENT") return item.record?.lastOut ? "P|P" : "P|A";
                             if (st === "LATE") return "LATE";
-                            if (st === "HALF_DAY") return "P|A";
+                            if (st === "HALF_DAY") return "LWP|P";
                             if (st === "ABSENT") return "A|A";
                             if (st === "LEAVE" || item.isLeave) return "LWP|LWP";
+                            if (item.isWeekend) return "Off";
                             if (isAutoPresent) return "P|P";
                             return "—";
                           })()}

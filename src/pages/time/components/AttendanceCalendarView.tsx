@@ -443,7 +443,7 @@ export function AttendanceCalendarView({
                 statusBadgeClass = "text-amber-800 bg-amber-50 border border-amber-200";
               } else if (status === "HALF_DAY") {
                 cellBg = "bg-amber-50/20";
-                statusLabel = "P|A";
+                statusLabel = "LWP|P";
                 statusBadgeClass = "text-amber-700 bg-amber-50 border border-amber-200";
               } else if (status === "ABSENT") {
                 cellBg = "bg-rose-50/20";
