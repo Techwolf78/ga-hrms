@@ -444,20 +444,35 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                           <span className="text-[9px] font-mono opacity-80">{item.record.workingHours}h</span>
                         ) : null}
                       </div>
-                      <div className="text-[9px] leading-tight truncate w-full">
-                        {item.record?.firstIn
-                          ? `${formatTime(item.record.firstIn)}`
-                          : item.holiday
-                          ? "Holiday"
-                          : item.isLeave
-                          ? "Leave"
-                          : item.isWeekend
-                          ? "Off"
-                          : item.record?.status === "ABSENT"
-                          ? "LWP"
-                          : isAutoPresent
-                          ? "Present"
-                          : "—"}
+                      <div className="text-[9px] leading-tight truncate w-full flex items-center justify-between gap-1">
+                        <span>
+                          {(() => {
+                            const dbCode = (item.record as any)?.correctionCode as string | undefined;
+                            if (dbCode) {
+                              if (dbCode === "P") return "P|P";
+                              if (dbCode === "A") return "A|A";
+                              if (dbCode === "L") return "LATE";
+                              if (dbCode === "LWP") return "LWP|LWP";
+                              if (dbCode === "CL") return "CL|CL";
+                              if (dbCode === "SL") return "SL|SL";
+                              if (dbCode === "EL") return "EL|EL";
+                              return dbCode;
+                            }
+                            if (item.holiday) return "Holiday";
+                            if (item.isWeekend) return "Off";
+                            const st = item.record?.status;
+                            if (st === "PRESENT") return item.record?.lastOut ? "P|P" : "P|A";
+                            if (st === "LATE") return "LATE";
+                            if (st === "HALF_DAY") return "P|A";
+                            if (st === "ABSENT") return "A|A";
+                            if (st === "LEAVE" || item.isLeave) return "LWP|LWP";
+                            if (isAutoPresent) return "P|P";
+                            return "—";
+                          })()}
+                        </span>
+                        {item.record?.firstIn && (
+                          <span className="opacity-75 font-mono">{formatTime(item.record.firstIn)}</span>
+                        )}
                       </div>
                     </button>
                   );
