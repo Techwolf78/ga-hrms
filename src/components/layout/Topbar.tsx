@@ -19,7 +19,7 @@ import { useHrms } from "../../lib/hrmsContext";
 import { UserRole } from "../../types/hrms";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { cn } from "../../lib/utils";
+import { cn, formatNotificationTime } from "../../lib/utils";
 import { GaHrmsLogo } from "../ui/GaHrmsLogo";
 import { ChangePasswordModal } from "../auth/ChangePasswordModal";
 
@@ -375,7 +375,7 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
                           {notif.title}
                         </p>
                         <span className="text-[10px] text-[#697586] shrink-0">
-                          {notif.timestamp}
+                          {formatNotificationTime(notif.timestamp)}
                         </span>
                       </div>
                       <p className="text-xs text-[#697586] mt-1 leading-relaxed">

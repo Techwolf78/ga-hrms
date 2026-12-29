@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Bell, CheckCircle2, ExternalLink, Inbox } from "lucide-react";
+import { Bell, CheckCircle2, ExternalLink, Inbox, LifeBuoy } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useHrms } from "../../lib/hrmsContext";
+import { formatNotificationTime } from "../../lib/utils";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Card";
@@ -49,7 +50,7 @@ export function NotificationsPage() {
 
       {/* Filter Pill Tabs */}
       <div className="inline-flex items-center p-1 bg-white rounded-full border border-[#DDE3EA] shadow-[0_2px_12px_rgba(3,45,66,0.03)] gap-1 overflow-x-auto max-w-full">
-        {["ALL", "LEAVE", "ATTENDANCE", "PAYROLL", "SYSTEM"].map((type) => {
+        {["ALL", "TICKET", "LEAVE", "ATTENDANCE", "PAYROLL", "SYSTEM"].map((type) => {
           const count =
             type === "ALL"
               ? notifications.length
@@ -114,7 +115,11 @@ export function NotificationsPage() {
                         : "bg-gray-100 text-gray-500"
                     }`}
                   >
-                    <Bell className="w-4 h-4" />
+                    {item.type.toLowerCase() === "ticket" ? (
+                      <LifeBuoy className="w-4 h-4" />
+                    ) : (
+                      <Bell className="w-4 h-4" />
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -140,7 +145,7 @@ export function NotificationsPage() {
                 </div>
 
                 <div className="flex items-center gap-2.5 shrink-0">
-                  <span className="text-[11px] text-gray-400 font-mono">{item.timestamp}</span>
+                  <span className="text-[11px] text-gray-400 font-mono">{formatNotificationTime(item.timestamp)}</span>
                   {item.link && <ExternalLink className="w-3.5 h-3.5 text-gray-400" />}
                 </div>
               </div>

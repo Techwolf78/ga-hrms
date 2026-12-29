@@ -449,7 +449,7 @@ export interface NotificationItem {
   id: string;
   title: string;
   message: string;
-  type: 'leave' | 'attendance' | 'payroll' | 'employee' | 'system';
+  type: 'leave' | 'attendance' | 'payroll' | 'employee' | 'ticket' | 'system';
   timestamp: string;
   isRead: boolean;
   link?: string;

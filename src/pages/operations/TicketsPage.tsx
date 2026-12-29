@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../../lib/apiClient";
 import { useAuth } from "../../lib/authContext";
+import { useHrms } from "../../lib/hrmsContext";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
@@ -77,6 +78,7 @@ const TICKET_CATEGORIES: Array<{ label: string; subs: string[] }> = [
 
 export const TicketsPage: React.FC = () => {
   const { user } = useAuth();
+  const { refreshNotifications } = useHrms();
   const { success, error: showError } = useToast();
   const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
 
@@ -103,20 +105,27 @@ export const TicketsPage: React.FC = () => {
   const [editResolution, setEditResolution] = useState("");
   const [updating, setUpdating] = useState(false);
 
-  const loadTickets = async () => {
-    setLoading(true);
+  const loadTickets = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await apiRequest<TicketItem[] | { data?: TicketItem[] }>("/tickets");
       setTickets(Array.isArray(res) ? res : res?.data || []);
     } catch (err: any) {
-      showError(err?.message || "Failed to load tickets");
+      if (!silent) showError(err?.message || "Failed to load tickets");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     void loadTickets();
+    const onTicketsUpdated = () => {
+      void loadTickets(true);
+    };
+    window.addEventListener("hrms:tickets-updated", onTicketsUpdated);
+    return () => {
+      window.removeEventListener("hrms:tickets-updated", onTicketsUpdated);
+    };
   }, []);
 
   const currentSubs = useMemo(
@@ -156,6 +165,7 @@ export const TicketsPage: React.FC = () => {
       setLocation("");
       setPriority("MEDIUM");
       await loadTickets();
+      void refreshNotifications();
     } catch (err: any) {
       showError(err?.message || "Failed to raise ticket");
     } finally {
@@ -186,6 +196,7 @@ export const TicketsPage: React.FC = () => {
       success(`Ticket ${editing.ticketNumber} updated`);
       setEditing(null);
       await loadTickets();
+      void refreshNotifications();
     } catch (err: any) {
       showError(err?.message || "Failed to update ticket");
     } finally {

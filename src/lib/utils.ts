@@ -53,6 +53,24 @@ export function formatDate(dateString: string | undefined): string {
   }
 }
 
+export function formatNotificationTime(timestamp: string | undefined): string {
+  if (!timestamp) return "";
+  try {
+    const date = new Date(timestamp);
+    if (isNaN(date.getTime())) return timestamp;
+    return new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: "Asia/Kolkata",
+    }).format(date);
+  } catch {
+    return timestamp;
+  }
+}
+
 /**
  * Time formatting (e.g. 09:30 AM)
  */

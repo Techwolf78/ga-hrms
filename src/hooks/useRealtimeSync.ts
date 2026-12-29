@@ -144,6 +144,11 @@ export function useRealtimeSync(enabled = true) {
                   schedule("NOTIFICATIONS", () => {
                     void callbacksRef.current.refreshNotifications();
                   });
+                } else if (parsed.type === "TICKETS_UPDATED") {
+                  schedule("TICKETS", () => {
+                    void callbacksRef.current.refreshNotifications();
+                    window.dispatchEvent(new CustomEvent("hrms:tickets-updated"));
+                  });
                 }
               } catch {
                 // Ignore keepalive or non-JSON frames
@@ -182,6 +187,7 @@ export function useRealtimeSync(enabled = true) {
       if (now - lastFocusSyncRef.current < FOCUS_SYNC_THROTTLE_MS) return;
       lastFocusSyncRef.current = now;
       void callbacksRef.current.refreshCoreData();
+      window.dispatchEvent(new CustomEvent("hrms:tickets-updated"));
     };
 
     window.addEventListener("focus", triggerFocusSync);
@@ -225,6 +231,8 @@ export function useRealtimeSync(enabled = true) {
       }
     } else if (path === "/admin/notifications" || path === "/notifications") {
       void callbacksRef.current.refreshNotifications();
+    } else if (path.startsWith("/tickets")) {
+      window.dispatchEvent(new CustomEvent("hrms:tickets-updated"));
     }
   }, [enabled, user?.id, location.pathname]);
 }
