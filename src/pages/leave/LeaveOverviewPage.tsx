@@ -181,9 +181,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       const accPending = lt.code === "EL" ? Math.min(accumulated, pendingCount) : 0;
       const curPending = pendingCount - accPending;
       const available =
-        lt.code === "EL"
-          ? Math.max(0, allocated - usedCount - curPending)
-          : bal?.available ?? Math.max(0, accumulated + allocated - usedCount - pendingCount);
+        bal?.available ?? Math.max(0, accumulated + allocated - usedCount - pendingCount);
       return {
         ...lt,
         accumulated: Math.max(0, accumulated - accPending),
@@ -403,7 +401,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                           Pending: {policy.pending}d
                         </span>
                       )}
-                      <span>Quota: {policy.allocated}d</span>
+                      <span>Quota: {policy.accumulated + policy.allocated}d</span>
                     </div>
                   </div>
                 );
