@@ -15,6 +15,7 @@ type UiCode =
   | "CL"
   | "SL"
   | "EL"
+  | "OH"
   | "CL|P"
   | "P|CL"
   | "CL|A"
@@ -23,6 +24,10 @@ type UiCode =
   | "P|SL"
   | "SL|A"
   | "A|SL"
+  | "EL|P"
+  | "P|EL"
+  | "EL|A"
+  | "A|EL"
   | "LWP|P"
   | "P|LWP"
   | "LWP|A"
@@ -40,6 +45,7 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   CL: "LEAVE",
   SL: "LEAVE",
   EL: "LEAVE",
+  OH: "LEAVE",
   "CL|P": "HALF_DAY",
   "P|CL": "HALF_DAY",
   "CL|A": "HALF_DAY",
@@ -48,6 +54,10 @@ const CODE_TO_BACKEND: Record<Exclude<UiCode, "-">, string> = {
   "P|SL": "HALF_DAY",
   "SL|A": "HALF_DAY",
   "A|SL": "HALF_DAY",
+  "EL|P": "HALF_DAY",
+  "P|EL": "HALF_DAY",
+  "EL|A": "HALF_DAY",
+  "A|EL": "HALF_DAY",
   "LWP|P": "HALF_DAY",
   "P|LWP": "HALF_DAY",
   "LWP|A": "HALF_DAY",
@@ -60,7 +70,7 @@ const BACKEND_TO_CODE: Record<string, UiCode> = {
   ABSENT: "A",
   HALF_DAY: "HD",
   LATE: "L",
-  LEAVE: "CL",
+  LEAVE: "LWP",
   WEEK_OFF: "WO",
   HOLIDAY: "H",
 };
@@ -74,6 +84,7 @@ const CODE_COLORS: Record<UiCode, string> = {
   CL: "bg-blue-50 text-blue-700 border-blue-200",
   SL: "bg-indigo-50 text-indigo-700 border-indigo-200",
   EL: "bg-cyan-50 text-cyan-700 border-cyan-200",
+  OH: "bg-teal-50 text-teal-700 border-teal-200",
   "CL|P": "bg-sky-50 text-sky-700 border-sky-200",
   "P|CL": "bg-sky-50 text-sky-700 border-sky-200",
   "CL|A": "bg-amber-50 text-amber-700 border-amber-200",
@@ -82,6 +93,10 @@ const CODE_COLORS: Record<UiCode, string> = {
   "P|SL": "bg-purple-50 text-purple-700 border-purple-200",
   "SL|A": "bg-amber-50 text-amber-700 border-amber-200",
   "A|SL": "bg-amber-50 text-amber-700 border-amber-200",
+  "EL|P": "bg-cyan-50 text-cyan-700 border-cyan-200",
+  "P|EL": "bg-cyan-50 text-cyan-700 border-cyan-200",
+  "EL|A": "bg-amber-50 text-amber-700 border-amber-200",
+  "A|EL": "bg-amber-50 text-amber-700 border-amber-200",
   "LWP|P": "bg-rose-50 text-rose-700 border-rose-200",
   "P|LWP": "bg-rose-50 text-rose-700 border-rose-200",
   "LWP|A": "bg-rose-50 text-rose-700 border-rose-200",
@@ -91,30 +106,46 @@ const CODE_COLORS: Record<UiCode, string> = {
   "-": "bg-white text-gray-400 border-gray-200",
 };
 
+const PAID_HALVES = new Set(["P", "CL", "SL", "EL", "OH", "WO", "H"]);
+
+function evaluateCodeCounts(code: UiCode): { present: number; absent: number } {
+  if (code === "-") return { present: 0, absent: 0 };
+  if (code === "A" || code === "LWP") return { present: 0, absent: 1 };
+  if (code === "HD") return { present: 0.5, absent: 0.5 };
+  if (code.includes("|")) {
+    const [first, second] = code.split("|");
+    let present = 0;
+    let absent = 0;
+    for (const h of [first, second]) {
+      if (PAID_HALVES.has(h)) present += 0.5;
+      else absent += 0.5;
+    }
+    return { present, absent };
+  }
+  return { present: 1, absent: 0 };
+}
+
+function getTodayIstStr(): string {
+  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 export function AttendanceCorrectionPage() {
   const navigate = useNavigate();
-  const { employees: allEmployees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, leaveBalances, refreshData } = useHrms() as any;
+  const { employees: allEmployees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, leaveBalances, shifts, refreshData } = useHrms() as any;
   const employees = useMemo(() => filterVisibleEmployees(allEmployees ?? []), [allEmployees]);
   const toastCtx = useToast() as any;
   const notify = (msg: string, type: "success" | "error") => {
-    if (typeof toastCtx?.showToast === "function") toastCtx.showToast(msg, type);
-    else if (typeof toastCtx?.toast === "function") toastCtx.toast(msg, type);
-    else if (typeof toastCtx?.addToast === "function") toastCtx.addToast(msg, type);
+    if (type === "success" && typeof toastCtx?.success === "function") toastCtx.success(msg);
+    else if (type === "error" && typeof toastCtx?.error === "function") toastCtx.error(msg);
+    else if (typeof toastCtx?.showToast === "function") toastCtx.showToast(msg, type);
   };
 
-  const now = new Date();
-  const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const todayIst = getTodayIstStr();
+  const defaultMonth = todayIst.slice(0, 7);
   const [selectedMonth, setSelectedMonth] = useState(defaultMonth);
   const [search, setSearch] = useState("");
   const [fetchedRecords, setFetchedRecords] = useState<any[]>([]);
-  const [overrides, setOverrides] = useState<Record<string, UiCode>>(() => {
-    try {
-      const raw = localStorage.getItem(`ga_att_corr_${selectedMonth}`);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [overrides, setOverrides] = useState<Record<string, UiCode>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [pendingLeaveConfirm, setPendingLeaveConfirm] = useState<{
     employeeId: string;
@@ -148,6 +179,8 @@ export function AttendanceCorrectionPage() {
 
   useEffect(() => {
     let active = true;
+    setFetchedRecords([]);
+    setOverrides({});
     apiRequest<{ attendanceRecords?: any[] }>(`/attendance/bootstrap?month=${selectedMonth}`)
       .then((res: any) => {
         const list = res?.data?.attendanceRecords ?? res?.attendanceRecords ?? [];
@@ -182,7 +215,11 @@ export function AttendanceCorrectionPage() {
     const source = fetchedRecords.length > 0 ? fetchedRecords : attendanceRecords ?? [];
     for (const rec of source) {
       if (rec.date?.startsWith(selectedMonth)) {
-        map[`${rec.employeeId}_${rec.date}`] = (rec.correctionCode as UiCode) || BACKEND_TO_CODE[rec.status] || "-";
+        let code: UiCode = (rec.correctionCode as UiCode) || BACKEND_TO_CODE[rec.status] || "-";
+        if (!rec.correctionCode && rec.status === "ABSENT" && (rec.lateMinutes ?? 0) > 0) {
+          code = "LWP";
+        }
+        map[`${rec.employeeId}_${rec.date}`] = code;
       }
     }
     return map;
@@ -208,7 +245,7 @@ export function AttendanceCorrectionPage() {
         (emp.employeeCode ?? "").toLowerCase().includes(q)
       );
     });
-  }, [employees, search, filterTab, includedIds]);
+  }, [employees, search, filterTab, includedIds, processedEmpIds]);
 
   const holidayDates = useMemo(() => {
     const set = new Set<string>();
@@ -224,6 +261,7 @@ export function AttendanceCorrectionPage() {
       const code = String(lt.code || lt.name || "").toUpperCase();
       if (code.includes("TOUR")) typeCodeById[lt.id] = "P";
       else if (code.includes("LWP") || code.includes("LOP") || code.includes("LOSS OF PAY")) typeCodeById[lt.id] = "LWP";
+      else if (code.includes("OH") || code.includes("OPTIONAL")) typeCodeById[lt.id] = "OH";
       else if (code.includes("SL") || code.includes("SICK")) typeCodeById[lt.id] = "SL";
       else if (code.includes("EL") || code.includes("EARNED")) typeCodeById[lt.id] = "EL";
       else typeCodeById[lt.id] = "CL";
@@ -232,7 +270,12 @@ export function AttendanceCorrectionPage() {
     for (const lr of leaveRequests ?? []) {
       if (lr.status !== "APPROVED" || !lr.fromDate || !lr.toDate) continue;
       const baseCode: UiCode = typeCodeById[lr.leaveTypeId] ?? "CL";
-      const code: UiCode = baseCode === "P" && lr.isHalfDay ? "HD" : baseCode;
+      const code: UiCode =
+        baseCode === "P" && lr.isHalfDay
+          ? "HD"
+          : lr.isHalfDay && (baseCode === "CL" || baseCode === "SL" || baseCode === "EL" || baseCode === "LWP")
+            ? (`${baseCode}|P` as UiCode)
+            : baseCode;
       const start = new Date(`${String(lr.fromDate).slice(0, 10)}T00:00:00Z`);
       const end = new Date(`${String(lr.toDate).slice(0, 10)}T00:00:00Z`);
       for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -245,23 +288,44 @@ export function AttendanceCorrectionPage() {
     return map;
   }, [leaveRequests, leaveTypes, selectedMonth]);
 
+  const isWeeklyOff = (emp: any, dateStr: string): boolean => {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    if (!y || !m || !d) return false;
+    const dow = new Date(y, m - 1, d).getDay();
+    if (dow === 0) return true;
+    const empShift = (shifts ?? []).find((s: any) => s.id === emp?.shiftId) || (shifts ?? [])[0];
+    const dayKeys = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    const key = dayKeys[dow];
+    if (empShift?.daySchedules && empShift.daySchedules[key] && empShift.daySchedules[key].enabled === false) {
+      return true;
+    }
+    if (Array.isArray(empShift?.workDays) && empShift.workDays.length > 0 && !empShift.workDays.includes(key)) {
+      return true;
+    }
+    // Last Saturday of month is default Weekly Off unless overridden
+    if (dow === 6 && d + 7 > daysInMonth) return true;
+    return false;
+  };
+
   const getCellCode = (emp: any, dateStr: string): UiCode => {
     const keyById = `${emp.id}_${dateStr}`;
     const keyByCode = `${emp.employeeCode}_${dateStr}`;
     const explicit =
       overrides[keyById] ??
       overrides[keyByCode] ??
-      leaveDateMap[keyById] ??
-      leaveDateMap[keyByCode] ??
       attendanceMap[keyById] ??
-      attendanceMap[keyByCode];
-    if (emp?.autoPresent) return "P";
-    if (explicit && explicit !== "-") return explicit;
+      attendanceMap[keyByCode] ??
+      leaveDateMap[keyById] ??
+      leaveDateMap[keyByCode];
     if (holidayDates.has(dateStr)) return "H";
-    const [y, m, d] = dateStr.split("-").map(Number);
-    if (y && m && d && new Date(y, m - 1, d).getDay() === 0) return "WO";
-    const todayStr = new Date().toISOString().slice(0, 10);
-    return dateStr <= todayStr ? "A" : "-";
+    if (emp?.autoPresent) {
+      if (isWeeklyOff(emp, dateStr)) return "WO";
+      return emp.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10) ? "-" : "P";
+    }
+    if (explicit && explicit !== "-") return explicit;
+    if (emp?.joiningDate && dateStr < String(emp.joiningDate).slice(0, 10)) return "-";
+    if (isWeeklyOff(emp, dateStr)) return "WO";
+    return dateStr <= getTodayIstStr() ? "A" : "-";
   };
 
   const handleStatusChange = async (employeeId: string, dateStr: string, nextCode: UiCode) => {
@@ -283,9 +347,10 @@ export function AttendanceCorrectionPage() {
         : 0;
       if (avail < leaveCheck.days) {
         const empObj = (allEmployees ?? []).find((e: any) => e.id === employeeId);
+        const empFullName = empObj ? `${empObj.firstName ?? ""} ${empObj.lastName ?? ""}`.trim() : "";
         setPendingLeaveConfirm({
           employeeId,
-          employeeName: empObj?.name || employeeId,
+          employeeName: empFullName || empObj?.employeeCode || employeeId,
           dateStr,
           nextCode,
           leaveCode: leaveCheck.code,
@@ -303,13 +368,7 @@ export function AttendanceCorrectionPage() {
     const key = `${employeeId}_${dateStr}`;
     const backendStatus = CODE_TO_BACKEND[nextCode];
 
-    setOverrides((prev) => {
-      const next = { ...prev, [key]: nextCode };
-      try {
-        localStorage.setItem(`ga_att_corr_${selectedMonth}`, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    setOverrides((prev) => ({ ...prev, [key]: nextCode }));
     setSavingKey(key);
 
     try {
@@ -321,6 +380,14 @@ export function AttendanceCorrectionPage() {
           status: backendStatus,
           correctionCode: nextCode,
         }),
+      });
+      const res: any = await apiRequest(`/attendance/bootstrap?month=${selectedMonth}`).catch(() => null);
+      const list = res?.data?.attendanceRecords ?? res?.attendanceRecords;
+      if (Array.isArray(list)) setFetchedRecords(list);
+      setOverrides((prev) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
       });
       if (typeof refreshData === "function") {
         await refreshData();
@@ -387,14 +454,8 @@ export function AttendanceCorrectionPage() {
             type="month"
             value={selectedMonth}
             onChange={(e) => {
-              const nextMonth = e.target.value;
-              setSelectedMonth(nextMonth);
-              try {
-                const raw = localStorage.getItem(`ga_att_corr_${nextMonth}`);
-                setOverrides(raw ? JSON.parse(raw) : {});
-              } catch {
-                setOverrides({});
-              }
+              setSelectedMonth(e.target.value);
+              setOverrides({});
             }}
             className="px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-950/10"
           />
@@ -412,7 +473,7 @@ export function AttendanceCorrectionPage() {
               );
               navigate(`/payroll/runs?month=${selectedMonth}&confirmed=1`);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-gray-950 hover:bg-gray-800 rounded-xl transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-gray-950 hover:bg-gray-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Confirm &amp; Execute Pay Run
             <ArrowRight className="w-3.5 h-3.5" />
@@ -431,14 +492,28 @@ export function AttendanceCorrectionPage() {
                       type="checkbox"
                       checked={
                         filteredEmployees.length > 0 &&
-                        filteredEmployees.every((e: any) => includedIds.includes(e.id))
+                        filteredEmployees.every((e: any) => includedIds.includes(e.id) || processedEmpIds.has(e.id))
                       }
                       onChange={(e) => {
-                        if (e.target.checked) {
-                          setIncludedIds((employees ?? []).map((emp: any) => emp.id));
-                        } else {
-                          setIncludedIds([]);
-                        }
+                        const checked = e.target.checked;
+                        const selectableIds = filteredEmployees
+                          .filter((emp: any) => !processedEmpIds.has(emp.id))
+                          .map((emp: any) => emp.id);
+                        if (selectableIds.length === 0) return;
+                        setIncludedIds((prev) => {
+                          const set = new Set(prev);
+                          if (checked) selectableIds.forEach((id: string) => set.add(id));
+                          else selectableIds.forEach((id: string) => set.delete(id));
+                          return Array.from(set);
+                        });
+                        apiRequest("/payroll/holds", {
+                          method: "POST",
+                          body: JSON.stringify({
+                            month: selectedMonth,
+                            employeeIds: selectableIds,
+                            hold: !checked,
+                          }),
+                        }).catch(() => { });
                       }}
                       className="rounded border-gray-300 text-gray-950 focus:ring-gray-950/20 w-4 h-4 cursor-pointer accent-gray-950"
                       title="Include/Hold all employees for payroll"
@@ -447,7 +522,7 @@ export function AttendanceCorrectionPage() {
                   </div>
                 </th>
                 {dayNumbers.map((d) => (
-                  <th key={d} className="py-3 px-1.5 text-center min-w-[64px]">
+                  <th key={d} className="py-3 px-1.5 text-center min-w-[84px]">
                     {String(d).padStart(2, "0")} {monthShort}
                   </th>
                 ))}
@@ -469,14 +544,9 @@ export function AttendanceCorrectionPage() {
                     Boolean(yearNum && monthNum) &&
                     new Date(yearNum, monthNum - 1, d).getDay() === 0;
                   const c = isSunday ? "WO" : getCellCode(emp, dateStr);
-                  if (c === "A" || c === "LWP") {
-                    absentCount += 1;
-                  } else if (c === "HD") {
-                    presentCount += 0.5;
-                    absentCount += 0.5;
-                  } else if (c !== "-") {
-                    presentCount += 1;
-                  }
+                  const counts = evaluateCodeCounts(c);
+                  presentCount += counts.present;
+                  absentCount += counts.absent;
                 }
 
                 return (
@@ -560,16 +630,17 @@ export function AttendanceCorrectionPage() {
                             ) : (
                               <select
                                 value={code}
-                                disabled={savingKey === key}
+                                disabled={savingKey === key || Boolean(emp?.autoPresent)}
+                                title={emp?.autoPresent ? "Auto-Present enabled for this employee" : undefined}
                                 onChange={(e) =>
                                   handleStatusChange(emp.id, dateStr, e.target.value as UiCode)
                                 }
-                                className={`w-14 text-[11px] font-semibold rounded-md border px-1 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-gray-950/20 text-center ${CODE_COLORS[code]}`}
+                                className={`w-[78px] text-[11px] font-semibold rounded-md border px-1 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-gray-950/20 text-center disabled:opacity-75 disabled:cursor-not-allowed ${CODE_COLORS[code]}`}
                               >
                                 <option value="-" className="bg-white text-gray-900">-</option>
                                 <option value="P" className="bg-white text-gray-900">P|P</option>
                                 <option value="A" className="bg-white text-gray-900">A|A</option>
-                                <option value="HD" className="bg-white text-gray-900">P|A (HD)</option>
+                                <option value="HD" className="bg-white text-gray-900">P|A</option>
                                 <option value="L" className="bg-white text-gray-900">LATE</option>
                                 <option value="CL" className="bg-white text-gray-900">CL|CL</option>
                                 <option value="CL|P" className="bg-white text-gray-900">CL|P</option>
@@ -581,12 +652,17 @@ export function AttendanceCorrectionPage() {
                                 <option value="P|SL" className="bg-white text-gray-900">P|SL</option>
                                 <option value="SL|A" className="bg-white text-gray-900">SL|A</option>
                                 <option value="A|SL" className="bg-white text-gray-900">A|SL</option>
+                                <option value="EL" className="bg-white text-gray-900">EL|EL</option>
+                                <option value="EL|P" className="bg-white text-gray-900">EL|P</option>
+                                <option value="P|EL" className="bg-white text-gray-900">P|EL</option>
+                                <option value="EL|A" className="bg-white text-gray-900">EL|A</option>
+                                <option value="A|EL" className="bg-white text-gray-900">A|EL</option>
+                                <option value="OH" className="bg-white text-gray-900">OH</option>
                                 <option value="LWP" className="bg-white text-gray-900">LWP|LWP</option>
                                 <option value="LWP|P" className="bg-white text-gray-900">LWP|P</option>
                                 <option value="P|LWP" className="bg-white text-gray-900">P|LWP</option>
                                 <option value="LWP|A" className="bg-white text-gray-900">LWP|A</option>
                                 <option value="A|LWP" className="bg-white text-gray-900">A|LWP</option>
-                                <option value="EL" className="bg-white text-gray-900">EL|EL</option>
                                 <option value="WO" className="bg-white text-gray-900">WO</option>
                                 <option value="H" className="bg-white text-gray-900">H</option>
                               </select>
