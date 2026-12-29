@@ -152,9 +152,9 @@ export function HolidaysPage() {
     setBulkJson("");
     setBulkError("");
     setFormName("");
-    setFormDate(`${selectedYear}-01-01`);
-    setRangeFromDate(`${selectedYear}-12-30`);
-    setRangeToDate(`${selectedYear + 1}-01-03`);
+    setFormDate("");
+    setRangeFromDate("");
+    setRangeToDate("");
     setRangeDayModes({});
     setFormClassType("PUBLIC");
     setFormStatus("PUBLISHED");
@@ -905,7 +905,11 @@ export function HolidaysPage() {
                   Cancel
                 </Button>
                 <Button type="submit" size="sm" disabled={rangeSubmitting || rangeDates.length === 0}>
-                  {rangeSubmitting ? "Creating..." : `Create ${rangeDates.length} Holiday(s)`}
+                  {rangeSubmitting
+                    ? "Creating..."
+                    : rangeDates.length > 0
+                      ? `Create ${rangeDates.length} Holiday(s)`
+                      : "Create Holiday(s)"}
                 </Button>
               </div>
             </form>
