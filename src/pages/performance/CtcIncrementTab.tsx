@@ -25,7 +25,7 @@ import { apiRequest, getAuthToken } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
-import { formatINR } from "../../lib/utils";
+import { formatINR, solveGrossFromMonthlyCtc } from "../../lib/utils";
 import { CtcCalculatorModal } from "../people/CtcCalculatorModal";
 
 interface CtcRevisionItem {
@@ -46,23 +46,6 @@ interface CtcRevisionItem {
   newDesignationId?: string | null;
   approvedBy?: string | null;
   createdAt: string;
-}
-
-function solveGrossFromMonthlyCtc(targetCtc: number): number {
-  if (targetCtc <= 0) return 0;
-  let lo = 0;
-  let hi = targetCtc;
-  for (let i = 0; i < 25; i++) {
-    const mid = Math.round((lo + hi) / 2);
-    const basic = Math.round(mid * 0.5);
-    const special = Math.max(0, mid - basic - Math.round(mid * 0.3));
-    const empPf = Math.round(Math.min(basic + special, 25000) * 0.13);
-    const empEsic = basic <= 21000 ? Math.round(basic * 0.0325) : 0;
-    const ctc = mid + empPf + empEsic;
-    if (ctc < targetCtc) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
 }
 
 export function CtcIncrementTab() {

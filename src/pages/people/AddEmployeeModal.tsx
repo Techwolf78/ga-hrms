@@ -245,7 +245,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
 
     const optionalWorkEmail = quickWorkEmail.trim() || undefined;
     const annual = Number(quickAnnualCtc) || 0;
-    const monthly = quickMonthlyGross ?? estimateMonthlyGrossFromAnnualCtc(annual);
+    const monthly = Math.round(annual / 12);
 
     setIsSubmitting(true);
     try {
@@ -315,7 +315,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
 
     const tempPassword = directTempPassword.trim() || generateRandomPassword();
     const annual = Number(directAnnualCtc) || 0;
-    const monthly = directMonthlyGross ?? estimateMonthlyGrossFromAnnualCtc(annual);
+    const monthly = Math.round(annual / 12);
 
     setIsSubmitting(true);
     try {

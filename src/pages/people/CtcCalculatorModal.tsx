@@ -24,11 +24,13 @@ export function estimateMonthlyGrossFromAnnualCtc(annualCtc: number): number {
 
   const calcAnnualCtc = (gross: number) => {
     const basic = Math.round(gross * 0.5);
-    const special = Math.max(0, gross - basic - Math.round(gross * 0.3));
+    const hra = Math.round(gross * 0.3);
+    const special = Math.round(gross * 0.2);
+    const effectiveGross = basic + hra + special;
     const pfWages = basic + special;
     const employerPf = pfWages > 25000 ? 3250 : Math.round(pfWages * 0.13);
-    const employerEsi = gross / 2 <= 21000 ? Math.round(basic * 0.0325) : 0;
-    return (gross + employerPf + employerEsi) * 12;
+    const employerEsi = effectiveGross / 2 > 21000 ? 0 : Math.round(basic * 0.0325);
+    return (effectiveGross + employerPf + employerEsi) * 12;
   };
 
   let low = 0;
@@ -55,6 +57,8 @@ export interface CtcCalculatorModalProps {
   initialIncludeBonus?: boolean;
   onApply?: (data: {
     monthlyGross: number;
+    fixedMonthlyCtc: number;
+    fixedAnnualCtc: number;
     annualCtc: number;
     basicMonthly: number;
     hraMonthly: number;
@@ -158,6 +162,7 @@ export function CtcCalculatorModal({
   const [grossInputStr, setGrossInputStr] = useState<string>(() => String(initialGross || 40000));
   const [isPfChecked, setIsPfChecked] = useState<boolean>(true);
   const [isEsiChecked, setIsEsiChecked] = useState<boolean>((initialGross || 40000) / 2 <= 21000);
+  const [esiManuallyToggled, setEsiManuallyToggled] = useState<boolean>(false);
 
   // Sync state whenever modal opens or props change
   useEffect(() => {
@@ -170,6 +175,8 @@ export function CtcCalculatorModal({
       setIncludeBonus(initialIncludeBonus || (Boolean(initialBonusAmount) && initialBonusAmount > 0));
       setIsPfChecked(true);
       setIsEsiChecked(gross / 2 <= 21000);
+      setEsiManuallyToggled(false);
+      setPtOverride(null);
     }
   }, [isOpen, initialGross, initialBonusAmount, initialBonusFrequency, initialIncludeBonus]);
 
@@ -181,6 +188,9 @@ export function CtcCalculatorModal({
     setGrossInputStr(cleaned);
     const num = cleaned === "" ? 0 : Number(cleaned);
     setMonthlyGross(num);
+    if (!esiManuallyToggled) {
+      setIsEsiChecked(num / 2 <= 21000);
+    }
   };
 
   const handleGrossBlur = () => {
@@ -204,6 +214,7 @@ export function CtcCalculatorModal({
   const [pliFrequency, setPliFrequency] = useState<BonusFrequency>("YEARLY");
   const [pliAmount, setPliAmount] = useState<number>(0);
   const [customTdsMonthly, setCustomTdsMonthly] = useState<number | null>(null);
+  const [ptOverride, setPtOverride] = useState<number | null>(null);
 
   // Accordion open/close state
   const [isEarningsOpen, setIsEarningsOpen] = useState(true);
@@ -541,10 +552,10 @@ export function CtcCalculatorModal({
     const employeeEsiMonthly = isEsiChecked && isEsiApplicable ? Math.round(basicMonthly * 0.0075) : 0;
     const employeeEsiAnnual = employeeEsiMonthly * 12;
 
-    // Profession Tax (PT) = IF(Gross>10000, 200, IF(Gross>7500, 175, 0))
+    // Profession Tax (PT): Excel rule =IF(Gross>25000,200,0)
     const ptComp = components.find((c) => c.id === "pt");
-    const ptDefault = totalGrossMonthly > 10000 ? 200 : totalGrossMonthly > 7500 ? 175 : 0;
-    const ptMonthly = ptComp ? (ptComp.value !== undefined ? ptComp.value : ptDefault) : 0;
+    const ptDefault = totalGrossMonthly > 25000 ? 200 : 0;
+    const ptMonthly = ptComp ? (ptOverride !== null ? ptOverride : ptDefault) : 0;
     const ptAnnual = ptMonthly * 12;
 
     // TDS Auto-calculation (New Tax Regime FY 2025-26)
@@ -630,12 +641,16 @@ export function CtcCalculatorModal({
       basicRatio,
       isCodeOnWagesCompliant,
     };
-  }, [monthlyGross, components, isPfChecked, isEsiChecked, bonusMetrics, pliMetrics, customTdsMonthly]);
+  }, [monthlyGross, components, isPfChecked, isEsiChecked, bonusMetrics, pliMetrics, customTdsMonthly, ptOverride]);
 
   const handleApply = () => {
     if (onApply) {
+      const fixedMonthlyCtc = calculations.totalGrossMonthly + calculations.totalEmployerMonthly;
+      const fixedAnnualCtc = fixedMonthlyCtc * 12;
       onApply({
         monthlyGross,
+        fixedMonthlyCtc,
+        fixedAnnualCtc,
         annualCtc: calculations.totalCtcAnnual,
         basicMonthly: calculations.basicMonthly,
         hraMonthly: calculations.hraMonthly,
@@ -765,7 +780,10 @@ export function CtcCalculatorModal({
                 <input
                   type="checkbox"
                   checked={isEsiChecked}
-                  onChange={(e) => setIsEsiChecked(e.target.checked)}
+                  onChange={(e) => {
+                    setEsiManuallyToggled(true);
+                    setIsEsiChecked(e.target.checked);
+                  }}
                   className="w-3.5 h-3.5 text-gray-950 rounded border-gray-300 focus:ring-gray-950/20 cursor-pointer accent-gray-950"
                 />
                 <span className="text-[11px] font-medium">ESIC</span>
@@ -1392,7 +1410,9 @@ export function CtcCalculatorModal({
                           value={calculations.ptMonthly === 0 ? "" : calculations.ptMonthly}
                           onChange={(e) => {
                             const raw = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-                            updateComponentValue("pt", raw === "" ? 0 : Number(raw));
+                            const nextVal = raw === "" ? 0 : Number(raw);
+                            setPtOverride(nextVal);
+                            updateComponentValue("pt", nextVal);
                           }}
                           onFocus={(e) => e.target.select()}
                           placeholder="0"
@@ -1639,12 +1659,14 @@ export function CtcCalculatorModal({
                 setGrossInputStr("40000");
                 setIsPfChecked(true);
                 setIsEsiChecked(true);
+                setEsiManuallyToggled(false);
                 setIncludeBonus(false);
                 setBonusFrequency("YEARLY");
                 setBonusAmount(0);
                 setIncludePli(false);
                 setPliFrequency("YEARLY");
                 setPliAmount(0);
+                setPtOverride(null);
                 setComponents([
                   { id: "basic", name: "Basic", type: "PERCENT", value: 50, category: "EARNING", isDeletable: false },
                   { id: "hra", name: "HRA", type: "PERCENT", value: 30, category: "EARNING", isDeletable: true },

@@ -6,7 +6,7 @@ import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { Avatar } from "../../components/ui/Avatar";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
-import { formatINR } from "../../lib/utils";
+import { formatINR, calculateSalaryComponents } from "../../lib/utils";
 
 export function SalaryStructurePage() {
   const { employees: allEmployees, salaryStructures, departments } = useHrms();
@@ -156,19 +156,25 @@ export function SalaryStructurePage() {
                 filtered.map((emp, idx) => {
                   const s = salaryStructures.find((item) => item.employeeId === emp.id);
                   const ctc = s?.monthlyCtc ?? emp.monthlyCtc;
-                  const basic = s?.basic ?? Math.round(ctc * 0.5);
-                  const hra = s?.hra ?? Math.round(ctc * 0.3);
-                  const special = s?.specialAllowance ?? Math.round(ctc * 0.2);
-                  const gross = s ? basic + hra + special : ctc;
-                  const pf = s?.pfEmployee ?? Math.min(3000, Math.round(Math.min(basic + special, 25000) * 0.12));
-                  const esic = s?.esicEmployee ?? 0;
+                  const fallback = calculateSalaryComponents(ctc);
+                  const hasComponents = Boolean(
+                    s && (s.basic > 0 || s.hra > 0 || s.specialAllowance > 0)
+                  );
+                  const basic = hasComponents ? s!.basic : fallback.basic;
+                  const hra = hasComponents ? s!.hra : fallback.hra;
+                  const special = hasComponents ? s!.specialAllowance : fallback.specialAllowance;
+                  const gross = basic + hra + special;
+                  const pfWages = basic + special;
+                  const pf = s?.pfEmployee ?? (pfWages > 25000 ? 3000 : Math.round(pfWages * 0.12));
+                  const esicApplicable = gross / 2 <= 21000;
+                  const esic = s?.esicEmployee ?? (esicApplicable ? Math.round(basic * 0.0075) : 0);
                   const employerEsic =
-                    (s as any)?.esicEmployer ?? (basic <= 21000 && esic > 0 ? Math.round(basic * 0.0325) : 0);
+                    (s as any)?.esicEmployer ?? (esicApplicable ? Math.round(basic * 0.0325) : 0);
                   const employerPf =
-                    (s as any)?.pfEmployer ?? Math.round(Math.min(basic + special, 25000) * 0.13);
+                    (s as any)?.pfEmployer ?? (pfWages > 25000 ? 3250 : Math.round(pfWages * 0.13));
                   const tds = s?.tdsMonthly ?? 0;
                   const otherDed = s?.otherDeductions ?? 0;
-                  const pt = ctc > 0 ? (s?.professionalTax ?? 200) : 0;
+                  const pt = s?.professionalTax ?? (gross > 25000 ? 200 : 0);
                   const totalDeduction = pf + pt + esic + tds + otherDed;
                   const totalCtcToNetDeduction = totalDeduction + employerPf + employerEsic;
                   const inHand = Math.max(0, ctc - totalCtcToNetDeduction);

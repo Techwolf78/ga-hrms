@@ -184,9 +184,7 @@ export function EmployeeProfilePage() {
   const [editAutoPresent, setEditAutoPresent] = useState<boolean>(
     Boolean(employee?.autoPresent)
   );
-  const [editMonthlyGross, setEditMonthlyGross] = useState<number | null>(
-    employee?.monthlyCtc || null
-  );
+  const [editMonthlyGross, setEditMonthlyGross] = useState<number | null>(null);
   const [isCtcCalculatorOpen, setIsCtcCalculatorOpen] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
@@ -460,12 +458,13 @@ export function EmployeeProfilePage() {
 
   const handleSaveProfile = () => {
     if (hasProfileErrors) return;
-    const finalAnnualCtc = Number(editAnnualCtc) || 0;
+    const prevAnnualCtc = Math.round(employee.annualCtc || (employee.monthlyCtc || 0) * 12);
+    const finalAnnualCtc = Math.round(Number(editAnnualCtc) || 0);
     const finalMonthlyCtc =
-      editMonthlyGross ??
-      (finalAnnualCtc > 0
-        ? estimateMonthlyGrossFromAnnualCtc(finalAnnualCtc)
-        : Number(editCtc) || 0);
+      finalAnnualCtc > 0 ? Math.round(finalAnnualCtc / 12) : Math.round(Number(editCtc) || 0);
+    const ctcChanged =
+      finalAnnualCtc !== prevAnnualCtc ||
+      finalMonthlyCtc !== Math.round(employee.monthlyCtc || 0);
     updateEmployee(employee.id, {
       salutation: editSalutation as any,
       firstName: editFirstName.trim() || employee.firstName,
@@ -483,23 +482,26 @@ export function EmployeeProfilePage() {
       emergencyContactPhone: editEmergencyPhone.replace(/^\+91/, "").replace(/\D/g, "") || undefined,
       ...(isAdmin
         ? {
-            monthlyCtc: finalMonthlyCtc,
-            annualCtc: finalAnnualCtc || finalMonthlyCtc * 12,
+            ...(ctcChanged
+              ? {
+                  monthlyCtc: finalMonthlyCtc,
+                  annualCtc: finalAnnualCtc || finalMonthlyCtc * 12,
+                }
+              : {}),
             departmentId: editDeptId,
             designationId: editDesigId,
             branchId: editBranchId,
             managerId: editManagerId || undefined,
             autoPresent: editAutoPresent,
-            pan: editPan.trim() || undefined,
-            aadhaar: editAadhaar.trim() || undefined,
-            uan: editUan.trim() || undefined,
-            bankName: editBankName.trim() || undefined,
-            accountNumber: editBankAccount.trim() || undefined,
-            ifscCode: editIfsc.trim() || undefined,
+            ...(editPan.trim() ? { pan: editPan.trim() } : {}),
+            ...(editAadhaar.trim() ? { aadhaar: editAadhaar.trim() } : {}),
+            ...(editUan.trim() ? { uan: editUan.trim() } : {}),
+            ...(editBankName.trim() ? { bankName: editBankName.trim() } : {}),
+            ...(editBankAccount.trim() ? { accountNumber: editBankAccount.trim() } : {}),
+            ...(editIfsc.trim() ? { ifscCode: editIfsc.trim() } : {}),
           }
         : {}),
     });
-    toastSuccess("Employee profile updated successfully.");
     setIsEditOpen(false);
   };
 
@@ -924,6 +926,20 @@ export function EmployeeProfilePage() {
                   setEditGender(employee.gender || "");
                   setEditPhone(employee.phone);
                   setEditEmail(employee.email);
+                  setEditPersonalEmail(employee.personalEmail || "");
+                  setEditDob(employee.dob || "");
+                  setEditBloodGroup(employee.bloodGroup || "");
+                  setEditMaritalStatus(employee.maritalStatus || "");
+                  setEditCurrentAddress(employee.presentAddress || "");
+                  setEditPermanentAddress(employee.permanentAddress || "");
+                  setEditEmergencyName(employee.emergencyContactName || "");
+                  setEditEmergencyPhone(employee.emergencyContactPhone || "");
+                  setEditPan(employee.pan || "");
+                  setEditAadhaar(employee.aadhaar || "");
+                  setEditUan(employee.uan || "");
+                  setEditBankName(employee.bankName || "");
+                  setEditBankAccount(employee.accountNumber || "");
+                  setEditIfsc(employee.ifscCode || "");
                   const existingMonthly = salary?.monthlyCtc || employee.monthlyCtc || 0;
                   const existingAnnual =
                     salary?.annualCtc ||
@@ -932,7 +948,11 @@ export function EmployeeProfilePage() {
                   setEditCtc(existingMonthly);
                   setEditAnnualCtc(existingAnnual);
                   setEditAutoPresent(Boolean(employee.autoPresent));
-                  setEditMonthlyGross(existingMonthly > 0 ? existingMonthly : null);
+                  const existingGross =
+                    salary && (salary.basic > 0 || salary.hra > 0 || salary.specialAllowance > 0)
+                      ? salary.basic + salary.hra + salary.specialAllowance
+                      : null;
+                  setEditMonthlyGross(existingGross);
                   setEditDeptId(employee.departmentId);
                   setEditDesigId(employee.designationId);
                   setEditBranchId(employee.branchId);
@@ -2209,7 +2229,7 @@ export function EmployeeProfilePage() {
                       const nextAnnual = digits ? Number(digits) : 0;
                       setEditAnnualCtc(nextAnnual);
                       setEditMonthlyGross(null);
-                      setEditCtc(nextAnnual > 0 ? estimateMonthlyGrossFromAnnualCtc(nextAnnual) : 0);
+                      setEditCtc(nextAnnual > 0 ? Math.round(nextAnnual / 12) : 0);
                     }}
                     placeholder="600000"
                     error={profileErrors.ctc}
@@ -2299,15 +2319,15 @@ export function EmployeeProfilePage() {
             editMonthlyGross || estimateMonthlyGrossFromAnnualCtc(editAnnualCtc)
           }
           onApply={async (data) => {
-            setEditAnnualCtc(data.annualCtc);
+            setEditAnnualCtc(data.fixedAnnualCtc);
             setEditMonthlyGross(data.monthlyGross);
-            setEditCtc(data.monthlyGross);
+            setEditCtc(data.fixedMonthlyCtc);
             try {
               await apiRequest(`/payroll/salary-structures/${employee.id}`, {
                 method: "PUT",
                 body: JSON.stringify({
-                  monthlyCtc: data.monthlyGross,
-                  annualCtc: data.annualCtc,
+                  monthlyCtc: data.fixedMonthlyCtc,
+                  annualCtc: data.fixedAnnualCtc,
                   basic: data.basicMonthly,
                   hra: data.hraMonthly,
                   specialAllowance: data.specialMonthly,

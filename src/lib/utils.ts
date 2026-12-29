@@ -112,54 +112,83 @@ export function calculateHours(inTime: string | null, outTime: string | null): n
 }
 
 /**
- * Calculate statutory Indian payroll components based on monthly CTC
- * Aligned with the revised EPFO wage ceiling of ₹25,000 / month (max employee PF ₹3,000 / month)
+ * Calculate statutory Indian payroll components using Gryphon's CA-approved Excel formulas.
+ *
+ * Forward (from Monthly Gross):
+ *   Basic             = ROUND(Gross * 50%, 0)
+ *   HRA               = ROUND(Gross * 30%, 0)
+ *   Special Allowance = ROUND(Gross * 20%, 0)
+ *   Gross             = Basic + HRA + Special Allowance
+ *   Employee PF       = IF((Basic + Special) > 25000, 3000, ROUND((Basic + Special) * 0.12, 0))
+ *   Professional Tax  = IF(Gross > 25000, 200, 0)
+ *   Employee ESIC     = IF((Gross / 2) > 21000, 0, ROUND(Basic * 0.0075, 0))
+ *   Employer PF       = IF((Basic + Special) > 25000, 3250, ROUND((Basic + Special) * 0.13, 0))
+ *   Employer ESIC     = IF((Gross / 2) > 21000, 0, ROUND(Basic * 0.0325, 0))
+ *   Monthly CTC       = Gross + Employer PF + Employer ESIC
  */
-export function calculateSalaryComponents(monthlyCtc: number, options?: { uncappedPf?: boolean }) {
-  // Typical enterprise structure: Basic 50%, HRA 25%, Special Allowance 25%
-  const basic = Math.round(monthlyCtc * 0.50);
-  const hra = Math.round(monthlyCtc * 0.25);
-  const conveyance = 1600;
-  const medicalAllowance = 1250;
-  const specialAllowance = Math.max(0, monthlyCtc - (basic + hra + conveyance + medicalAllowance));
-  const grossEarnings = basic + hra + specialAllowance + conveyance + medicalAllowance;
-
-  // Revised EPFO Wage Ceiling: ₹25,000 / month (12% = ₹3,000 statutory cap)
-  const pfWageCeiling = 25000;
-  const pfWages = Math.min(basic, pfWageCeiling);
-  const pfEmployee = options?.uncappedPf
-    ? Math.round(basic * 0.12)
-    : Math.min(3000, Math.round(basic * 0.12));
-
-  // Employer Statutory Share Breakdown:
-  // EPS (Pension): 8.33% capped at ₹2,083/month (on ₹25,000 ceiling)
-  const epsEmployer = Math.min(2083, Math.round(pfWages * 0.0833));
-  // EPF (Provident Fund): Remainder of 12% = ~3.67%
-  const epfEmployer = Math.max(0, pfEmployee - epsEmployer);
-  // EDLI: 0.50% capped at ₹125/month
-  const edliEmployer = Math.min(125, Math.round(pfWages * 0.005));
-  // EPF Admin charges: 0.50%
-  const epfAdminCharges = Math.min(125, Math.round(pfWages * 0.005));
-
-  // ESIC: 0.75% of gross if gross <= 21,000; 0 otherwise
-  const esicEmployee = grossEarnings <= 21000 ? Math.round(grossEarnings * 0.0075) : 0;
-  const esicEmployer = grossEarnings <= 21000 ? Math.round(grossEarnings * 0.0325) : 0;
-
-  // Professional Tax: standard Maharashtra slab (₹200 / month, ₹300 in Feb)
-  const professionalTax = 200;
-
-  // Estimated monthly TDS (approximate tax slab estimation)
-  const annualGross = grossEarnings * 12;
-  let estimatedAnnualTax = 0;
-  if (annualGross > 1200000) {
-    estimatedAnnualTax = (annualGross - 1200000) * 0.20 + 90000;
-  } else if (annualGross > 700000) {
-    estimatedAnnualTax = (annualGross - 700000) * 0.10 + 20000;
+export function calculateSalaryFromGross(rawMonthlyGross: number, options?: { uncappedPf?: boolean }) {
+  const inputGross = Math.max(0, Math.round(rawMonthlyGross || 0));
+  if (inputGross === 0) {
+    return {
+      monthlyCtc: 0,
+      annualCtc: 0,
+      basic: 0,
+      hra: 0,
+      specialAllowance: 0,
+      conveyance: 0,
+      medicalAllowance: 0,
+      bonus: 0,
+      grossEarnings: 0,
+      pfEmployee: 0,
+      epsEmployer: 0,
+      epfEmployer: 0,
+      edliEmployer: 0,
+      epfAdminCharges: 0,
+      totalEmployerPf: 0,
+      esicEmployee: 0,
+      esicEmployer: 0,
+      professionalTax: 0,
+      tdsMonthly: 0,
+      totalDeductions: 0,
+      netSalary: 0,
+      pfWageCeiling: 25000,
+    };
   }
-  const tdsMonthly = Math.round(estimatedAnnualTax / 12);
+
+  const basic = Math.round(inputGross * 0.5);
+  const hra = Math.round(inputGross * 0.3);
+  const specialAllowance = Math.round(inputGross * 0.2);
+  const grossEarnings = basic + hra + specialAllowance;
+
+  const pfWageCeiling = 25000;
+  const pfWages = basic + specialAllowance;
+  const pfEmployee = options?.uncappedPf
+    ? Math.round(pfWages * 0.12)
+    : pfWages > pfWageCeiling
+      ? 3000
+      : Math.round(pfWages * 0.12);
+
+  const totalEmployerPf = options?.uncappedPf
+    ? Math.round(pfWages * 0.13)
+    : pfWages > pfWageCeiling
+      ? 3250
+      : Math.round(pfWages * 0.13);
+  const cappedPfWages = Math.min(pfWages, pfWageCeiling);
+  const epsEmployer = Math.min(2083, Math.round(cappedPfWages * 0.0833));
+  const epfEmployer = Math.max(0, pfEmployee - epsEmployer);
+  const edliEmployer = Math.min(125, Math.round(cappedPfWages * 0.005));
+  const epfAdminCharges = Math.min(125, Math.round(cappedPfWages * 0.005));
+
+  const isEsicApplicable = grossEarnings / 2 <= 21000;
+  const esicEmployee = isEsicApplicable ? Math.round(basic * 0.0075) : 0;
+  const esicEmployer = isEsicApplicable ? Math.round(basic * 0.0325) : 0;
+
+  const professionalTax = grossEarnings > 25000 ? 200 : 0;
+  const tdsMonthly = 0;
 
   const totalDeductions = pfEmployee + esicEmployee + professionalTax + tdsMonthly;
   const netSalary = grossEarnings - totalDeductions;
+  const monthlyCtc = grossEarnings + totalEmployerPf + esicEmployer;
 
   return {
     monthlyCtc,
@@ -167,8 +196,8 @@ export function calculateSalaryComponents(monthlyCtc: number, options?: { uncapp
     basic,
     hra,
     specialAllowance,
-    conveyance,
-    medicalAllowance,
+    conveyance: 0,
+    medicalAllowance: 0,
     bonus: 0,
     grossEarnings,
     pfEmployee,
@@ -176,7 +205,7 @@ export function calculateSalaryComponents(monthlyCtc: number, options?: { uncapp
     epfEmployer,
     edliEmployer,
     epfAdminCharges,
-    totalEmployerPf: epfEmployer + epsEmployer + edliEmployer + epfAdminCharges,
+    totalEmployerPf,
     esicEmployee,
     esicEmployer,
     professionalTax,
@@ -184,6 +213,37 @@ export function calculateSalaryComponents(monthlyCtc: number, options?: { uncapp
     totalDeductions,
     netSalary,
     pfWageCeiling,
+  };
+}
+
+export function solveGrossFromMonthlyCtc(targetMonthlyCtc: number): number {
+  const target = Math.max(0, Math.round(targetMonthlyCtc || 0));
+  if (target === 0) return 0;
+
+  let low = 0;
+  let high = target;
+  while (low < high) {
+    const mid = Math.floor((low + high + 1) / 2);
+    if (calculateSalaryFromGross(mid).monthlyCtc <= target) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  const cLow = calculateSalaryFromGross(low).monthlyCtc;
+  const cHigh = calculateSalaryFromGross(low + 1).monthlyCtc;
+  return Math.abs(target - cHigh) < Math.abs(target - cLow) ? low + 1 : low;
+}
+
+export function calculateSalaryComponents(monthlyCtc: number, options?: { uncappedPf?: boolean }) {
+  const target = Math.max(0, Math.round(monthlyCtc || 0));
+  if (target === 0) return calculateSalaryFromGross(0, options);
+  const gross = solveGrossFromMonthlyCtc(target);
+  const calc = calculateSalaryFromGross(gross, options);
+  return {
+    ...calc,
+    monthlyCtc: target,
+    annualCtc: target * 12,
   };
 }
 

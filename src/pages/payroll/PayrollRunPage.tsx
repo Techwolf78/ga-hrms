@@ -125,10 +125,18 @@ export function PayrollRunPage() {
     const s = salaryStructures.find(
       (str) => str.employeeId === emp.id || str.employeeId === emp.employeeCode,
     );
-    const gross =
-      (s as any)?.grossSalary ?? s?.monthlyCtc ?? emp.monthlyCtc ?? 0;
-    const ctc = s?.annualCtc || emp.annualCtc || gross * 12;
-    const comp = calculateSalaryComponents(gross);
+    const monthlyCtc = s?.monthlyCtc ?? emp.monthlyCtc ?? 0;
+    const comp = calculateSalaryComponents(monthlyCtc);
+    const hasComponents = Boolean(
+      s && (s.basic > 0 || s.hra > 0 || s.specialAllowance > 0),
+    );
+    const basic = hasComponents ? s!.basic : comp.basic;
+    const hra = hasComponents ? s!.hra : comp.hra;
+    const specialAllowance = hasComponents
+      ? s!.specialAllowance
+      : comp.specialAllowance;
+    const gross = hasComponents ? basic + hra + specialAllowance : comp.grossEarnings;
+    const ctc = s?.annualCtc || emp.annualCtc || monthlyCtc * 12;
 
     const empAttendance = (attendanceRecords ?? []).filter(
       (a) =>
@@ -143,9 +151,6 @@ export function PayrollRunPage() {
 
     const payableAsPerAttendance =
       monthDays > 0 ? Math.round((gross / monthDays) * presentDays) : gross;
-    const basic = s?.basic ?? comp.basic;
-    const hra = s?.hra ?? comp.hra;
-    const specialAllowance = s?.specialAllowance ?? comp.specialAllowance;
     const incentive = emp.performanceBonusAmount ?? 0;
     const grossSalary = payableAsPerAttendance + incentive;
 
@@ -183,7 +188,7 @@ export function PayrollRunPage() {
     selectedEmpIds.includes(e.id),
   );
   const totalGross = selectedEmployees.reduce(
-    (sum, e) => sum + e.monthlyCtc,
+    (sum, e) => sum + getEmployeePayrollComponents(e).gross,
     0,
   );
   const totalDeductions = selectedEmployees.reduce((sum, e) => {

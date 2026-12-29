@@ -883,8 +883,13 @@ export const HrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user, toast]);
 
   const updateEmployee = useCallback((id: string, updates: Partial<Employee>) => {
+    const cleanUpdates = Object.fromEntries(
+      Object.entries(updates).filter(([, v]) => v !== undefined)
+    ) as Partial<Employee>;
     const previousEmp = employees.find((emp) => emp.id === id);
-    const updated = employees.map((emp) => (emp.id === id ? { ...emp, ...updates } : emp));
+    const updated = employees.map((emp) =>
+      emp.id === id ? { ...emp, ...cleanUpdates } : emp
+    );
     storage.set(STORAGE_KEYS.EMPLOYEES, updated);
     setEmployees(updated);
 
