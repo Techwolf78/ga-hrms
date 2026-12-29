@@ -439,7 +439,14 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                       )}
                     >
                       <div className="flex items-center justify-between w-full">
-                        <span className="text-xs font-bold">{item.dayNum}</span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold">{item.dayNum}</span>
+                          {(item.record?.lateMinutes ?? 0) > 0 && (
+                            <span title={`Late (${item.record?.lateMinutes}m)`} className="text-[9px] text-amber-700 font-semibold">
+                              ⏱
+                            </span>
+                          )}
+                        </div>
                         {item.record?.workingHours ? (
                           <span className="text-[9px] font-mono opacity-80">{item.record.workingHours}h</span>
                         ) : null}

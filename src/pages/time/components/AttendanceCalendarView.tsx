@@ -522,7 +522,7 @@ export function AttendanceCalendarView({
                   </div>
 
                   {/* Middle: Status Tag */}
-                  <div className="my-1">
+                  <div className="my-1 flex items-center gap-1 flex-wrap">
                     {statusLabel ? (
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded inline-block truncate max-w-full ${statusBadgeClass}`}
@@ -531,6 +531,14 @@ export function AttendanceCalendarView({
                         {statusLabel}
                       </span>
                     ) : null}
+                    {(cell.record?.lateMinutes ?? 0) > 0 && (
+                      <span
+                        className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold"
+                        title={`Late Mark (${cell.record?.lateMinutes}m)`}
+                      >
+                        ⏱
+                      </span>
+                    )}
                   </div>
 
                   {/* Bottom: Punch Time / Hours */}
