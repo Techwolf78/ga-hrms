@@ -20,6 +20,7 @@ import { Shift, Employee } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { Modal } from "../../components/ui/Modal";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { useToast } from "../../lib/toastContext";
@@ -78,6 +79,7 @@ export function ShiftsPage() {
   );
 
   // Modals state
+  const [deletingShift, setDeletingShift] = useState<Shift | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingShift, setEditingShift] = useState<Shift | null>(null);
   const [reassigningEmployee, setReassigningEmployee] = useState<Employee | null>(null);
@@ -414,11 +416,7 @@ export function ShiftsPage() {
                           <Edit className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          onClick={() => {
-                            if (confirm(`Delete shift "${shift.name}" (${shift.code})?`)) {
-                              void deleteShift(shift.id);
-                            }
-                          }}
+                          onClick={() => setDeletingShift(shift)}
                           className="p-1.5 text-[#697586] hover:text-[#C62828] hover:bg-[#FCE8E6] rounded-lg transition-colors border border-[#DDE3EA]"
                           title="Delete Shift Policy"
                         >
@@ -776,6 +774,19 @@ export function ShiftsPage() {
         </Modal>
       )}
       {isAdmin && <AttendancePolicySettingsView />}
+      <ConfirmDialog
+        isOpen={Boolean(deletingShift)}
+        onClose={() => setDeletingShift(null)}
+        onConfirm={() => {
+          const target = deletingShift;
+          setDeletingShift(null);
+          if (target) void deleteShift(target.id);
+        }}
+        title="Delete Shift"
+        description={`Delete shift "${deletingShift?.name || ""}" (${deletingShift?.code || ""})?`}
+        confirmText="Delete Shift"
+        variant="danger"
+      />
     </div>
   );
 }

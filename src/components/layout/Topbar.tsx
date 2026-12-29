@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn, formatNotificationTime } from "../../lib/utils";
 import { GaHrmsLogo } from "../ui/GaHrmsLogo";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ChangePasswordModal } from "../auth/ChangePasswordModal";
 
 export interface TopbarProps {
@@ -63,6 +64,7 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
   };
 
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [showClearCacheConfirm, setShowClearCacheConfirm] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showRoleMenu, setShowRoleMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -475,14 +477,13 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
                 {import.meta.env.DEV && (
                   <button
                     onClick={() => {
-                      if (window.confirm("Reset all LocalStorage data to fresh demo state?")) {
-                        resetAllData();
-                      }
+                      setShowUserMenu(false);
+                      setShowClearCacheConfirm(true);
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[#B06000] hover:bg-[#FEF7E0] transition-colors"
                   >
                     <RotateCcw className="w-4 h-4 text-[#E69F00]" />
-                    <span>Reset Demo Data</span>
+                    <span>Clear Local Cache</span>
                   </button>
                 )}
 
@@ -504,6 +505,18 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
       <ChangePasswordModal
         isOpen={showChangePasswordModal}
         onClose={() => setShowChangePasswordModal(false)}
+      />
+      <ConfirmDialog
+        isOpen={showClearCacheConfirm}
+        onClose={() => setShowClearCacheConfirm(false)}
+        onConfirm={() => {
+          setShowClearCacheConfirm(false);
+          resetAllData();
+        }}
+        title="Clear Local Cache"
+        description="This will clear cached browser data and reload the latest records from the server."
+        confirmText="Clear Local Cache"
+        variant="warning"
       />
     </div>
   );

@@ -18,6 +18,7 @@ import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { GaHrmsLogo } from "../../components/ui/GaHrmsLogo";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import {
   OnboardingSectionConfig,
   OnboardingCondition,
@@ -73,6 +74,7 @@ function evaluateCondition(
 
 export function SelfOnboardingPage() {
   const navigate = useNavigate();
+  const [exitTargetConfirm, setExitTargetConfirm] = useState<string | null>(null);
   const { user, logout } = useAuth();
   const {
     employees,
@@ -677,9 +679,7 @@ export function SelfOnboardingPage() {
               onClick={() => {
                 const exitTarget = user?.role === "EMPLOYEE" ? "/dashboard" : "/people/employees";
                 if (isDirty) {
-                  if (confirm("You have unsaved changes. Do you wish to leave?")) {
-                    navigate(exitTarget);
-                  }
+                  setExitTargetConfirm(exitTarget);
                 } else {
                   navigate(exitTarget);
                 }
@@ -1457,6 +1457,19 @@ export function SelfOnboardingPage() {
           }
           setActivePolicy(null);
         }}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(exitTargetConfirm)}
+        onClose={() => setExitTargetConfirm(null)}
+        onConfirm={() => {
+          const target = exitTargetConfirm;
+          setExitTargetConfirm(null);
+          if (target) navigate(target);
+        }}
+        title="Unsaved Changes"
+        description="You have unsaved changes. Do you wish to leave?"
+        confirmText="Leave"
+        variant="warning"
       />
     </div>
   );

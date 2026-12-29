@@ -18,6 +18,7 @@ import {
 import { Employee, CandidateDossier, CandidateUploadedDoc } from "../../types/hrms";
 import { useHrms } from "../../lib/hrmsContext";
 import { useToast } from "../../lib/toastContext";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 interface DossierReviewDrawerProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ export function DossierReviewDrawer({
   const [previewDoc, setPreviewDoc] = useState<CandidateUploadedDoc | null>(null);
 
   const [isReviewSubmitting, setIsReviewSubmitting] = useState(false);
+  const [showApproveConfirm, setShowApproveConfirm] = useState(false);
 
   if (!isOpen || !employee) return null;
 
@@ -47,15 +49,20 @@ export function DossierReviewDrawer({
   const uploadedDocs = dossier?.uploadedDocuments || [];
   const status = dossier?.status || (employee.onboardingCompleted ? "APPROVED" : "NOT_STARTED");
 
-  const handleApprove = async () => {
-    if (confirm(`Approve onboarding for ${employee.firstName} ${employee.lastName}? This will activate their employee profile.`)) {
-      setIsReviewSubmitting(true);
-      try {
-        const ok = await reviewOnboardingDossier(employee.id, "APPROVE");
-        if (ok) onClose();
-      } finally {
-        setIsReviewSubmitting(false);
+  const handleApprove = () => {
+    setShowApproveConfirm(true);
+  };
+
+  const confirmApprove = async () => {
+    setIsReviewSubmitting(true);
+    try {
+      const ok = await reviewOnboardingDossier(employee.id, "APPROVE");
+      if (ok) {
+        setShowApproveConfirm(false);
+        onClose();
       }
+    } finally {
+      setIsReviewSubmitting(false);
     }
   };
 
@@ -554,6 +561,16 @@ export function DossierReviewDrawer({
             </div>,
             document.body
           )}
+      <ConfirmDialog
+        isOpen={showApproveConfirm}
+        onClose={() => setShowApproveConfirm(false)}
+        onConfirm={confirmApprove}
+        title="Approve Onboarding"
+        description={`Approve onboarding for ${employee.firstName} ${employee.lastName}? This will activate their employee profile.`}
+        confirmText="Approve & Activate"
+        variant="primary"
+        isLoading={isReviewSubmitting}
+      />
       </div>
     </div>,
     document.body

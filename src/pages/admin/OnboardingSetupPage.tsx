@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useToast } from "../../lib/toastContext";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import {
   OnboardingSectionConfig,
   OnboardingFieldConfig,
@@ -135,6 +136,7 @@ export function OnboardingSetupPage() {
   const [secDescription, setSecDescription] = useState("");
   const [secIsRepeating, setSecIsRepeating] = useState(false);
   const [secItemLabel, setSecItemLabel] = useState("");
+  const [deletingSectionId, setDeletingSectionId] = useState<string | null>(null);
 
   // Form states for Field Modal
   const [fName, setFName] = useState("");
@@ -244,16 +246,20 @@ export function OnboardingSetupPage() {
   };
 
   const handleDeleteSection = (sectionId: string) => {
-    if (confirm("Are you sure you want to delete this section and all associated fields?")) {
-      const updated = onboardingConfig.sections
-        .filter((s) => s.id !== sectionId)
-        .map((s, i) => ({ ...s, order: i + 1 }));
-      updateOnboardingConfig({ sections: updated });
-      if (selectedSectionId === sectionId) {
-        setSelectedSectionId(updated[0]?.id || "");
-      }
-      success("Section removed.");
+    setDeletingSectionId(sectionId);
+  };
+
+  const confirmDeleteSection = () => {
+    if (!deletingSectionId) return;
+    const updated = onboardingConfig.sections
+      .filter((s) => s.id !== deletingSectionId)
+      .map((s, i) => ({ ...s, order: i + 1 }));
+    updateOnboardingConfig({ sections: updated });
+    if (selectedSectionId === deletingSectionId) {
+      setSelectedSectionId(updated[0]?.id || "");
     }
+    setDeletingSectionId(null);
+    success("Section removed.");
   };
 
   // Field Management
@@ -1445,6 +1451,15 @@ export function OnboardingSetupPage() {
           </div>,
           document.body
         )}
+      <ConfirmDialog
+        isOpen={Boolean(deletingSectionId)}
+        onClose={() => setDeletingSectionId(null)}
+        onConfirm={confirmDeleteSection}
+        title="Delete Section"
+        description="Are you sure you want to delete this section and all associated fields?"
+        confirmText="Delete Section"
+        variant="danger"
+      />
     </div>
   );
 }

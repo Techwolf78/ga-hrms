@@ -336,17 +336,19 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
   };
 
   const [isSendingCreds, setIsSendingCreds] = useState(false);
+  const [showBulkCredsConfirm, setShowBulkCredsConfirm] = useState(false);
 
   // Send Mail to All pending / never-logged-in employees (Admin only)
-  const handleSendMailToAll = async () => {
+  const handleSendMailToAll = () => {
     if (isSendingCreds) return;
-    const confirmed = confirm(
-      "Send single-use portal activation links to all pending & never-logged-in employees?\n\n(Verified employees who have already signed in will NOT be emailed.)"
-    );
-    if (!confirmed) return;
+    setShowBulkCredsConfirm(true);
+  };
+
+  const confirmSendMailToAll = async () => {
     setIsSendingCreds(true);
     try {
       await sendBulkCredentials("pending");
+      setShowBulkCredsConfirm(false);
     } finally {
       setIsSendingCreds(false);
     }
@@ -1755,6 +1757,16 @@ export function EmployeesPage({ onOpenAddEmployee }: EmployeesPageProps) {
         onGenerated={() => {
           refreshCoreData();
         }}
+      />
+      <ConfirmDialog
+        isOpen={showBulkCredsConfirm}
+        onClose={() => setShowBulkCredsConfirm(false)}
+        onConfirm={confirmSendMailToAll}
+        title="Send Activation Links"
+        description="Send single-use portal activation links to all pending & never-logged-in employees? Verified employees who have already signed in will NOT be emailed."
+        confirmText="Send Links"
+        variant="primary"
+        isLoading={isSendingCreds}
       />
     </div>
   );

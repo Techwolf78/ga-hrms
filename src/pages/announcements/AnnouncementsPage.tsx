@@ -102,6 +102,9 @@ export function AnnouncementsPage() {
   const [selectedEmpIds, setSelectedEmpIds] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const savedRangeRef = useRef<Range | null>(null);
 
   const editorRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -176,9 +179,34 @@ export function AnnouncementsPage() {
   };
 
   const handleInsertLink = () => {
-    const url = window.prompt("Enter URL (e.g. https://...):");
-    if (!url) return;
-    execCmd("createLink", url.trim());
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+    } else {
+      savedRangeRef.current = null;
+    }
+    setLinkUrl("https://");
+    setShowLinkModal(true);
+  };
+
+  const confirmInsertLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = linkUrl.trim();
+    if (!url || url === "https://") {
+      toast.warning("Please enter a valid URL.");
+      return;
+    }
+    setShowLinkModal(false);
+    if (editorRef.current) {
+      editorRef.current.focus();
+      const sel = window.getSelection();
+      if (savedRangeRef.current && sel) {
+        sel.removeAllRanges();
+        sel.addRange(savedRangeRef.current);
+      }
+      document.execCommand("createLink", false, url);
+      setBodyHtml(editorRef.current.innerHTML);
+    }
   };
 
   const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -887,6 +915,41 @@ export function AnnouncementsPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        isOpen={showLinkModal}
+        onClose={() => setShowLinkModal(false)}
+        title="Insert Link"
+        size="sm"
+      >
+        <form onSubmit={confirmInsertLink} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[#1B2430]">URL</label>
+            <input
+              type="url"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="https://example.com"
+              autoFocus
+              required
+              className="w-full h-9 px-3 text-xs bg-white border border-[#DDE3EA] rounded-xl focus:outline-none focus:border-[#111312]"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowLinkModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              Insert Link
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

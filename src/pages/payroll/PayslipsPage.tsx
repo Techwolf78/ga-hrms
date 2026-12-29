@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
+import { useToast } from "../../lib/toastContext";
 import { PayrollRecord } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
@@ -35,6 +36,7 @@ import { formatINR, exportToCsv, formatDate } from "../../lib/utils";
 export function PayslipsPage() {
   const { payroll, employees, departments, designations, branches, salaryStructures } = useHrms();
   const { user } = useAuth();
+  const toast = useToast();
 
   const role: string = user?.role || "EMPLOYEE";
   const isSuperAdmin = role === "SUPER_ADMIN";
@@ -572,9 +574,9 @@ export function PayslipsPage() {
                                 await apiRequest(`/payroll/payslips/${p.id}/send-email`, {
                                   method: "POST",
                                 });
-                                alert("Payslip sent to employee email!");
+                                toast.success("Payslip sent to employee email!");
                               } catch (err: any) {
-                                alert(err?.message || "Failed to send payslip");
+                                toast.error(err?.message || "Failed to send payslip");
                               }
                             }}
                             variant="outline"
@@ -621,7 +623,7 @@ export function PayslipsPage() {
                   size="sm"
                   leftIcon={<Download className="w-3.5 h-3.5 text-[#697586]" />}
                   className="mt-4 w-full text-xs border-[#DDE3EA] hover:bg-[#F7F9FB]"
-                  onClick={() => alert("Downloading Form 16 (Part A & B)...")}
+                  onClick={() => toast.info("Form 16 generation is coming soon.")}
                 >
                   Download Form 16
                 </Button>
@@ -1066,9 +1068,9 @@ export function PayslipsPage() {
                                     await apiRequest(`/payroll/payslips/${p.id}/send-email`, {
                                       method: "POST",
                                     });
-                                    alert("Payslip sent to employee email!");
+                                    toast.success("Payslip sent to employee email!");
                                   } catch (err: any) {
-                                    alert(err?.message || "Failed to send payslip");
+                                    toast.error(err?.message || "Failed to send payslip");
                                   }
                                 }}
                                 variant="outline"

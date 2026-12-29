@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Mail, Unlink, Send, CheckCircle2, AlertCircle } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/Card";
 import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useToast } from "../../lib/toastContext";
 import {
   fetchOutlookStatus,
@@ -18,6 +19,8 @@ export function OutlookIntegrationCard() {
   const [connecting, setConnecting] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testTo, setTestTo] = useState("");
+  const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
 
   const loadStatus = async () => {
     setLoading(true);
@@ -46,15 +49,16 @@ export function OutlookIntegrationCard() {
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm("Disconnect Outlook sender mailbox? Emails will fall back to Resend/SMTP.")) {
-      return;
-    }
+    setDisconnecting(true);
     try {
       await disconnectOutlook();
       toast.success("Outlook disconnected.");
+      setShowDisconnectConfirm(false);
       loadStatus();
     } catch (err: any) {
       toast.error(err?.message || "Failed to disconnect Outlook.");
+    } finally {
+      setDisconnecting(false);
     }
   };
 
@@ -113,7 +117,7 @@ export function OutlookIntegrationCard() {
             <Button
               variant="outline"
               size="sm"
-              onClick={handleDisconnect}
+              onClick={() => setShowDisconnectConfirm(true)}
               leftIcon={<Unlink className="w-3.5 h-3.5" />}
             >
               Disconnect Outlook
@@ -145,6 +149,16 @@ export function OutlookIntegrationCard() {
           </>
         )}
       </CardContent>
+      <ConfirmDialog
+        isOpen={showDisconnectConfirm}
+        onClose={() => setShowDisconnectConfirm(false)}
+        onConfirm={handleDisconnect}
+        title="Disconnect Outlook Mailbox"
+        description="Disconnect Outlook sender mailbox? Emails will fall back to Resend/SMTP."
+        confirmText="Disconnect"
+        variant="warning"
+        isLoading={disconnecting}
+      />
     </Card>
   );
 }

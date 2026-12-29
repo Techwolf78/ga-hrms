@@ -15,6 +15,7 @@ import { useAuth } from "../../lib/authContext";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Modal } from "../../components/ui/Modal";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 import { formatDate } from "../../lib/utils";
@@ -77,6 +78,9 @@ export function HolidaysPage() {
   const [rangeDayModes, setRangeDayModes] = useState<Record<string, "PUBLIC" | "OPTIONAL" | "EL_DEDUCTION">>({});
   const [rangeSubmitting, setRangeSubmitting] = useState(false);
   const [undoingId, setUndoingId] = useState<string | null>(null);
+  const [confirmUndoHoliday, setConfirmUndoHoliday] = useState<Holiday | null>(null);
+  const [confirmDeleteHoliday, setConfirmDeleteHoliday] = useState<Holiday | null>(null);
+  const [isDeletingHoliday, setIsDeletingHoliday] = useState(false);
   const [lastElBanner, setLastElBanner] = useState<{ ids: string[]; label: string } | null>(null);
 
   const rangeDates = useMemo(() => {
@@ -353,18 +357,18 @@ export function HolidaysPage() {
     }
   };
 
-  const handleUndoElHoliday = async (h: Holiday) => {
-    if (
-      !window.confirm(
-        `Undo "${h.name}" (${formatDate(h.date)})?\n\nThis will delete this holiday and restore 1 EL back to every employee's account.`
-      )
-    ) {
-      return;
-    }
+  const handleUndoElHoliday = (h: Holiday) => {
+    setConfirmUndoHoliday(h);
+  };
+
+  const performUndoElHoliday = async () => {
+    const h = confirmUndoHoliday;
+    if (!h) return;
     setUndoingId(h.id);
     try {
       await apiRequest(`/leaves/holidays/${h.id}`, { method: "DELETE" });
       toast.success(`Undone "${h.name}" — 1 EL restored to employees.`);
+      setConfirmUndoHoliday(null);
       if (typeof refreshCoreData === "function") await refreshCoreData();
     } catch (err: any) {
       toast.error(err?.message || "Failed to undo EL holiday.");
@@ -404,18 +408,23 @@ export function HolidaysPage() {
     }
   };
 
-  const handleDelete = async (h: Holiday) => {
-    const msg = h.deductEl
-      ? `Delete EL holiday "${h.name}" (${formatDate(h.date)}) and restore 1 EL back to employees?`
-      : `Delete holiday "${h.name}" (${formatDate(h.date)})?`;
-    if (window.confirm(msg)) {
-      try {
-        await apiRequest(`/leaves/holidays/${h.id}`, { method: "DELETE" });
-        toast.info(`Holiday "${h.name}" deleted.`);
-        if (typeof refreshCoreData === "function") await refreshCoreData();
-      } catch (err: any) {
-        toast.error(err?.message || "Failed to delete holiday.");
-      }
+  const handleDelete = (h: Holiday) => {
+    setConfirmDeleteHoliday(h);
+  };
+
+  const performDeleteHoliday = async () => {
+    const h = confirmDeleteHoliday;
+    if (!h) return;
+    setIsDeletingHoliday(true);
+    try {
+      await apiRequest(`/leaves/holidays/${h.id}`, { method: "DELETE" });
+      toast.info(`Holiday "${h.name}" deleted.`);
+      setConfirmDeleteHoliday(null);
+      if (typeof refreshCoreData === "function") await refreshCoreData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete holiday.");
+    } finally {
+      setIsDeletingHoliday(false);
     }
   };
 
@@ -1148,6 +1157,30 @@ export function HolidaysPage() {
           )}
         </Modal>
       )}
+      <ConfirmDialog
+        isOpen={Boolean(confirmUndoHoliday)}
+        onClose={() => setConfirmUndoHoliday(null)}
+        onConfirm={performUndoElHoliday}
+        title="Undo EL Holiday"
+        description={`Undo "${confirmUndoHoliday?.name || ""}" (${confirmUndoHoliday ? formatDate(confirmUndoHoliday.date) : ""})? This will delete this holiday and restore 1 EL back to every employee's account.`}
+        confirmText="Undo Holiday"
+        variant="warning"
+        isLoading={Boolean(undoingId)}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeleteHoliday)}
+        onClose={() => setConfirmDeleteHoliday(null)}
+        onConfirm={performDeleteHoliday}
+        title="Delete Holiday"
+        description={
+          confirmDeleteHoliday?.deductEl
+            ? `Delete EL holiday "${confirmDeleteHoliday.name}" (${formatDate(confirmDeleteHoliday.date)}) and restore 1 EL back to employees?`
+            : `Delete holiday "${confirmDeleteHoliday?.name || ""}" (${confirmDeleteHoliday ? formatDate(confirmDeleteHoliday.date) : ""})?`
+        }
+        confirmText="Delete Holiday"
+        variant="danger"
+        isLoading={isDeletingHoliday}
+      />
     </div>
   );
 }

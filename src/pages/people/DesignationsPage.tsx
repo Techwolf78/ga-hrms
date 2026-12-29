@@ -6,6 +6,7 @@ import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { formatINR } from "../../lib/utils";
 
 export function DesignationsPage() {
@@ -17,6 +18,8 @@ export function DesignationsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deletingDesig, setDeletingDesig] = useState<any | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [form, setForm] = useState({
     title: "",
     code: "",
@@ -94,14 +97,22 @@ export function DesignationsPage() {
     }
   };
 
-  const handleDelete = async (d: any) => {
-    if (!window.confirm(`Delete designation "${d.title}"?`)) return;
+  const handleDelete = (d: any) => {
+    setDeletingDesig(d);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingDesig) return;
+    setIsDeleting(true);
     try {
-      await apiRequest(`/organization/designations/${d.id}`, { method: "DELETE" });
+      await apiRequest(`/organization/designations/${deletingDesig.id}`, { method: "DELETE" });
       success("Designation deleted");
+      setDeletingDesig(null);
       await refreshAll?.();
     } catch (err: any) {
       showError(err?.message || "Failed to delete designation");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -350,6 +361,16 @@ export function DesignationsPage() {
           </form>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={Boolean(deletingDesig)}
+        onClose={() => setDeletingDesig(null)}
+        onConfirm={confirmDelete}
+        title="Delete Designation"
+        description={`Delete designation "${deletingDesig?.title || ""}"?`}
+        confirmText="Delete"
+        variant="danger"
+        isLoading={isDeleting}
+      />
     </div>
   );
 }

@@ -250,7 +250,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const handleQuickInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickFirstName.trim() || !quickLastName.trim() || !quickPersonalEmail.trim()) {
-      alert("Please provide the candidate's First Name, Last Name, and Personal Email.");
+      toast.error("Please provide the candidate's First Name, Last Name, and Personal Email.");
       return;
     }
 
@@ -321,7 +321,7 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const handleDirectAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firstName.trim() || !lastName.trim() || !workEmail.trim() || !phone.trim()) {
-      alert("Please fill in First Name, Last Name, Official Work Email, and Mobile Number.");
+      toast.error("Please fill in First Name, Last Name, Official Work Email, and Mobile Number.");
       return;
     }
 

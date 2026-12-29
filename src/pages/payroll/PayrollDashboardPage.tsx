@@ -28,9 +28,11 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useHrms } from "../../lib/hrmsContext";
+import { useToast } from "../../lib/toastContext";
 import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { PageSkeleton } from "../../components/ui/PageSkeleton";
 import { Button } from "../../components/ui/Button";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import {
   Card,
   CardHeader,
@@ -45,6 +47,26 @@ export function PayrollDashboardPage() {
   const { payroll, departments, employees: allEmployees, isHydrating } = useHrms();
   const employees = filterVisibleEmployees(allEmployees);
   const navigate = useNavigate();
+  const toast = useToast();
+  const [undoTarget, setUndoTarget] = React.useState<{ month: string; period: string } | null>(null);
+  const [isUndoing, setIsUndoing] = React.useState(false);
+
+  const handleConfirmUndoPayroll = async () => {
+    if (!undoTarget) return;
+    setIsUndoing(true);
+    try {
+      await apiRequest("/payroll/undo", {
+        method: "POST",
+        body: JSON.stringify({ month: undoTarget.period }),
+      });
+      setUndoTarget(null);
+      window.location.reload();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to undo payroll");
+    } finally {
+      setIsUndoing(false);
+    }
+  };
 
   // Metrics for latest finalized run
   const latestMonth =
@@ -433,18 +455,9 @@ export function PayrollDashboardPage() {
                         <div className="inline-flex items-center gap-3">
                           <button
                             type="button"
-                            onClick={async () => {
-                              if (!confirm(`Undo payroll run for ${run.month}?`)) return;
-                              try {
-                                await apiRequest("/payroll/undo", {
-                                  method: "POST",
-                                  body: JSON.stringify({ month: run.period }),
-                                });
-                                window.location.reload();
-                              } catch (err: any) {
-                                alert(err?.message || "Failed to undo payroll");
-                              }
-                            }}
+                            onClick={() =>
+                              setUndoTarget({ month: run.month, period: run.period })
+                            }
                             className="text-xs font-medium text-rose-600 hover:text-rose-800 hover:underline cursor-pointer"
                           >
                             Undo
@@ -468,6 +481,16 @@ export function PayrollDashboardPage() {
           </div>
         </CardContent>
       </Card>
+      <ConfirmDialog
+        isOpen={Boolean(undoTarget)}
+        onClose={() => setUndoTarget(null)}
+        onConfirm={handleConfirmUndoPayroll}
+        title="Undo Payroll Run"
+        description={`Undo payroll run for ${undoTarget?.month || ""}?`}
+        confirmText="Undo Payroll"
+        variant="danger"
+        isLoading={isUndoing}
+      />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { useToast } from "../../lib/toastContext";
 import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { Employee } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
@@ -43,6 +44,7 @@ export function PayrollRunPage() {
     [allEmployees],
   );
   const navigate = useNavigate();
+  const toast = useToast();
   const [searchParams] = useSearchParams();
 
   const [selectedMonth, setSelectedMonth] = useState(
@@ -223,7 +225,7 @@ export function PayrollRunPage() {
 
   const handleRunPayroll = () => {
     if (selectedEmpIds.length === 0) {
-      alert("Please select at least one employee for the payroll run.");
+      toast.warning("Please select at least one employee for the payroll run.");
       return;
     }
 

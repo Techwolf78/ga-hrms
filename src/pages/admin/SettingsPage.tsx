@@ -15,6 +15,7 @@ import { useHrms } from "../../lib/hrmsContext";
 import { useAuth } from "../../lib/authContext";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Input } from "../../components/ui/Input";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/Card";
 
@@ -33,6 +34,7 @@ export function SettingsPage() {
   const [contactEmail, setContactEmail] = useState(settings.contactEmail || "");
   const [contactPhone, setContactPhone] = useState(settings.contactPhone || "");
   const [website, setWebsite] = useState(settings.website || "");
+  const [showClearCacheConfirm, setShowClearCacheConfirm] = useState(false);
 
   // Policies
   const [workingDays, setWorkingDays] = useState(settings.workingDaysPerWeek || 5);
@@ -342,28 +344,36 @@ export function SettingsPage() {
           {/* Outlook / Microsoft 365 Mailer */}
           <OutlookIntegrationCard />
 
-          {/* Reset Demo Data Card */}
+          {/* Clear Local Cache Card */}
           <div className="p-4 rounded-xl border border-amber-200/80 bg-amber-50/40 space-y-3">
-            <h3 className="font-bold text-xs text-amber-950">Local Database Reset</h3>
+            <h3 className="font-bold text-xs text-amber-950">Clear Local Cache</h3>
             <p className="text-[11px] text-amber-900 leading-relaxed">
-              Clear all customized records and restore the pristine 32-employee enterprise demo dataset.
+              Clear cached browser storage and reload fresh data from the server.
             </p>
             <Button
-              onClick={() => {
-                if (window.confirm("Are you sure? This will reset all LocalStorage tables to initial state.")) {
-                  resetAllData();
-                }
-              }}
+              onClick={() => setShowClearCacheConfirm(true)}
               variant="outline"
               size="sm"
               className="border-amber-300 text-amber-900 hover:bg-amber-100 text-xs"
               leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
             >
-              Reset Demo Database
+              Clear Local Cache
             </Button>
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        isOpen={showClearCacheConfirm}
+        onClose={() => setShowClearCacheConfirm(false)}
+        onConfirm={() => {
+          setShowClearCacheConfirm(false);
+          resetAllData();
+        }}
+        title="Clear Local Cache"
+        description="This will clear cached browser data and reload the latest records from the server."
+        confirmText="Clear Local Cache"
+        variant="warning"
+      />
     </div>
   );
 }

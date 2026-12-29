@@ -15,6 +15,7 @@ import { LeaveType } from "../../types/hrms";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { Modal } from "../../components/ui/Modal";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Input } from "../../components/ui/Input";
 
 export function LeavePoliciesPage() {
@@ -22,6 +23,7 @@ export function LeavePoliciesPage() {
   const { user } = useAuth();
   const toast = useToast();
   const [isRunningCarryForward, setIsRunningCarryForward] = useState(false);
+  const [showCarryForwardConfirm, setShowCarryForwardConfirm] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState<LeaveType | null>(null);
 
   const [annualQuota, setAnnualQuota] = useState(12);
@@ -70,19 +72,17 @@ export function LeavePoliciesPage() {
     });
   };
 
-  const handleRunCarryForward = async () => {
-    if (
-      !window.confirm(
-        "Run Year-End EL Carry Forward for all employees under Leave Policy 2027 (max 9 days, max 3 for post-June joiners)?"
-      )
-    ) {
-      return;
-    }
+  const handleRunCarryForward = () => {
+    setShowCarryForwardConfirm(true);
+  };
+
+  const confirmRunCarryForward = async () => {
     setIsRunningCarryForward(true);
     try {
       const res = await apiRequest<{ processed: number }>("/leaves/carry-forward", {
         method: "POST",
       });
+      setShowCarryForwardConfirm(false);
       toast.success(`EL Carry Forward processed for ${res?.processed ?? 0} employee(s).`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to run EL carry forward.");
@@ -285,6 +285,16 @@ export function LeavePoliciesPage() {
           </div>
         </div>
       </Modal>
+      <ConfirmDialog
+        isOpen={showCarryForwardConfirm}
+        onClose={() => setShowCarryForwardConfirm(false)}
+        onConfirm={confirmRunCarryForward}
+        title="Run Year-End EL Carry Forward"
+        description="Run Year-End EL Carry Forward for all employees under Leave Policy 2027 (max 9 days, max 3 for post-June joiners)?"
+        confirmText="Run Carry Forward"
+        variant="warning"
+        isLoading={isRunningCarryForward}
+      />
     </div>
   );
 }

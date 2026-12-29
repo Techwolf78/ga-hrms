@@ -25,6 +25,7 @@ import { apiRequest, getAuthToken } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { formatINR, solveGrossFromMonthlyCtc } from "../../lib/utils";
 import { CtcCalculatorModal } from "../people/CtcCalculatorModal";
 
@@ -246,6 +247,8 @@ export function CtcIncrementTab() {
   };
 
   const [sendingMailId, setSendingMailId] = useState<string | null>(null);
+  const [undoRevision, setUndoRevision] = useState<CtcRevisionItem | null>(null);
+  const [isUndoingRevision, setIsUndoingRevision] = useState(false);
 
   const handleSendMail = async (
     r: CtcRevisionItem,
@@ -271,15 +274,23 @@ export function CtcIncrementTab() {
     }
   };
 
-  const handleUndo = async (r: CtcRevisionItem) => {
-    if (!window.confirm(`Undo ${r.incrementPercent}% increment (${r.cycleName})?`)) return;
+  const handleUndo = (r: CtcRevisionItem) => {
+    setUndoRevision(r);
+  };
+
+  const confirmUndo = async () => {
+    if (!undoRevision) return;
+    setIsUndoingRevision(true);
     try {
-      await apiRequest(`/appraisals/ctc-revisions/${r.id}`, { method: "DELETE" });
+      await apiRequest(`/appraisals/ctc-revisions/${undoRevision.id}`, { method: "DELETE" });
       success("CTC revision undone");
+      setUndoRevision(null);
       await loadRevisions();
       await refreshAll?.();
     } catch (err: any) {
       showError(err?.message || "Failed to undo CTC revision");
+    } finally {
+      setIsUndoingRevision(false);
     }
   };
 
@@ -898,6 +909,16 @@ export function CtcIncrementTab() {
           document.body
         );
       })()}
+      <ConfirmDialog
+        isOpen={Boolean(undoRevision)}
+        onClose={() => setUndoRevision(null)}
+        onConfirm={confirmUndo}
+        title="Undo CTC Revision"
+        description={`Undo ${undoRevision?.incrementPercent ?? ""}% increment (${undoRevision?.cycleName || ""})?`}
+        confirmText="Undo Increment"
+        variant="danger"
+        isLoading={isUndoingRevision}
+      />
     </div>
   );
 }
