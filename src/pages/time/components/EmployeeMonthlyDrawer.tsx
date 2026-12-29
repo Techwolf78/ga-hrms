@@ -469,6 +469,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                           {(() => {
                             const dbCode = (item.record as any)?.correctionCode as string | undefined;
                             if (dbCode) {
+                              if (dbCode === "-") return "—";
                               if (dbCode === "P") return "P|P";
                               if (dbCode === "A") return "A|A";
                               if (dbCode === "L") return "LATE";
