@@ -2262,9 +2262,21 @@ export function EmployeeProfilePage() {
                     </label>
                     <select
                       value={editDeptId}
-                      onChange={(e) => setEditDeptId(e.target.value)}
+                      onChange={(e) => {
+                        const nextDeptId = e.target.value;
+                        setEditDeptId(nextDeptId);
+                        if (nextDeptId) {
+                          const matches = designations.filter(
+                            (d) => d.departmentId === nextDeptId
+                          );
+                          if (!matches.some((d) => d.id === editDesigId)) {
+                            setEditDesigId(matches[0]?.id || "");
+                          }
+                        }
+                      }}
                       className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
                     >
+                      <option value="">All Departments</option>
                       {departments.map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.name}
@@ -2278,14 +2290,46 @@ export function EmployeeProfilePage() {
                     </label>
                     <select
                       value={editDesigId}
-                      onChange={(e) => setEditDesigId(e.target.value)}
+                      onChange={(e) => {
+                        const nextDesigId = e.target.value;
+                        setEditDesigId(nextDesigId);
+                        const desig = designations.find((d) => d.id === nextDesigId);
+                        if (desig?.departmentId && desig.departmentId !== editDeptId) {
+                          setEditDeptId(desig.departmentId);
+                        }
+                      }}
                       className="w-full h-10 px-3 rounded-xl border border-[#DDE3EA] bg-white text-xs text-[#111312]"
                     >
-                      {designations.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.title}
-                        </option>
-                      ))}
+                      {(() => {
+                        const list = editDeptId
+                          ? designations.filter((d) => d.departmentId === editDeptId)
+                          : designations;
+                        const currentDesig = designations.find((d) => d.id === editDesigId);
+                        const showLegacyCurrent =
+                          currentDesig &&
+                          editDeptId &&
+                          currentDesig.departmentId !== editDeptId;
+                        return (
+                          <>
+                            {!editDeptId && <option value="">Select Designation</option>}
+                            {showLegacyCurrent && (
+                              <option value={currentDesig.id}>
+                                {currentDesig.title} (current)
+                              </option>
+                            )}
+                            {list.length === 0 && !showLegacyCurrent && (
+                              <option value="">No designations in dept</option>
+                            )}
+                            {list.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {editDeptId
+                                  ? d.title
+                                  : `${d.title} (${departments.find((dp) => dp.id === d.departmentId)?.name || "—"})`}
+                              </option>
+                            ))}
+                          </>
+                        );
+                      })()}
                     </select>
                   </div>
                 </div>
@@ -2318,7 +2362,11 @@ export function EmployeeProfilePage() {
                     >
                       <option value="">None</option>
                       {employees
-                        .filter((e) => e.status === "ACTIVE" && e.id !== employee.id)
+                        .filter(
+                          (e) =>
+                            (e.status === "ACTIVE" || e.status === "PROBATION") &&
+                            e.id !== employee.id
+                        )
                         .sort((a, b) =>
                           `${a.firstName} ${a.lastName}`.localeCompare(
                             `${b.firstName} ${b.lastName}`
@@ -2327,6 +2375,7 @@ export function EmployeeProfilePage() {
                         .map((e) => (
                           <option key={e.id} value={e.id}>
                             {e.firstName} {e.lastName}
+                            {e.status === "PROBATION" ? " (Probation)" : ""}
                           </option>
                         ))}
                     </select>

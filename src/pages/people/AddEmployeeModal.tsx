@@ -58,10 +58,16 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
 
   const todayIso = new Date().toISOString().split("T")[0];
   const defaultDeptId = departments[0]?.id || "";
-  const defaultDesigId = designations[0]?.id || "";
+  const defaultDesigId =
+    designations.find((d) => d.departmentId === defaultDeptId)?.id ||
+    designations[0]?.id ||
+    "";
   const defaultBranchId = branches[0]?.id || "";
   const defaultShiftId = shifts[0]?.id || "";
-  const defaultManagerId = employees.find((e) => e.status === "ACTIVE")?.id || employees[0]?.id || "";
+  const defaultManagerId =
+    employees.find((e) => e.status === "ACTIVE" || e.status === "PROBATION")?.id ||
+    employees[0]?.id ||
+    "";
 
   // --- Shared Success Card State (for both Send Invite & Direct Add) ---
   const [createdSuccessData, setCreatedSuccessData] = useState<{
@@ -421,13 +427,52 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const managerOptions = [
     { value: "", label: "No Manager (Top Level)" },
     ...employees
-      .filter((e) => e.status === "ACTIVE")
+      .filter((e) => e.status === "ACTIVE" || e.status === "PROBATION")
       .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`))
       .map((e) => ({
         value: e.id,
-        label: `${e.firstName} ${e.lastName} (${e.employeeCode})`,
+        label: `${e.firstName} ${e.lastName} (${e.employeeCode})${e.status === "PROBATION" ? " — Probation" : ""}`,
       })),
   ];
+
+  const quickFilteredDesignations = quickDeptId
+    ? designations.filter((d) => d.departmentId === quickDeptId)
+    : designations;
+  const directFilteredDesignations = departmentId
+    ? designations.filter((d) => d.departmentId === departmentId)
+    : designations;
+
+  const handleQuickDeptChange = (nextDeptId: string) => {
+    setQuickDeptId(nextDeptId);
+    if (!nextDeptId) return;
+    const matches = designations.filter((d) => d.departmentId === nextDeptId);
+    if (!matches.some((d) => d.id === quickDesigId)) {
+      setQuickDesigId(matches[0]?.id || "");
+    }
+  };
+  const handleQuickDesigChange = (nextDesigId: string) => {
+    setQuickDesigId(nextDesigId);
+    const desig = designations.find((d) => d.id === nextDesigId);
+    if (desig?.departmentId && desig.departmentId !== quickDeptId) {
+      setQuickDeptId(desig.departmentId);
+    }
+  };
+
+  const handleDirectDeptChange = (nextDeptId: string) => {
+    setDepartmentId(nextDeptId);
+    if (!nextDeptId) return;
+    const matches = designations.filter((d) => d.departmentId === nextDeptId);
+    if (!matches.some((d) => d.id === designationId)) {
+      setDesignationId(matches[0]?.id || "");
+    }
+  };
+  const handleDirectDesigChange = (nextDesigId: string) => {
+    setDesignationId(nextDesigId);
+    const desig = designations.find((d) => d.id === nextDesigId);
+    if (desig?.departmentId && desig.departmentId !== departmentId) {
+      setDepartmentId(desig.departmentId);
+    }
+  };
 
   const activeAnnualCtc = onboardingMode === "QUICK_INVITE" ? quickAnnualCtc : directAnnualCtc;
   const activeMonthlyGross =
@@ -733,14 +778,31 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                     <Select
                       label="Department"
                       value={quickDeptId}
-                      onChange={(e) => setQuickDeptId(e.target.value)}
-                      options={departments.map((d) => ({ value: d.id, label: d.name }))}
+                      onChange={(e) => handleQuickDeptChange(e.target.value)}
+                      options={[
+                        { value: "", label: "All Departments" },
+                        ...departments.map((d) => ({ value: d.id, label: d.name })),
+                      ]}
                     />
                     <Select
                       label="Designation"
                       value={quickDesigId}
-                      onChange={(e) => setQuickDesigId(e.target.value)}
-                      options={designations.map((d) => ({ value: d.id, label: d.title }))}
+                      onChange={(e) => handleQuickDesigChange(e.target.value)}
+                      options={
+                        quickFilteredDesignations.length > 0
+                          ? [
+                              ...(quickDeptId
+                                ? []
+                                : [{ value: "", label: "Select Designation" }]),
+                              ...quickFilteredDesignations.map((d) => ({
+                                value: d.id,
+                                label: quickDeptId
+                                  ? d.title
+                                  : `${d.title} (${departments.find((dp) => dp.id === d.departmentId)?.name || "—"})`,
+                              })),
+                            ]
+                          : [{ value: "", label: "No designations in dept" }]
+                      }
                     />
                   </div>
 
@@ -994,14 +1056,31 @@ export function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
                   <Select
                     label="Department"
                     value={departmentId}
-                    onChange={(e) => setDepartmentId(e.target.value)}
-                    options={departments.map((d) => ({ value: d.id, label: d.name }))}
+                    onChange={(e) => handleDirectDeptChange(e.target.value)}
+                    options={[
+                      { value: "", label: "All Departments" },
+                      ...departments.map((d) => ({ value: d.id, label: d.name })),
+                    ]}
                   />
                   <Select
                     label="Designation"
                     value={designationId}
-                    onChange={(e) => setDesignationId(e.target.value)}
-                    options={designations.map((d) => ({ value: d.id, label: d.title }))}
+                    onChange={(e) => handleDirectDesigChange(e.target.value)}
+                    options={
+                      directFilteredDesignations.length > 0
+                        ? [
+                            ...(departmentId
+                              ? []
+                              : [{ value: "", label: "Select Designation" }]),
+                            ...directFilteredDesignations.map((d) => ({
+                              value: d.id,
+                              label: departmentId
+                                ? d.title
+                                : `${d.title} (${departments.find((dp) => dp.id === d.departmentId)?.name || "—"})`,
+                            })),
+                          ]
+                        : [{ value: "", label: "No designations in dept" }]
+                    }
                   />
                   <Select
                     label="Branch / Office"

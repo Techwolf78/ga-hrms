@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Briefcase, Users, Plus, Pencil, Trash2, X } from "lucide-react";
 import { useHrms } from "../../lib/hrmsContext";
+import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
 import { Button } from "../../components/ui/Button";
@@ -8,9 +9,11 @@ import { Badge } from "../../components/ui/Badge";
 import { formatINR } from "../../lib/utils";
 
 export function DesignationsPage() {
-  const { designations, departments, employees, refreshAll } = useHrms() as any;
+  const { designations, departments, employees: allEmployees, refreshAll } = useHrms() as any;
+  const employees = filterVisibleEmployees(allEmployees ?? []);
   const { success, error: showError } = useToast();
 
+  const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>("ALL");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -55,12 +58,16 @@ export function DesignationsPage() {
       showError("Title and Code are required");
       return;
     }
+    if (!form.departmentId) {
+      showError("Please select a Department");
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         title: form.title.trim(),
         code: form.code.trim().toUpperCase(),
-        departmentId: form.departmentId || null,
+        departmentId: form.departmentId,
         level: form.level.trim() || "L1",
         minCtc: Number(form.minCtc) || 0,
         maxCtc: Number(form.maxCtc) || 0,
@@ -109,87 +116,135 @@ export function DesignationsPage() {
             Corporate hierarchy levels, role titles, and standard compensation brackets.
           </p>
         </div>
-        <Button onClick={openAdd} size="sm" className="gap-1.5">
-          <Plus className="w-4 h-4" />
-          Add Designation
-        </Button>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Filter by department"
+            value={selectedDeptFilter}
+            onChange={(e) => setSelectedDeptFilter(e.target.value)}
+            className="h-9 px-3 text-xs bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-[#111312] focus:bg-white focus:outline-none focus:border-[#111312]"
+          >
+            <option value="ALL">All Departments</option>
+            {departments.map((d: any) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <Button onClick={openAdd} size="sm" className="gap-1.5">
+            <Plus className="w-4 h-4" />
+            Add Designation
+          </Button>
+        </div>
       </div>
 
-      <div className="bg-white rounded-3xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
-            <thead>
-              <tr className="bg-[#F7F9FB] border-b border-[#EDF1F6] text-[11px] uppercase tracking-wider text-[#697586] font-semibold">
-                <th className="py-3.5 px-5">Designation Title</th>
-                <th className="py-3.5 px-5">Code</th>
-                <th className="py-3.5 px-5">Department</th>
-                <th className="py-3.5 px-5">Career Level</th>
-                <th className="py-3.5 px-5">Standard CTC Band (Monthly)</th>
-                <th className="py-3.5 px-5 text-center">Incumbents</th>
-                <th className="py-3.5 px-5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EDF1F6]">
-              {designations.map((desig) => {
-                const dept = departments.find((d) => d.id === desig.departmentId);
-                const count = employees.filter((e) => e.designationId === desig.id).length;
+      <div className="space-y-4">
+        {departments
+          .filter((d: any) => selectedDeptFilter === "ALL" || d.id === selectedDeptFilter)
+          .map((dept: any) => {
+            const deptDesigs = designations
+              .filter((desig: any) => desig.departmentId === dept.id)
+              .sort((a: any, b: any) => String(a.title).localeCompare(String(b.title)));
+            if (deptDesigs.length === 0 && selectedDeptFilter === "ALL") return null;
+            const deptEmpCount = deptDesigs.reduce(
+              (sum: number, desig: any) =>
+                sum + employees.filter((e: any) => e.designationId === desig.id).length,
+              0
+            );
 
-                return (
-                  <tr key={desig.id} className="group hover:bg-[#F7F9FB] transition-colors">
-                    <td className="py-3.5 px-5 font-semibold text-[#111312] group-hover:text-[#111312] flex items-center gap-3 transition-colors">
-                      <div className="w-9 h-9 rounded-2xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0 group-hover:bg-[#111312] group-hover:text-[#62D84E] transition-colors">
-                        <Briefcase className="w-4 h-4" />
-                      </div>
-                      <span>{desig.title}</span>
-                    </td>
-                    <td className="py-3.5 px-5">
-                      <span className="font-mono text-xs font-semibold text-[#111312] bg-[#F7F9FB] border border-[#DDE3EA] px-2.5 py-0.5 rounded-full">
-                        {desig.code}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-5 text-[#4B5D6B] text-xs font-medium">
-                      {dept?.name || "Corporate"}
-                    </td>
-                    <td className="py-3.5 px-5">
-                      <Badge variant="neutral" size="sm">
-                        {desig.level}
-                      </Badge>
-                    </td>
-                    <td className="py-3.5 px-5 text-xs font-medium text-[#4B5D6B]">
-                      {formatINR(desig.minCtc)} - {formatINR(desig.maxCtc)}
-                    </td>
-                    <td className="py-3.5 px-5 text-center">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#111312] bg-[#A3E635]/20 text-[#111312] px-3 py-1 rounded-full text-xs border border-[#80B6A1]/30">
-                        <Users className="w-3.5 h-3.5" />
-                        {count}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(desig)}
-                          className="p-1.5 rounded-lg border border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#4B5D6B]"
-                          title="Edit"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(desig)}
-                          className="p-1.5 rounded-lg border border-[#DDE3EA] hover:bg-rose-50 text-rose-600"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+            return (
+              <div
+                key={dept.id}
+                className="bg-white rounded-3xl border border-[#DDE3EA] shadow-[0_2px_16px_rgba(3,45,66,0.03)] overflow-hidden"
+              >
+                <div className="px-5 py-3 bg-[#F7F9FB] border-b border-[#EDF1F6] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-semibold text-[#111312]">{dept.name}</h2>
+                    <span className="text-[11px] text-[#697586] tabular-nums">
+                      {deptDesigs.length} {deptDesigs.length === 1 ? "designation" : "designations"} ·{" "}
+                      {deptEmpCount} {deptEmpCount === 1 ? "employee" : "employees"}
+                    </span>
+                  </div>
+                </div>
+                {deptDesigs.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-[#697586]">
+                    No designations assigned to {dept.name} yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#EDF1F6] text-[11px] uppercase tracking-wider text-[#697586] font-semibold">
+                          <th className="py-3 px-5">Designation Title</th>
+                          <th className="py-3 px-5">Code</th>
+                          <th className="py-3 px-5">Career Level</th>
+                          <th className="py-3 px-5">Standard CTC Band (Monthly)</th>
+                          <th className="py-3 px-5 text-center">Incumbents</th>
+                          <th className="py-3 px-5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EDF1F6]">
+                        {deptDesigs.map((desig: any) => {
+                          const count = employees.filter(
+                            (e: any) => e.designationId === desig.id
+                          ).length;
+
+                          return (
+                            <tr key={desig.id} className="group hover:bg-[#F7F9FB] transition-colors">
+                              <td className="py-3.5 px-5 font-semibold text-[#111312] flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-xl bg-[#A3E635]/20 text-[#111312] border border-[#80B6A1]/30 flex items-center justify-center shrink-0">
+                                  <Briefcase className="w-3.5 h-3.5" />
+                                </div>
+                                <span>{desig.title}</span>
+                              </td>
+                              <td className="py-3.5 px-5">
+                                <span className="font-mono text-xs font-semibold text-[#111312] bg-[#F7F9FB] border border-[#DDE3EA] px-2.5 py-0.5 rounded-full">
+                                  {desig.code}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-5">
+                                <Badge variant="neutral" size="sm">
+                                  {desig.level}
+                                </Badge>
+                              </td>
+                              <td className="py-3.5 px-5 text-xs font-medium text-[#4B5D6B]">
+                                {formatINR(desig.minCtc)} - {formatINR(desig.maxCtc)}
+                              </td>
+                              <td className="py-3.5 px-5 text-center">
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-[#111312] bg-[#A3E635]/20 px-3 py-1 rounded-full text-xs border border-[#80B6A1]/30">
+                                  <Users className="w-3.5 h-3.5" />
+                                  {count}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-5 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEdit(desig)}
+                                    className="p-1.5 rounded-lg border border-[#DDE3EA] hover:bg-[#F7F9FB] text-[#4B5D6B]"
+                                    title="Edit"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete(desig)}
+                                    className="p-1.5 rounded-lg border border-[#DDE3EA] hover:bg-rose-50 text-rose-600"
+                                    title="Delete"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })}
       </div>
 
       {modalOpen && (
@@ -246,13 +301,14 @@ export function DesignationsPage() {
                 </div>
               </div>
               <div>
-                <label className="block font-semibold text-[#111312] mb-1">Department</label>
+                <label className="block font-semibold text-[#111312] mb-1">Department *</label>
                 <select
+                  required
                   value={form.departmentId}
                   onChange={(e) => setForm((f) => ({ ...f, departmentId: e.target.value }))}
                   className="w-full rounded-xl border border-[#DDE3EA] px-3 py-2 text-sm bg-white"
                 >
-                  <option value="">Corporate / All</option>
+                  <option value="">Select Department</option>
                   {departments.map((dept) => (
                     <option key={dept.id} value={dept.id}>
                       {dept.name}
