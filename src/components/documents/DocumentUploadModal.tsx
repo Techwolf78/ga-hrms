@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { UploadCloud, FileText, X, AlertCircle, Building2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { UploadCloud, FileText, X, AlertCircle, Building2, Eye, ExternalLink } from "lucide-react";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -67,9 +68,40 @@ export function DocumentUploadModal({
   const [expiryDate, setExpiryDate] = useState("");
   const [notes, setNotes] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !selectedFile) {
+      setPreviewUrl(null);
+      setIsPreviewOpen(false);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [isOpen, selectedFile]);
+
+  const isPreviewImage = useMemo(() => {
+    if (!selectedFile) return false;
+    return (
+      selectedFile.type.toLowerCase().startsWith("image/") ||
+      /\.(png|jpe?g|webp|gif)$/i.test(selectedFile.name)
+    );
+  }, [selectedFile]);
+
+  const isPreviewPdf = useMemo(() => {
+    if (!selectedFile) return false;
+    return (
+      selectedFile.type.toLowerCase().includes("pdf") ||
+      /\.pdf$/i.test(selectedFile.name)
+    );
+  }, [selectedFile]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -86,6 +118,7 @@ export function DocumentUploadModal({
     setExpiryDate("");
     setNotes("");
     setSelectedFile(null);
+    setIsPreviewOpen(false);
     setFileError(null);
     setSubmitting(false);
   }, [
@@ -208,9 +241,16 @@ export function DocumentUploadModal({
   };
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
-      onClose={() => !submitting && onClose()}
+      onClose={() => {
+        if (isPreviewOpen) {
+          setIsPreviewOpen(false);
+          return;
+        }
+        if (!submitting) onClose();
+      }}
       title={isGlobal ? "Publish Company Policy / Circular" : "Upload Corporate Document"}
       description={
         isGlobal
@@ -375,6 +415,16 @@ export function DocumentUploadModal({
                   type="button"
                   variant="outline"
                   size="sm"
+                  onClick={() => setIsPreviewOpen(true)}
+                  leftIcon={<Eye className="w-3.5 h-3.5" />}
+                  className="h-7 text-[11px] px-2.5"
+                >
+                  Preview
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => fileInputRef.current?.click()}
                   className="h-7 text-[11px] px-2.5"
                 >
@@ -466,6 +516,86 @@ export function DocumentUploadModal({
         </div>
       </form>
     </Modal>
+
+    {isPreviewOpen &&
+      selectedFile &&
+      previewUrl &&
+      createPortal(
+        <div
+          className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsPreviewOpen(false);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[86vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-[#DDE3EA] flex items-center justify-between gap-3 bg-[#F7F9FB]">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-[#111312] truncate">
+                  {selectedFile.name}
+                </h3>
+                <p className="text-[11px] text-[#697586]">
+                  Local preview before upload &bull;{" "}
+                  {shortFileFormat(selectedFile.type || selectedFile.name)} &bull;{" "}
+                  {formatBytes(selectedFile.size)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111312] text-white text-xs font-semibold hover:bg-black"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setIsPreviewOpen(false)}
+                  className="p-1.5 rounded-lg text-[#4B5D6B] hover:bg-[#E7EDF3] hover:text-[#111312]"
+                  aria-label="Close preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 bg-[#EEF2F6] overflow-auto flex items-center justify-center p-4">
+              {isPreviewImage ? (
+                <img
+                  src={previewUrl}
+                  alt={selectedFile.name}
+                  className="max-w-full max-h-full object-contain rounded-lg shadow-md bg-white"
+                />
+              ) : isPreviewPdf ? (
+                <iframe
+                  src={previewUrl}
+                  title={selectedFile.name}
+                  className="w-full h-full rounded-lg border border-[#DDE3EA] bg-white"
+                />
+              ) : (
+                <div className="bg-white rounded-xl border border-[#DDE3EA] p-8 text-center max-w-sm shadow-xs">
+                  <FileText className="w-10 h-10 text-[#4B5D6B] mx-auto mb-3" />
+                  <p className="text-sm font-bold text-[#111312] break-words">
+                    {selectedFile.name}
+                  </p>
+                  <p className="text-xs text-[#697586] mt-1">
+                    Browser inline preview isn&apos;t available for{" "}
+                    {shortFileFormat(selectedFile.type || selectedFile.name)} files.
+                    Click <strong>Open</strong> above to inspect it before uploading.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
 
