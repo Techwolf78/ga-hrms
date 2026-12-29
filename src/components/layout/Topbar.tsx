@@ -217,24 +217,26 @@ export function Topbar({ onOpenMobileSidebar, onOpenSearch, floatingPill = false
           </button>
         )}
 
-        {/* Monitor Density Switcher */}
-        <button
-          onClick={() => updateSettings({ compactMode: !settings.compactMode })}
-          className={cn(
-            "hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all",
-            settings?.compactMode
-              ? "bg-[#1F8476] text-white border-[#1F8476] shadow-xs"
-              : "bg-[#F0F4F8] text-[#1B2430] border-[#DDE3EA] hover:bg-[#E9F5F3] hover:text-[#1F8476]"
-          )}
-          title={
-            settings?.compactMode
-              ? "Current: Compact Monitor Mode (Click for Comfortable View)"
-              : "Current: Comfortable View (Click for Compact Monitor Mode)"
-          }
-        >
-          <Monitor className="w-3.5 h-3.5" />
-          <span>{settings?.compactMode ? "Compact" : "Comfortable"}</span>
-        </button>
+        {/* Monitor Density Switcher (Super Admin only — org-wide setting) */}
+        {user?.role === "SUPER_ADMIN" && (
+          <button
+            onClick={() => updateSettings({ compactMode: !settings.compactMode })}
+            className={cn(
+              "hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all",
+              settings?.compactMode
+                ? "bg-[#1F8476] text-white border-[#1F8476] shadow-xs"
+                : "bg-[#F0F4F8] text-[#1B2430] border-[#DDE3EA] hover:bg-[#E9F5F3] hover:text-[#1F8476]"
+            )}
+            title={
+              settings?.compactMode
+                ? "Current: Compact Monitor Mode (Click for Comfortable View)"
+                : "Current: Comfortable View (Click for Compact Monitor Mode)"
+            }
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span>{settings?.compactMode ? "Compact" : "Comfortable"}</span>
+          </button>
+        )}
 
         {/* Fast Role Switcher (Dev only — disabled in production) */}
         {import.meta.env.DEV && (
