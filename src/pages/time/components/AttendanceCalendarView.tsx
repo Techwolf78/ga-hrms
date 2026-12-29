@@ -376,15 +376,17 @@ export function AttendanceCalendarView({
                         ? "P|P"
                         : dbCode === "A"
                           ? "A|A"
-                          : dbCode === "LWP"
-                            ? "LWP|LWP"
-                            : dbCode === "CL"
-                              ? "CL|CL"
-                              : dbCode === "SL"
-                                ? "SL|SL"
-                                : dbCode === "EL"
-                                  ? "EL|EL"
-                                  : dbCode;
+                          : dbCode === "L"
+                            ? "LATE"
+                            : dbCode === "LWP"
+                              ? "LWP|LWP"
+                              : dbCode === "CL"
+                                ? "CL|CL"
+                                : dbCode === "SL"
+                                  ? "SL|SL"
+                                  : dbCode === "EL"
+                                    ? "EL|EL"
+                                    : dbCode;
                     return true;
                   }
                   try {
@@ -414,12 +416,16 @@ export function AttendanceCalendarView({
                   ? "bg-rose-50/20"
                   : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
                     ? "bg-purple-50/25"
-                    : "bg-amber-50/20";
+                    : statusLabel === "LATE" || statusLabel.includes("|A") || statusLabel.includes("A|")
+                      ? "bg-amber-50/20"
+                      : "bg-white";
                 statusBadgeClass = statusLabel.includes("A|A") || statusLabel.includes("LWP")
                   ? "text-rose-700 bg-rose-50 border border-rose-200 font-medium"
                   : statusLabel.includes("CL") || statusLabel.includes("SL") || statusLabel.includes("EL")
                     ? "text-purple-700 bg-purple-50 border border-purple-200 font-medium"
-                    : "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
+                    : statusLabel === "LATE" || statusLabel.includes("|A") || statusLabel.includes("A|")
+                      ? "text-amber-800 bg-amber-50 border border-amber-200 font-medium"
+                      : "text-emerald-700 bg-emerald-50/70 border border-emerald-200/50";
               } else if (status === "PRESENT") {
                 cellBg = "bg-white";
                 statusLabel = "P|P";
