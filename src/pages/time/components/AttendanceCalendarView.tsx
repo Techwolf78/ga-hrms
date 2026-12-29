@@ -531,7 +531,7 @@ export function AttendanceCalendarView({
                         {statusLabel}
                       </span>
                     ) : null}
-                    {(cell.record?.lateMinutes ?? 0) > 0 && (
+                    {(cell.record?.lateMinutes ?? 0) > 0 && !cell.record?.regularizationId && (
                       <span
                         className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold"
                         title={`Late Mark (${cell.record?.lateMinutes}m)`}
@@ -611,7 +611,7 @@ export function AttendanceCalendarView({
                   <span className="font-mono font-bold text-text-primary">{selectedRecord.workingHours} hrs</span>
                 </div>
 
-                {selectedRecord.lateMinutes > 0 && (
+                {selectedRecord.lateMinutes > 0 && !selectedRecord.regularizationId && (
                   <div className="flex items-center justify-between px-1 text-xs text-amber-700">
                     <span>Late Arrival:</span>
                     <span className="font-mono font-semibold">{selectedRecord.lateMinutes} mins</span>
