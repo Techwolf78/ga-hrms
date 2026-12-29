@@ -180,8 +180,7 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
       const pendingCount = bal?.pending ?? pending;
       const accPending = lt.code === "EL" ? Math.min(accumulated, pendingCount) : 0;
       const curPending = pendingCount - accPending;
-      const available =
-        bal?.available ?? Math.max(0, accumulated + allocated - usedCount - pendingCount);
+      const available = Math.max(0, accumulated + allocated - usedCount - pendingCount);
       return {
         ...lt,
         accumulated: Math.max(0, accumulated - accPending),
