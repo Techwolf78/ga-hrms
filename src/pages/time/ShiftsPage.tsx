@@ -24,6 +24,12 @@ import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { useToast } from "../../lib/toastContext";
 import { AttendancePolicySettingsView } from "./components/AttendancePolicySettingsView";
+import {
+  DEFAULT_WEEKDAY_SCHEDULES,
+  formatShiftClock12,
+  getLastSaturdayOfMonthStr,
+  getWorkingLastSaturdays,
+} from "../../lib/holidayUtils";
 
 export function ShiftsPage() {
   const { shifts, employees, designations, settings, updateSettings, addShift, updateShift, deleteShift, updateEmployee } = useHrms();
@@ -42,15 +48,11 @@ export function ShiftsPage() {
     };
   })?.attendancePolicy;
 
-  const ZERO_DAY_SCHEDULES: Record<string, { enabled: boolean; startTime: string; endTime: string }> = {
-    MON: { enabled: false, startTime: "00:00", endTime: "00:00" },
-    TUE: { enabled: false, startTime: "00:00", endTime: "00:00" },
-    WED: { enabled: false, startTime: "00:00", endTime: "00:00" },
-    THU: { enabled: false, startTime: "00:00", endTime: "00:00" },
-    FRI: { enabled: false, startTime: "00:00", endTime: "00:00" },
-    SAT: { enabled: false, startTime: "00:00", endTime: "00:00" },
-    SUN: { enabled: false, startTime: "00:00", endTime: "00:00" },
-  };
+  const ZERO_DAY_SCHEDULES = DEFAULT_WEEKDAY_SCHEDULES;
+  const workingLastSats = getWorkingLastSaturdays(settings);
+  const nowDate = new Date();
+  const currentLastSat = getLastSaturdayOfMonthStr(nowDate.getFullYear(), nowDate.getMonth());
+  const isCurrentLastSatWorking = Boolean(currentLastSat && workingLastSats.includes(currentLastSat));
 
   const [gracePeriodMins, setGracePeriodMins] = useState(settings?.gracePeriodMinutes ?? 0);
   const [lateMarkAllowedTill, setLateMarkAllowedTill] = useState(existingPolicy?.lateMarkAllowedTill ?? "");
@@ -219,7 +221,21 @@ export function ShiftsPage() {
                 {myShift.name} ({myShift.code})
               </h2>
               <p className="text-xs text-[#4B5D6B] mt-0.5 font-mono">
-                Working Hours: {myShift.startTime} — {myShift.endTime} (IST)
+                Mon &amp; Fri: {formatShiftClock12(myShift.daySchedules?.MON?.startTime || "10:00")} – {formatShiftClock12(myShift.daySchedules?.MON?.endTime || "19:30")} · Tue–Thu: {formatShiftClock12(myShift.daySchedules?.TUE?.startTime || "10:00")} – {formatShiftClock12(myShift.daySchedules?.TUE?.endTime || "19:00")} · Sat: {formatShiftClock12(myShift.daySchedules?.SAT?.startTime || "10:00")} – {formatShiftClock12(myShift.daySchedules?.SAT?.endTime || "18:00")}
+              </p>
+              <p className="text-[11px] text-[#697586] mt-1">
+                Weekly Off: <strong>Every Sunday</strong> &amp; <strong>Last Saturday</strong>{" "}
+                {currentLastSat && (
+                  <span
+                    className={`ml-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      isCurrentLastSatWorking
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    This Month Last Sat ({currentLastSat}): {isCurrentLastSatWorking ? "Working" : "Off"}
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -410,11 +426,29 @@ export function ShiftsPage() {
                     )}
                   </div>
 
-                  <div className="p-3 bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl text-center">
-                    <span className="text-[11px] text-[#697586] font-medium">Standard Hours</span>
-                    <p className="text-base font-bold text-[#1B2430] font-mono mt-0.5">
-                      {shift.startTime} – {shift.endTime}
-                    </p>
+                  <div className="p-3 bg-[#F7F9FB] border border-[#DDE3EA] rounded-xl space-y-1.5 text-[11px]">
+                    <div className="flex justify-between">
+                      <span className="text-[#697586] font-medium">Mon &amp; Fri</span>
+                      <span className="font-bold text-[#1B2430] font-mono">
+                        {formatShiftClock12(shift.daySchedules?.MON?.startTime || "10:00")} – {formatShiftClock12(shift.daySchedules?.FRI?.endTime || "19:30")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#697586] font-medium">Tue – Thu</span>
+                      <span className="font-bold text-[#1B2430] font-mono">
+                        {formatShiftClock12(shift.daySchedules?.TUE?.startTime || "10:00")} – {formatShiftClock12(shift.daySchedules?.TUE?.endTime || "19:00")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#697586] font-medium">Saturday</span>
+                      <span className="font-bold text-[#1B2430] font-mono">
+                        {formatShiftClock12(shift.daySchedules?.SAT?.startTime || "10:00")} – {formatShiftClock12(shift.daySchedules?.SAT?.endTime || "18:00")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between pt-1 border-t border-[#DDE3EA]">
+                      <span className="text-[#697586] font-medium">Weekly Off</span>
+                      <span className="font-semibold text-slate-700">Sun &amp; Last Sat</span>
+                    </div>
                   </div>
 
                   <div className="space-y-2 text-xs">

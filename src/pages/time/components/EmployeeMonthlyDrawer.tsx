@@ -14,6 +14,12 @@ import { Avatar } from "../../../components/ui/Avatar";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { formatTime, cn } from "../../../lib/utils";
+import { useHrms } from "../../../lib/hrmsContext";
+import {
+  getEffectiveShiftTimingForDate,
+  getWorkingLastSaturdays,
+  isWeeklyOffDate,
+} from "../../../lib/holidayUtils";
 
 export interface EmployeeMonthlyDrawerProps {
   isOpen: boolean;
@@ -49,6 +55,8 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
   initialDate,
   onOpenCorrectionModal,
 }: EmployeeMonthlyDrawerProps) {
+  const { settings } = useHrms();
+  const workingLastSats = useMemo(() => getWorkingLastSaturdays(settings), [settings]);
   const [viewMode, setViewMode] = useState<"CALENDAR" | "LIST">("CALENDAR");
   const [monthDate, setMonthDate] = useState(() => {
     const d = initialDate ? new Date(`${initialDate}T00:00:00`) : new Date();
@@ -143,20 +151,20 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
       holiday?: Holiday;
       isLeave: boolean;
     }[] = [];
+    const empShift = shifts.find((s) => s.id === employee?.shiftId) || shifts[0];
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = `${monthPrefix}-${String(d).padStart(2, "0")}`;
-      const dow = new Date(`${dateStr}T00:00:00`).getDay();
       list.push({
         dateStr,
         dayNum: d,
-        isWeekend: dow === 0 || dow === 6,
+        isWeekend: isWeeklyOffDate(dateStr, empShift, workingLastSats),
         record: employeeAttendanceMap.get(dateStr),
         holiday: holidayMap.get(dateStr),
         isLeave: approvedLeaveDates.has(dateStr),
       });
     }
     return list;
-  }, [daysInMonth, monthPrefix, employeeAttendanceMap, holidayMap, approvedLeaveDates]);
+  }, [daysInMonth, monthPrefix, employeeAttendanceMap, holidayMap, approvedLeaveDates, shifts, employee?.shiftId, workingLastSats]);
 
   const isAutoPresent = Boolean(
     employee?.autoPresent || employeesList?.find((e) => e.id === employee?.id)?.autoPresent
@@ -207,6 +215,11 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
 
   const shift = shifts.find((s) => s.id === employee.shiftId) || shifts[0];
   const selectedEntry = dayEntries.find((d) => d.dateStr === selectedDay) || dayEntries[0];
+  const selectedDayTiming = getEffectiveShiftTimingForDate(
+    selectedEntry?.dateStr || selectedDay || initialDate,
+    shift,
+    settings
+  );
   const selectedRecord = selectedEntry?.record;
   const sortedPunches = selectedRecord?.punches
     ? [...selectedRecord.punches].sort((a, b) => (a.time || "").localeCompare(b.time || ""))
@@ -290,7 +303,7 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                 </span>
               </div>
               <p className="text-[11px] text-text-secondary truncate">
-                {shift?.name || "General Shift"} · {shift?.startTime || "09:30"} – {shift?.endTime || "18:30"}
+                {shift?.name || "General Corporate Shift"} · {selectedDayTiming.displayRange}
               </p>
             </div>
           </div>
@@ -466,17 +479,16 @@ export const EmployeeMonthlyDrawer = React.memo(function EmployeeMonthlyDrawer({
                               return dbCode;
                             }
                             if (item.holiday && !(item.holiday as any).deductEl) return "Holiday";
-                            const dayOfWeek = new Date(item.dateStr + "T00:00:00").getDay();
                             const st = item.record?.status;
-                            if (!st && dayOfWeek === 0) return "Off";
+                            if (st === "WEEK_OFF" || (!st && item.isWeekend)) return "OFF";
                             if (st === "PRESENT") return item.record?.lastOut ? "P|P" : "P|A";
                             if (st === "LATE") return "LATE";
                             if (st === "HALF_DAY") return "LWP|P";
                             if (st === "ABSENT") return (item.record?.lateMinutes ?? 0) > 0 ? "LWP|LWP" : "A|A";
                             if (st === "LEAVE" || item.isLeave) return "LWP|LWP";
-                            if (isAutoPresent && dayOfWeek !== 0) return "P|P";
+                            if (isAutoPresent && !item.isWeekend) return "P|P";
                             const todayStr = new Date().toISOString().slice(0, 10);
-                            if (!st && item.dateStr < todayStr && dayOfWeek !== 0) return "A|A";
+                            if (!st && item.dateStr < todayStr && !item.isWeekend) return "A|A";
                             return "—";
                           })()}
                         </span>

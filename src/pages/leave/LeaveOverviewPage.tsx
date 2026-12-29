@@ -541,6 +541,9 @@ export function LeaveOverviewPage({ onOpenApplyLeave }: LeaveOverviewPageProps) 
                       </Badge>
                     </div>
                   ))}
+                  <p className="text-[11px] text-[#697586] pt-1">
+                    Note: Up to <strong>2 Optional Holidays</strong> can be availed per employee per calendar year.
+                  </p>
                 </CardContent>
               </Card>
             </div>

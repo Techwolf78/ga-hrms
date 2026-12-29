@@ -5,6 +5,7 @@ import { useHrms } from "../../lib/hrmsContext";
 import { filterVisibleEmployees } from "../../lib/employeeStatus";
 import { apiRequest } from "../../lib/apiClient";
 import { useToast } from "../../lib/toastContext";
+import { getWorkingLastSaturdays, isWeeklyOffDate } from "../../lib/holidayUtils";
 
 type UiCode =
   | "P"
@@ -148,7 +149,7 @@ function getTodayIstStr(): string {
 
 export function AttendanceCorrectionPage() {
   const navigate = useNavigate();
-  const { employees: allEmployees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, leaveBalances, shifts, refreshData } = useHrms() as any;
+  const { employees: allEmployees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, leaveBalances, shifts, settings, refreshData } = useHrms() as any;
   const employees = useMemo(() => filterVisibleEmployees(allEmployees ?? []), [allEmployees]);
   const toastCtx = useToast() as any;
   const notify = (msg: string, type: "success" | "error") => {
@@ -305,23 +306,11 @@ export function AttendanceCorrectionPage() {
     return map;
   }, [leaveRequests, leaveTypes, selectedMonth]);
 
+  const workingLastSaturdays = useMemo(() => getWorkingLastSaturdays(settings), [settings]);
+
   const isWeeklyOff = (emp: any, dateStr: string): boolean => {
-    const [y, m, d] = dateStr.split("-").map(Number);
-    if (!y || !m || !d) return false;
-    const dow = new Date(y, m - 1, d).getDay();
-    if (dow === 0) return true;
     const empShift = (shifts ?? []).find((s: any) => s.id === emp?.shiftId) || (shifts ?? [])[0];
-    const dayKeys = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-    const key = dayKeys[dow];
-    if (empShift?.daySchedules && empShift.daySchedules[key] && empShift.daySchedules[key].enabled === false) {
-      return true;
-    }
-    if (Array.isArray(empShift?.workDays) && empShift.workDays.length > 0 && !empShift.workDays.includes(key)) {
-      return true;
-    }
-    // Last Saturday of month is default Weekly Off unless overridden
-    if (dow === 6 && d + 7 > daysInMonth) return true;
-    return false;
+    return isWeeklyOffDate(dateStr, empShift, workingLastSaturdays);
   };
 
   const getCellCode = (emp: any, dateStr: string): UiCode => {

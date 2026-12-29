@@ -11,6 +11,13 @@ import { useAuth } from "../../../lib/authContext";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { formatDate, formatTime } from "../../../lib/utils";
+import {
+  getEffectiveShiftTimingForDate,
+  getWorkingLastSaturdays,
+  isHolidayApplicableToEmployee,
+  isHolidayPublished,
+  isWeeklyOffDate,
+} from "../../../lib/holidayUtils";
 
 export interface AttendanceCalendarViewProps {
   records: AttendanceRecord[];
@@ -37,8 +44,13 @@ export function AttendanceCalendarView({
   isCheckedOut = false,
   onPunch,
 }: AttendanceCalendarViewProps) {
-  const { leaveRequests, leaveTypes, employees } = useHrms();
+  const { leaveRequests, leaveTypes, employees, settings } = useHrms();
   const { user } = useAuth();
+  const currentEmp = useMemo(
+    () => employees.find((e) => e.id === user?.employeeId || e.employeeCode === user?.employeeId) || null,
+    [employees, user?.employeeId]
+  );
+  const workingLastSaturdays = useMemo(() => getWorkingLastSaturdays(settings), [settings]);
 
   const approvedLeaveMap = useMemo(() => {
     const map = new Map<string, { code: string; isHalfDay: boolean }>();
@@ -99,12 +111,16 @@ export function AttendanceCalendarView({
     return map;
   }, [regularizations]);
 
-  // Compute holidays map by date
+  // Compute holidays map by date (published non-optional, non-EL compulsory holidays)
   const holidayMap = useMemo(() => {
     const map = new Map<string, Holiday>();
-    holidays.forEach((h) => map.set(h.date, h));
+    holidays.forEach((h) => {
+      if (!isHolidayPublished(h) || h.isOptional || (h as any).deductEl) return;
+      if (currentEmp?.branchId && !isHolidayApplicableToEmployee(h, currentEmp)) return;
+      map.set(h.date, h);
+    });
     return map;
-  }, [holidays]);
+  }, [holidays, currentEmp]);
 
   // Month navigation helpers
   const monthNames = [
@@ -207,19 +223,35 @@ export function AttendanceCalendarView({
   const selectedRecord = recordMap.get(selectedDateStr);
   const selectedHoliday = holidayMap.get(selectedDateStr);
   const selectedPendingReg = pendingRegMap.get(selectedDateStr);
+  const selectedDayTiming = useMemo(
+    () => getEffectiveShiftTimingForDate(selectedDateStr, assignedShift, settings),
+    [selectedDateStr, assignedShift, settings]
+  );
 
-  // Month Statistics
-  const totalPresent = records.filter((r) => r.status === "PRESENT").length;
-  const totalAbsent = records.filter((r) => r.status === "ABSENT").length;
-  const totalLate = records.filter((r) => r.status === "LATE").length;
-  const totalHalfDay = records.filter((r) => r.status === "HALF_DAY").length;
-  const totalWeekOff = records.filter((r) => r.status === "WEEK_OFF").length;
-  const totalHolidays = records.filter((r) => r.status === "HOLIDAY").length;
-  const totalHours = records.reduce((acc, r) => acc + (r.workingHours || 0), 0);
-  const averageHoursPerWorkingDay = totalPresent + totalLate > 0 
-    ? (totalHours / (totalPresent + totalLate)).toFixed(1) 
+  // Month Statistics (scoped to selectedMonth/selectedYear)
+  const monthPrefix = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}`;
+  const monthRecords = records.filter((r) => r.date.startsWith(monthPrefix));
+  const totalPresent = monthRecords.filter((r) => r.status === "PRESENT").length;
+  const totalAbsent = monthRecords.filter((r) => r.status === "ABSENT").length;
+  const totalLate = monthRecords.filter((r) => r.status === "LATE").length;
+  const totalHalfDay = monthRecords.filter((r) => r.status === "HALF_DAY").length;
+  const scheduledHolidaysAndOffs = calendarCells
+    .filter((c) => c.isCurrentMonth)
+    .filter(
+      (c) =>
+        Boolean(c.holiday) ||
+        c.record?.status === "HOLIDAY" ||
+        c.record?.status === "WEEK_OFF" ||
+        isWeeklyOffDate(c.dateStr, assignedShift, workingLastSaturdays)
+    ).length;
+  const totalHours = monthRecords.reduce((acc, r) => acc + (r.workingHours || 0), 0);
+  const averageHoursPerWorkingDay = totalPresent + totalLate > 0
+    ? (totalHours / (totalPresent + totalLate)).toFixed(1)
     : "0.0";
-  const workingDaysCount = Math.max(0, records.length - totalWeekOff - totalHolidays);
+  const workingDaysCount = Math.max(
+    0,
+    calendarCells.filter((c) => c.isCurrentMonth).length - scheduledHolidaysAndOffs
+  );
 
   // Today's record
   const todayRecord = recordMap.get(currentDate);
@@ -266,7 +298,7 @@ export function AttendanceCalendarView({
 
           <div className="flex items-baseline gap-1.5">
             <span className="text-text-secondary text-[11px] font-medium">Holidays & Offs</span>
-            <span className="font-bold text-text-primary text-sm">{totalHolidays + totalWeekOff}d</span>
+            <span className="font-bold text-text-primary text-sm">{scheduledHolidaysAndOffs}d</span>
           </div>
         </div>
 
@@ -358,10 +390,11 @@ export function AttendanceCalendarView({
               let statusLabel = "";
               let statusBadgeClass = "text-text-muted";
 
+              const isScheduledOff = isWeeklyOffDate(cell.dateStr, assignedShift, workingLastSaturdays);
               const approvedLeave = approvedLeaveMap.get(cell.dateStr);
-              if (cell.holiday && !(cell.holiday as any).deductEl) {
+              if ((cell.holiday && !(cell.holiday as any).deductEl) || status === "HOLIDAY") {
                 cellBg = "bg-blue-50/20";
-                statusLabel = cell.holiday.name;
+                statusLabel = cell.holiday?.name || "Holiday";
                 statusBadgeClass = "text-blue-700 bg-blue-50 border border-blue-200/60 font-medium";
               } else if (cell.pendingReg) {
                 cellBg = "bg-amber-50/20";
@@ -472,16 +505,16 @@ export function AttendanceCalendarView({
                   statusLabel = corrLabel;
                 }
                 statusBadgeClass = "text-purple-700 bg-purple-50 border border-purple-200 font-medium";
-              } else if (status === "WEEK_OFF") {
-                cellBg = "bg-surface-subtle/35";
-                statusLabel = "Week Off";
-                statusBadgeClass = "text-text-secondary bg-surface-subtle border border-surface-border";
+              } else if (status === "WEEK_OFF" || (!status && !approvedLeave && isScheduledOff)) {
+                cellBg = "bg-slate-50/70";
+                statusLabel = "OFF";
+                statusBadgeClass = "text-slate-600 bg-slate-100 border border-slate-200 font-semibold";
               } else if (
                 cell.isCurrentMonth &&
                 cell.dateStr < currentDate &&
                 !status &&
                 !approvedLeave &&
-                new Date(`${cell.dateStr}T00:00:00`).getDay() !== 0
+                !isScheduledOff
               ) {
                 cellBg = "bg-rose-50/20";
                 statusLabel = "A|A";
@@ -570,7 +603,7 @@ export function AttendanceCalendarView({
                     {formatDate(selectedRecord.date)}
                   </h3>
                   <p className="text-[11px] text-text-secondary mt-0.5">
-                    {assignedShift?.name || "General Shift"} · {assignedShift?.startTime} to {assignedShift?.endTime}
+                    {assignedShift?.name || "General Corporate Shift"} · {selectedDayTiming.displayRange}
                   </p>
                 </div>
                 <Badge
@@ -585,7 +618,7 @@ export function AttendanceCalendarView({
                   }
                   size="sm"
                 >
-                  {selectedRecord.status.replace("_", " ")}
+                  {selectedRecord.status === "WEEK_OFF" ? "OFF" : selectedRecord.status.replace("_", " ")}
                 </Badge>
               </div>
 
@@ -655,8 +688,70 @@ export function AttendanceCalendarView({
               </div>
             </div>
           ) : (
-            <div className="bg-white rounded-card border border-surface-border p-4 shadow-card text-center py-8 text-xs text-text-muted">
-              Select a date on the calendar to view punch breakdown.
+            <div className="bg-white rounded-card border border-surface-border p-4 shadow-card space-y-3">
+              <div className="flex items-center justify-between border-b border-surface-border pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-text-primary">
+                    {formatDate(selectedDateStr)}
+                  </h3>
+                  <p className="text-[11px] text-text-secondary mt-0.5">
+                    {assignedShift?.name || "General Corporate Shift"} · {selectedDayTiming.displayRange}
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    selectedHoliday
+                      ? "cyan"
+                      : selectedDayTiming.isWeeklyOff
+                      ? "neutral"
+                      : "warning"
+                  }
+                  size="sm"
+                >
+                  {selectedHoliday
+                    ? "Holiday"
+                    : selectedDayTiming.isWeeklyOff
+                    ? "OFF"
+                    : selectedDayTiming.isLastSatWorking
+                    ? "Working Last Sat"
+                    : selectedDateStr < currentDate
+                    ? "Absent"
+                    : "Scheduled"}
+                </Badge>
+              </div>
+              {selectedHoliday ? (
+                <div className="p-2.5 rounded bg-blue-50/70 border border-blue-200 text-xs text-blue-800">
+                  <strong>Holiday:</strong> {selectedHoliday.name}
+                </div>
+              ) : selectedDayTiming.isWeeklyOff ? (
+                <div className="p-2.5 rounded bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                  {selectedDayTiming.isLastSaturday
+                    ? "Last Saturday of the month is a scheduled Weekly Off (unless marked Working by HR)."
+                    : "Scheduled Weekly Off (Sunday)."}
+                </div>
+              ) : (
+                <div className="text-xs text-text-secondary">
+                  Expected Shift Hours: <strong className="text-text-primary">{selectedDayTiming.displayRange}</strong>
+                  {selectedDayTiming.isLastSatWorking && (
+                    <span className="block text-[11px] text-amber-700 mt-1 font-medium">
+                      HR has declared this Last Saturday as an official Working Day.
+                    </span>
+                  )}
+                </div>
+              )}
+              {!selectedHoliday && !selectedDayTiming.isWeeklyOff && selectedDateStr <= currentDate && (
+                <div className="pt-2 border-t border-surface-border flex justify-end">
+                  <Button
+                    onClick={() => onOpenRegularization(selectedDateStr)}
+                    variant="outline"
+                    size="sm"
+                    className="text-xs font-medium"
+                    leftIcon={<ClockAlert className="w-3.5 h-3.5 text-text-secondary" />}
+                  >
+                    Regularize
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>

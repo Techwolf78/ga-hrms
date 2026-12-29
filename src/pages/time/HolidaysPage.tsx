@@ -146,6 +146,18 @@ export function HolidaysPage() {
     sortOrder,
   ]);
 
+  const yearSummary = useMemo(() => {
+    const list = holidays.filter((h: Holiday) => {
+      if (getHolidayYear(h) !== selectedYear) return false;
+      if (!isAdmin && !isHolidayApplicableToEmployee(h, currentEmployee)) return false;
+      return true;
+    });
+    const compulsory = list.filter((h) => !h.isOptional && !h.deductEl).length;
+    const optional = list.filter((h) => h.isOptional && !h.deductEl).length;
+    const elDays = list.filter((h) => Boolean(h.deductEl)).length;
+    return { compulsory, optional, elDays, total: list.length };
+  }, [holidays, selectedYear, isAdmin, currentEmployee]);
+
   const openCreateModal = () => {
     setEditingHoliday(null);
     setModalMode("SINGLE");
@@ -428,8 +440,8 @@ export function HolidaysPage() {
           </h1>
           <p className="text-xs text-[#4B5D6B] mt-0.5">
             {isAdmin
-              ? `Manage public and optional holidays across locations for Calendar Year ${selectedYear}.`
-              : `Declared public holidays and optional leaves for Calendar Year ${selectedYear}.`}
+              ? `Manage public and optional holidays across locations for Calendar Year ${selectedYear} (max 2 optional holidays per employee/year).`
+              : `Declared public holidays and optional leaves for Calendar Year ${selectedYear} (max 2 optional holidays can be availed per year).`}
           </p>
         </div>
 
@@ -453,6 +465,29 @@ export function HolidaysPage() {
               Add Holiday
             </Button>
           )}
+        </div>
+      </div>
+
+      {/* Yearly Breakdown Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="bg-white rounded-2xl border border-[#DDE3EA] px-3.5 py-2.5 flex items-center justify-between">
+          <span className="text-xs font-medium text-[#4B5D6B]">Compulsory</span>
+          <span className="text-sm font-bold font-mono text-emerald-700">{yearSummary.compulsory}</span>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#DDE3EA] px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <span className="text-xs font-medium text-[#4B5D6B] block">Optional Holidays</span>
+            <span className="text-[10px] text-amber-700 font-medium">Max 2 / employee</span>
+          </div>
+          <span className="text-sm font-bold font-mono text-amber-700">{yearSummary.optional}</span>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#DDE3EA] px-3.5 py-2.5 flex items-center justify-between">
+          <span className="text-xs font-medium text-[#4B5D6B]">EL Holidays</span>
+          <span className="text-sm font-bold font-mono text-purple-700">{yearSummary.elDays}</span>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#DDE3EA] px-3.5 py-2.5 flex items-center justify-between">
+          <span className="text-xs font-medium text-[#4B5D6B]">Total (CY {selectedYear})</span>
+          <span className="text-sm font-bold font-mono text-[#111312]">{yearSummary.total}</span>
         </div>
       </div>
 
