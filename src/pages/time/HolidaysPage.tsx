@@ -7,8 +7,6 @@ import {
   Pencil,
   Trash2,
   ArrowUpDown,
-  CheckCircle2,
-  FileEdit,
   AlertCircle,
   RotateCcw,
 } from "lucide-react";
@@ -32,7 +30,7 @@ type SortField = "date" | "name";
 type SortOrder = "asc" | "desc";
 
 export function HolidaysPage() {
-  const { holidays, branches, employees, addHoliday, updateHoliday, deleteHoliday, refreshData } = useHrms() as any;
+  const { holidays, branches, employees, addHoliday, refreshCoreData } = useHrms() as any;
   const { user } = useAuth();
   const toast = useToast();
   const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "HR_ADMIN";
@@ -244,59 +242,56 @@ export function HolidaysPage() {
     e.preventDefault();
     const isOptional = formClassType === "OPTIONAL";
     const deductEl = formClassType === "EL_DEDUCTION";
-    if (editingHoliday) {
-      const ok = updateHoliday(editingHoliday.id, {
-        name: formName,
-        date: formDate,
-        isOptional,
-        deductEl,
-        status: formStatus,
-        applicableBranchIds: formBranchIds,
-      });
-      if (ok) setIsModalOpen(false);
-    } else if (deductEl) {
-      if (!formName.trim() || !formDate || formBranchIds.length === 0) {
-        toast.error("Holiday name, date, and at least one location are required.");
-        return;
-      }
-      setRangeSubmitting(true);
-      try {
+    if (!formName.trim() || !formDate || formBranchIds.length === 0) {
+      toast.error("Holiday name, date, and at least one location are required.");
+      return;
+    }
+    setRangeSubmitting(true);
+    try {
+      if (editingHoliday) {
+        await apiRequest(`/leaves/holidays/${editingHoliday.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            name: formName.trim(),
+            date: formDate,
+            isOptional,
+            deductEl,
+            status: formStatus,
+            applicableBranchIds: formBranchIds,
+          }),
+        });
+        toast.success(`Holiday "${formName.trim()}" updated.`);
+      } else {
         const res: any = await apiRequest("/leaves/holidays", {
           method: "POST",
           body: JSON.stringify({
             name: formName.trim(),
             date: formDate,
-            isOptional: false,
-            deductEl: true,
+            isOptional,
+            deductEl,
             status: formStatus,
             applicableBranchIds: formBranchIds,
           }),
         });
         const created = res?.data ?? res;
-        toast.success(`EL Holiday "${formName.trim()}" created & EL deducted.`);
-        if (created?.id) {
+        toast.success(
+          deductEl
+            ? `EL Holiday "${formName.trim()}" created & EL deducted.`
+            : `Holiday "${formName.trim()}" created.`
+        );
+        if (deductEl && created?.id) {
           setLastElBanner({
             ids: [created.id],
             label: `"${formName.trim()}" (${formatDate(formDate)}) — 1 EL deducted across employees`,
           });
         }
-        if (typeof refreshData === "function") await refreshData();
-        setIsModalOpen(false);
-      } catch (err: any) {
-        toast.error(err?.message || "Failed to create EL holiday.");
-      } finally {
-        setRangeSubmitting(false);
       }
-    } else {
-      const created = addHoliday({
-        name: formName,
-        date: formDate,
-        isOptional,
-        deductEl,
-        status: formStatus,
-        applicableBranchIds: formBranchIds,
-      });
-      if (created) setIsModalOpen(false);
+      if (typeof refreshCoreData === "function") await refreshCoreData();
+      setIsModalOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save holiday.");
+    } finally {
+      setRangeSubmitting(false);
     }
   };
 
@@ -335,8 +330,8 @@ export function HolidaysPage() {
           label: `"${formName.trim()}" (${createdList.length} days, ${elCount} EL deducted)`,
         });
       }
-      if (typeof refreshData === "function") {
-        await refreshData();
+      if (typeof refreshCoreData === "function") {
+        await refreshCoreData();
       }
       setIsModalOpen(false);
     } catch (err: any) {
@@ -349,21 +344,18 @@ export function HolidaysPage() {
   const handleUndoElHoliday = async (h: Holiday) => {
     if (
       !window.confirm(
-        `Undo EL deduction for "${h.name}" (${formatDate(h.date)})?\n\nThis will restore 1 EL back to employees' accounts and revert it to a Normal Public Holiday.`
+        `Undo "${h.name}" (${formatDate(h.date)})?\n\nThis will delete this holiday and restore 1 EL back to every employee's account.`
       )
     ) {
       return;
     }
     setUndoingId(h.id);
     try {
-      await apiRequest(`/leaves/holidays/${h.id}`, {
-        method: "PUT",
-        body: JSON.stringify({ deductEl: false }),
-      });
-      toast.success(`EL deduction undone for "${h.name}" — 1 EL restored to employees.`);
-      if (typeof refreshData === "function") await refreshData();
+      await apiRequest(`/leaves/holidays/${h.id}`, { method: "DELETE" });
+      toast.success(`Undone "${h.name}" — 1 EL restored to employees.`);
+      if (typeof refreshCoreData === "function") await refreshCoreData();
     } catch (err: any) {
-      toast.error(err?.message || "Failed to undo EL deduction.");
+      toast.error(err?.message || "Failed to undo EL holiday.");
     } finally {
       setUndoingId(null);
     }
@@ -376,9 +368,9 @@ export function HolidaysPage() {
       for (const hid of lastElBanner.ids) {
         await apiRequest(`/leaves/holidays/${hid}`, { method: "DELETE" });
       }
-      toast.success("Holiday batch removed & all deducted EL restored.");
+      toast.success("Holiday removed & all deducted EL restored.");
       setLastElBanner(null);
-      if (typeof refreshData === "function") await refreshData();
+      if (typeof refreshCoreData === "function") await refreshCoreData();
     } catch (err: any) {
       toast.error(err?.message || "Failed to undo holiday.");
     } finally {
@@ -386,9 +378,18 @@ export function HolidaysPage() {
     }
   };
 
-  const handleTogglePublish = (h: Holiday) => {
+  const handleTogglePublish = async (h: Holiday) => {
     const nextStatus: HolidayStatus = isHolidayPublished(h) ? "DRAFT" : "PUBLISHED";
-    updateHoliday(h.id, { status: nextStatus });
+    try {
+      await apiRequest(`/leaves/holidays/${h.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      toast.success(`Holiday "${h.name}" set to ${nextStatus === "PUBLISHED" ? "Published" : "Draft"}.`);
+      if (typeof refreshCoreData === "function") await refreshCoreData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update holiday status.");
+    }
   };
 
   const handleDelete = async (h: Holiday) => {
@@ -396,9 +397,12 @@ export function HolidaysPage() {
       ? `Delete EL holiday "${h.name}" (${formatDate(h.date)}) and restore 1 EL back to employees?`
       : `Delete holiday "${h.name}" (${formatDate(h.date)})?`;
     if (window.confirm(msg)) {
-      deleteHoliday(h.id);
-      if (h.deductEl && typeof refreshData === "function") {
-        setTimeout(() => void refreshData(), 600);
+      try {
+        await apiRequest(`/leaves/holidays/${h.id}`, { method: "DELETE" });
+        toast.info(`Holiday "${h.name}" deleted.`);
+        if (typeof refreshCoreData === "function") await refreshCoreData();
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to delete holiday.");
       }
     }
   };
@@ -629,9 +633,16 @@ export function HolidaysPage() {
                       </td>
                       {isAdmin && (
                         <td className="py-3.5 px-5">
-                          <Badge variant={published ? "success" : "neutral"} size="sm">
-                            {published ? "Published" : "Draft"}
-                          </Badge>
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePublish(h)}
+                            title={published ? "Click to move to Draft" : "Click to Publish"}
+                            className="cursor-pointer"
+                          >
+                            <Badge variant={published ? "success" : "neutral"} size="sm">
+                              {published ? "Published" : "Draft"}
+                            </Badge>
+                          </button>
                         </td>
                       )}
                       {isAdmin && (
@@ -642,25 +653,13 @@ export function HolidaysPage() {
                                 type="button"
                                 disabled={undoingId === h.id}
                                 onClick={() => handleUndoElHoliday(h)}
-                                title="Undo EL Deduction & Restore EL to Employees"
+                                title="Undo EL Holiday & Restore EL to Employees"
                                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 text-[11px] font-semibold disabled:opacity-50"
                               >
                                 <RotateCcw className="w-3 h-3" />
-                                {undoingId === h.id ? "Undoing..." : "Undo EL"}
+                                {undoingId === h.id ? "Undoing..." : "Undo"}
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => handleTogglePublish(h)}
-                              title={published ? "Unpublish (set to Draft)" : "Publish Holiday"}
-                              className="p-1.5 rounded-lg text-[#4B5D6B] hover:bg-[#EDF1F6] hover:text-[#111312]"
-                            >
-                              {published ? (
-                                <FileEdit className="w-3.5 h-3.5" />
-                              ) : (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-[#1F8476]" />
-                              )}
-                            </button>
                             <button
                               type="button"
                               onClick={() => openEditModal(h)}
