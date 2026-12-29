@@ -93,7 +93,7 @@ const CODE_COLORS: Record<UiCode, string> = {
 
 export function AttendanceCorrectionPage() {
   const navigate = useNavigate();
-  const { employees: allEmployees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, refreshData } = useHrms() as any;
+  const { employees: allEmployees, attendanceRecords, holidays, payroll, leaveRequests, leaveTypes, leaveBalances, refreshData } = useHrms() as any;
   const employees = useMemo(() => filterVisibleEmployees(allEmployees ?? []), [allEmployees]);
   const toastCtx = useToast() as any;
   const notify = (msg: string, type: "success" | "error") => {
@@ -265,20 +265,18 @@ export function AttendanceCorrectionPage() {
       if (upper.startsWith(`${lt}|`) || upper.endsWith(`|${lt}`)) { leaveCheck = { code: lt, days: 0.5 }; break; }
     }
     if (leaveCheck) {
-      try {
-        const res = await apiRequest<{ data: Array<{ leaveType?: { code?: string }; total?: number; used?: number }> }>(
-          `/leaves/balances?employeeId=${encodeURIComponent(employeeId)}`
+      const lt = (leaveTypes ?? []).find((t: any) => t.code?.toUpperCase() === leaveCheck!.code);
+      const bal = lt
+        ? (leaveBalances ?? []).find((b: any) => b.employeeId === employeeId && b.leaveTypeId === lt.id)
+        : undefined;
+      const avail = bal
+        ? Math.max(0, ((bal as any).accumulated ?? 0) + (bal.allocated ?? 0) - (bal.used ?? 0) - (bal.pending ?? 0))
+        : 0;
+      if (avail < leaveCheck.days) {
+        const ok = window.confirm(
+          `Is employee ke account me sufficient ${leaveCheck.code} leave balance nahi hai (Available: ${avail}, Required: ${leaveCheck.days}).\n\nKya aap fir bhi ye leave apply karna chahte hain?`
         );
-        const bal = (res.data ?? []).find((b) => b.leaveType?.code?.toUpperCase() === leaveCheck!.code);
-        const avail = bal ? Math.max(0, (bal.total ?? 0) - (bal.used ?? 0)) : 0;
-        if (avail < leaveCheck.days) {
-          const ok = window.confirm(
-            `Is employee ke account me sufficient ${leaveCheck.code} leave balance nahi hai (Available: ${avail}, Required: ${leaveCheck.days}).\n\nKya aap fir bhi ye leave apply karna chahte hain?`
-          );
-          if (!ok) return;
-        }
-      } catch {
-        // Proceed if balance check fails
+        if (!ok) return;
       }
     }
 
